@@ -14,7 +14,7 @@
 
 - [x] 3.1 Port the root modules (`product_identity`, `errors`, `json_value`) through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [x] 3.2 Port `protocol` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 3.3 Port `protocol/replay` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
+- [x] 3.3 Port `protocol/replay` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [ ] 3.4 Wire the wave 0 units with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
 
 ## 4. Wave 1: protocol recovery and runtime
