@@ -1,0 +1,7 @@
+OpenAI Responses Proxy  Action required
+----------------------------------------
+
+  Problem     Invalid value "0" for --port. Must be >= 1.
+
+Next
+  openai-responses-proxy status --help

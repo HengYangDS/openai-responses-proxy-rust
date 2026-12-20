@@ -1,0 +1,9 @@
+Usage: openai-responses-proxy uninstall [OPTIONS]
+
+Remove the native service and optionally its owned state.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --json      Emit stable JSON for automation.                                 │
+│ --port INT  Loopback listener port. [default: 8792]                          │
+│ --purge     Also remove the verified installed payload.                      │
+╰──────────────────────────────────────────────────────────────────────────────╯

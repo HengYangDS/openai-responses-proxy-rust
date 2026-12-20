@@ -1,0 +1,7 @@
+OpenAI Responses Proxy  Action required
+----------------------------------------
+
+  Problem     Invalid value for --port: a port is a whole number written in decimal digits
+
+Next
+  openai-responses-proxy status --help

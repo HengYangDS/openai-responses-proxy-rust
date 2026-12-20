@@ -1,0 +1,9 @@
+bin.name = "openai-responses-proxy"
+args = ["--version"]
+env.add.COLUMNS = "80"
+env.add.HOME = "/tmp/orp-record-home/version"
+env.add.OPENAI_RESPONSES_PROXY_HOME = "/tmp/orp-record-home/version/data"
+env.add.OPENAI_RESPONSES_PROXY_STATE_HOME = "/tmp/orp-record-home/version/state"
+env.add.PATH = "/usr/bin:/bin"
+status.code = 0
+fs.sandbox = true

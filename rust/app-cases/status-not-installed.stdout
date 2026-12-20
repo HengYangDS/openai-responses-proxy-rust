@@ -1,0 +1,14 @@
+OpenAI Responses Proxy  Status
+----------------------------------------
+
+  State        Not Installed
+  Detail       not installed
+  Release      Not installed
+  Payload      Absent
+  Command      Absent
+  Service      Absent
+  Listener     Absent
+  Transaction  None
+
+Next
+  openai-responses-proxy install --help

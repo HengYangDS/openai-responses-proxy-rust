@@ -1,0 +1,1 @@
+{"checks": {"installation": {"detail": "not installed", "status": "failed"}}, "next": "openai-responses-proxy install --help", "ok": false, "state": "not_installed"}

@@ -1,0 +1,10 @@
+Usage: openai-responses-proxy reload [OPTIONS]
+
+Hand off the installed service, or start it when stopped.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --json                   Emit stable JSON for automation.                    │
+│ --port INT               Loopback listener port. [default: 8792]             │
+│ --timeout-seconds FLOAT  Native lifecycle deadline in seconds, at most 3600. │
+│                          [default: 30.0]                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,0 +1,7 @@
+OpenAI Responses Proxy  Action required
+----------------------------------------
+
+  Problem     Command "rollback" parameter --to-release requires an argument.
+
+Next
+  openai-responses-proxy rollback --help
