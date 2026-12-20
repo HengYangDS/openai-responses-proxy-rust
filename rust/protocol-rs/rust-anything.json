@@ -1,0 +1,180 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../reference/openai-responses-proxy",
+  "unit": "src/openai_responses_proxy/protocol/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "protocol-rs",
+  "exports": [
+    {
+      "name": "validation_reason",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "error",
+          "ts_type": "BaseException",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "error_payload",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "error_type",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "code",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reason",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "attempts",
+          "ts_type": "int | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sse_event_data",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 57,
+      "params": [
+        {
+          "name": "raw_event",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "failure_diagnostic",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "error",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stream_error_code",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "event",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "event_type_label",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "event_type",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate_json_response",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 115,
+      "params": [
+        {
+          "name": "raw_response",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ValidationReason",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 20,
+      "reason": "class: inherits from StrEnum, public class attribute `INVALID_EVENT`"
+    },
+    {
+      "name": "ResponseValidationError",
+      "file": "src/openai_responses_proxy/protocol/response.py",
+      "line": 26,
+      "reason": "class: inherits from ValueError, public attribute `reason` set by `__init__`"
+    }
+  ],
+  "end_state": "scaffold"
+}
