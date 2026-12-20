@@ -1,0 +1,6 @@
+profile_id = "openai-responses-proxy-rust"
+
+[openspec]
+material_paths = [
+  "**",
+]

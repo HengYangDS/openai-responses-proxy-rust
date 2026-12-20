@@ -1,0 +1,14 @@
+[settings]
+locked = true
+
+[tasks.bootstrap]
+description = "Install the locked tools"
+run = "mise install --locked"
+
+[tasks.check]
+description = "Check the formatting without changing files"
+run = "ethos lane format --check --json"
+
+[tasks.fix]
+description = "Apply the formatting in a Work Lane; pass --expect-head with the lane head"
+run = "ethos lane format --apply --authorize --json"
