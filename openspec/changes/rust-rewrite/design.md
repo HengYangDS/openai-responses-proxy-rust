@@ -62,9 +62,10 @@ behavior with Rust implementations ported one unit at a time through `rust-anyth
 
 ## Risks / Trade-offs
 
-- **The original's CLI dispatch (cyclopts) and HTTP routing are not fully enumerated by the
-  obligation detectors** -> commands, flags, and routes are listed from source and attested by
-  the owner; recorded cases cover the behavior that is exercised.
+- **The original's CLI dispatch (cyclopts), HTTP routing, and runtime-built environment names
+  are not fully enumerated by the obligation detectors** -> commands, flags, routes, and
+  environment variables are listed from source in `rust/obligations.md` and attested by the
+  owner; recorded cases cover the behavior that is exercised.
 - **Platform lifecycle code (launchd, systemd) cannot be exercised identically on one host** ->
   each target is built or checked where it is installed; the non-native platform is verified at
   its checkpoint.

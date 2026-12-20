@@ -1,3 +1,28 @@
 # The original lives outside this repository, in the Python reference checkout.
 lang = "python"
-entry = ["reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py"]
+# The executable module boundary; the detectors do not follow imports, so the
+# modules that declare HTTP routes, environment reads and error paths are
+# listed alongside it.
+entry = [
+  "reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py",
+  "reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py",
+  "reference/openai-responses-proxy/src/openai_responses_proxy/serving/server.py",
+  "reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py",
+]
+
+# Public commands declared on the cyclopts app in cli/application.py.
+commands = ["install", "status", "doctor", "recover", "reload", "rollback", "uninstall"]
+
+# Root flags, the internal service modes that main() intercepts before cyclopts,
+# and each command's options from cli/application.py and cli/options.py.
+flags = [
+  "--help", "-h", "--version",
+  "--internal-listener", "--internal-watchdog", "--internal-handoff-child", "--internal-prewarm",
+  "install --trust-anchor", "install --json", "install --port", "install --timeout-seconds",
+  "status --json", "status --port",
+  "doctor --json", "doctor --port",
+  "recover --json", "recover --port",
+  "reload --json", "reload --port", "reload --timeout-seconds",
+  "rollback --to-release", "rollback --json", "rollback --port", "rollback --timeout-seconds",
+  "uninstall --json", "uninstall --port", "uninstall --purge",
+]
