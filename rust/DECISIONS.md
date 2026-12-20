@@ -1,0 +1,128 @@
+# Decisions
+
+The port's architecture decisions, one section each, numbered in order and never renumbered.
+A changed decision gets a new ADR that supersedes the old one.
+
+## ADR-001: Rewrite only the product package in a standalone Rust repository
+
+Status: accepted (2026-12-20)
+
+Context: The Python original ships `src/openai_responses_proxy` (about 16,500 lines) as the
+product. Its `tools/` tree (about 7,800 lines across 53 modules) is repository-only development
+and delivery tooling and is not part of the wheel. The owner asked for a pure Rust standalone
+repository and product, with the Python repository kept only as reference, and allowed breaking
+changes toward an essential design.
+
+Decision: This repository holds a pure Rust workspace that replaces the product's
+responsibilities. It contains no Python source, has no runtime dependency on the Python original,
+and keeps no fallback to it. `tools/` and `noxfile.py` are out of scope.
+
+Consequences: The rewrite covers the six product packages (`runtime`, `protocol`, `relay`,
+`serving`, `lifecycle`, `cli`) and the root modules they share (`product_identity`, `errors`,
+`json_value`). Repository tooling stays in the original repository. This repository's checks run
+through Cargo and ETHOS.
+
+## ADR-002: One binary for the CLI and the loopback proxy
+
+Status: accepted (2026-12-20)
+
+Context: The original is a Python CLI that installs a native service. A watchdog process starts a
+loopback HTTP proxy (`ThreadingHTTPServer`) on `127.0.0.1:8792`, and the lifecycle manages macOS
+launchd and Linux systemd user services. The owner chose one binary form.
+
+Decision: One Rust executable, `openai-responses-proxy`, carries both surfaces: the public
+lifecycle CLI (`install`, `status`, `doctor`, `recover`, `reload`, `rollback`, `uninstall`) and
+the loopback proxy server mode. The installed native service runs the same executable. No second
+process image, script, or Python runtime is installed.
+
+Consequences: The internal process model may differ from the Python one as long as the public
+command names, the native service ownership, and the wire contract hold. Packaging produces one
+binary per supported platform.
+
+## ADR-003: Breaking changes are allowed for an essential design
+
+Status: accepted (2026-12-20)
+
+Context: The owner allowed breaking changes to the original product and asked for an essential
+product design and implementation optimization, not a faithful clone.
+
+Decision: Preserve the product's purpose and safety boundaries: a local Responses-compatible
+proxy, a loopback-only listener, refusal of non-local clients, no credentials or payloads in
+logs, bounded recovery, and transaction-based lifecycle. Beyond those, the CLI grammar,
+configuration carrier, error wording, log format, internal module boundaries, and process
+structure may be redesigned where the result is simpler and more robust. Every deliberate break
+is recorded here.
+
+Consequences: An installed Python service is not an in-place upgrade predecessor. Recorded wire
+behavior remains the compatibility bar for the rewrite.
+
+## ADR-004: Compatibility boundary
+
+Status: accepted (2026-12-20)
+
+Context: Clients (Codex, Hermes, Responses SDK) depend on wire behavior: the request path
+`/<scheme>/<authority>/<base path>/responses` and `/models`, the default listener port `8792`,
+the `OPENAI_RESPONSES_PROXY_` environment prefix, Responses projection and replay semantics, the
+`local_client_required` refusal, bounded recovery classes, and SSE and HTTP integrity.
+
+Decision: The Rust product keeps those wire-visible contracts and the exit and status codes.
+Human-facing text (CLI help, error messages, log lines), the configuration file format, and
+internal crate structure may change. Recorded cases compare error bodies by status unless a
+case shows the wording is part of a contract.
+
+Consequences: Every ported unit is judged by recorded wire behavior; differences in human text
+are recorded as intentional breaks, not regressions.
+
+## ADR-005: Dependency replacements
+
+Status: accepted (2026-12-20)
+
+Context: The original product depends on `certifi`, `cyclopts`, `filelock`, `psutil`, and
+`rich`. The owner accepted the proposed replacements. `pyperf` belongs to the out-of-scope
+`tools/` tree.
+
+Decision: Replace each dependency with a Rust crate or native interface: `cyclopts` with
+`clap`; `http.server` and the TLS and HTTP client stack with `tokio` plus `hyper` and `rustls`
+with the platform trust store; `certifi` with the `rustls` platform verifier; `filelock` with
+`fs2` or `fd-lock`; `psutil` with `sysinfo` or native platform interfaces; `rich` with
+`anstream` and `owo-colors`. Each choice is checked against primary sources in
+`rust/research/<topic>.md` before the first unit that uses it is ported.
+
+Consequences: The workspace has one runtime stack (`tokio`, `hyper`, `rustls`) shared by the
+proxy and the lifecycle. A research file that finds a trap amends this ADR with a superseding
+record.
+
+## ADR-006: Targets and toolchain
+
+Status: accepted (2026-12-20)
+
+Context: The original releases for `linux-x86_64` and `macos-arm64`, and the scaffold fixes the
+toolchain.
+
+Decision: Support `linux-x86_64` and `macos-arm64`. Build with Rust 1.100, edition 2024,
+resolver 3, and `unsafe_code = "forbid"`. Keep dependencies locked in `rust/Cargo.lock`. The
+quality gates are `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D
+warnings`, and `cargo test --workspace --locked`.
+
+Consequences: No Python source or Python runtime is part of the deliverable. Platform-specific
+lifecycle code (launchd, systemd) is selected at build time per target.
+
+## ADR-007: Checkpoints and cutover
+
+Status: accepted (2026-12-20)
+
+Context: The whole-app port runs in waves; the owner stops for a go-ahead after each wave by
+default.
+
+Decision: Port waves in dependency order: wave 0 root modules, `protocol`, `protocol/replay`;
+wave 1 `protocol/recovery`, `runtime`; wave 2 `relay`; wave 3 `serving` with `serving/handoff`;
+wave 4 `lifecycle` with deployment, supervision, and transaction; wave 5 `cli`. Stop at each
+wave boundary, report the units done, gate results, replay results, fallback rate, and
+obligation blockers, and update `rust/MAP.md` and `rust/HANDOFF.md`. Before the lift, check the
+Rust build against live traffic with `app shadow`. The Python original stays in place as
+reference until the owner decides the cutover; steps only the owner can take go in
+`rust/cutover.sh`.
+
+Consequences: The Rust front door stays runnable at every step, and the lift happens only when
+the fallback rate is zero, every unit passes gate, and `rust-anything obligations --check` lists
+nothing.

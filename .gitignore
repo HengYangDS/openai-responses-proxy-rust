@@ -1,2 +1,5 @@
 # Cargo build output
 /rust/target/
+
+# Local copy of the Python original for rust-anything recording and obligations
+/reference/

@@ -1,0 +1,3 @@
+# The original lives outside this repository, in the Python reference checkout.
+lang = "python"
+entry = ["reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py"]
