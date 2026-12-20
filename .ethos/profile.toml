@@ -4,3 +4,74 @@ profile_id = "openai-responses-proxy-rust"
 material_paths = [
   "**",
 ]
+
+[proof]
+code_correctness_gates = ["rust-format", "rust-lint", "rust-test"]
+
+[proof.code_correctness_map]
+behavior = "rust-test"
+static-analysis = "rust-lint"
+
+[[proof.gates]]
+id = "rust-format"
+kind = "static"
+timeout_seconds = 300
+command = [
+  "cargo",
+  "fmt",
+  "--manifest-path",
+  "rust/Cargo.toml",
+  "--all",
+  "--check",
+]
+dimensions = ["static-analysis"]
+execution_mode = "subprocess"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "repository-native"
+network_policy = "offline"
+writes_files = false
+
+[[proof.gates]]
+id = "rust-lint"
+kind = "static"
+timeout_seconds = 900
+command = [
+  "cargo",
+  "clippy",
+  "--manifest-path",
+  "rust/Cargo.toml",
+  "--workspace",
+  "--all-targets",
+  "--locked",
+  "--",
+  "-D",
+  "warnings",
+]
+dimensions = ["static-analysis"]
+execution_mode = "subprocess"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "repository-native"
+network_policy = "offline"
+writes_files = true
+
+[[proof.gates]]
+id = "rust-test"
+kind = "test"
+timeout_seconds = 1800
+command = [
+  "cargo",
+  "test",
+  "--manifest-path",
+  "rust/Cargo.toml",
+  "--workspace",
+  "--locked",
+]
+dimensions = ["behavior", "test"]
+execution_mode = "subprocess"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "repository-native"
+network_policy = "offline"
+writes_files = true

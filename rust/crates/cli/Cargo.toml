@@ -1,0 +1,18 @@
+[package]
+name = "openai-responses-proxy-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "openai-responses-proxy"
+path = "src/main.rs"
+
+[dependencies]
+openai-responses-proxy-runtime = { path = "../runtime" }
+openai-responses-proxy-serving = { path = "../serving" }
+openai-responses-proxy-lifecycle = { path = "../lifecycle" }
+
+[lints]
+workspace = true
