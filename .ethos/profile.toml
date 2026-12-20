@@ -8,10 +8,6 @@ material_paths = [
 [proof]
 code_correctness_gates = ["rust-format", "rust-lint", "rust-test"]
 
-[proof.code_correctness_map]
-behavior = "rust-test"
-static-analysis = "rust-lint"
-
 [[proof.gates]]
 id = "rust-format"
 kind = "static"
