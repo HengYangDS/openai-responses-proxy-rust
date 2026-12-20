@@ -3,7 +3,7 @@
 ## 1. Decisions and research
 
 - [ ] 1.1 Research each dependency replacement against primary sources and write `rust/research/cyclopts.md`, `rust/research/psutil.md`, `rust/research/certifi.md`, `rust/research/filelock.md`, and `rust/research/rich.md`; verify each file names the chosen crate, its version, and the semantic traps
-- [ ] 1.2 Record the original's behavior with `rust-anything app record` into `rust/app-cases/`; verify `rust-anything app replay` reports 100% passed on the original
+- [x] 1.2 Record the original's behavior with `rust-anything app record` into `rust/app-cases/`; verify `rust-anything app replay` reports 100% passed on the original
 
 ## 2. Front door
 
