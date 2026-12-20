@@ -51,6 +51,8 @@ unit crate maps onto them (see open questions).
   becomes a slotted Python object) added for `freeze_object`'s `mappingproxy` result.
   `rust-anything refresh` regenerates the file and overwrites it; reapply the patch after a
   refresh.
+- `app wire` on the CLI front door takes whole commands only; the wave 0 units are helper
+  libraries, so they are wired with the commands that call them in waves 4 and 5.
 
 ## Open questions
 
