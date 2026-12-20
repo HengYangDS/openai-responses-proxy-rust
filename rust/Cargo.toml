@@ -17,3 +17,17 @@ rust-version = "1.100"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Fixed document names of the rust-anything 6.3.0 whole-app workflow. ETHOS admits these
+# non-kebab names through identifier_sources in .ethos/profile.toml.
+[workspace.metadata.rust-anything]
+documents = [
+  "DECISIONS.md",
+  "GLOSSARY.md",
+  "MAP.md",
+  "HANDOFF.md",
+  "RULES.md",
+  "OBLIGATIONS.json",
+  "OBLIGATIONS.evidence.json",
+  "PORT_MAP.md",
+]
