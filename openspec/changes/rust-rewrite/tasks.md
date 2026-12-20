@@ -7,7 +7,7 @@
 
 ## 2. Front door
 
-- [ ] 2.1 Scaffold the Rust front door with `rust-anything app front-door` and replay; verify replay passes 100% with fallback rate 100%
+- [x] 2.1 Scaffold the Rust front door with `rust-anything app front-door` and replay; verify replay passes 100% with fallback rate 100%
 - [ ] 2.2 List uncovered obligations with `rust-anything obligations --evidence` and record the cases that exercise them; verify the inventory lists the product's commands, flags, routes, environment variables, and error paths
 
 ## 3. Wave 0: root modules, protocol, protocol replay

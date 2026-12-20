@@ -1,0 +1,14 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "openai-responses-proxy",
+  "commands": [
+    "doctor",
+    "install",
+    "recover",
+    "reload",
+    "rollback",
+    "status",
+    "uninstall"
+  ],
+  "units": []
+}
