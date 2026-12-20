@@ -1,0 +1,236 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../reference/openai-responses-proxy",
+  "unit": "src/openai_responses_proxy/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "openai-responses-proxy-rs",
+  "exports": [
+    {
+      "name": "os_error_detail",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "error",
+          "ts_type": "OSError",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "failure_summary",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 25,
+      "params": [
+        {
+          "name": "error",
+          "ts_type": "BaseException",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_json_object",
+      "file": "src/openai_responses_proxy/json_value.py",
+      "line": 33,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "TypeGuard",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "freeze_object",
+      "file": "src/openai_responses_proxy/json_value.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "thaw_value",
+      "file": "src/openai_responses_proxy/json_value.py",
+      "line": 53,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "environment_name",
+      "file": "src/openai_responses_proxy/product_identity.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "native_release_platform",
+      "file": "src/openai_responses_proxy/product_identity.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "system",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "machine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "release_title",
+      "file": "src/openai_responses_proxy/product_identity.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "tag",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ProductError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 8,
+      "reason": "class: constructor takes a keyword-only parameter, inherits from RuntimeError, public attribute `next_command` set by `__init__`, public class attribute `code`"
+    },
+    {
+      "name": "UnsupportedPlatformError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 34,
+      "reason": "class: inherits from ProductError, public class attribute `code`"
+    },
+    {
+      "name": "InstallError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 44,
+      "reason": "class: constructor takes a keyword-only parameter, inherits from ProductError, public class attribute `code`"
+    },
+    {
+      "name": "InstallInputError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 59,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "NotInstalledError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 69,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "RecoveryRequiredError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 79,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "RecoveryStateError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 89,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "RollbackStateError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 99,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "ProductAssemblyError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 109,
+      "reason": "class: inherits from ProductError, public class attribute `code`"
+    },
+    {
+      "name": "NativeServiceUnavailableError",
+      "file": "src/openai_responses_proxy/errors.py",
+      "line": 122,
+      "reason": "class: inherits from InstallError, public class attribute `code`"
+    },
+    {
+      "name": "is_json_value",
+      "file": "src/openai_responses_proxy/json_value.py",
+      "line": 20,
+      "reason": "type alias cycle: JsonValue -> JsonValue"
+    },
+    {
+      "name": "command",
+      "file": "src/openai_responses_proxy/product_identity.py",
+      "line": 45,
+      "reason": "takes `*args`"
+    }
+  ],
+  "end_state": "scaffold"
+}

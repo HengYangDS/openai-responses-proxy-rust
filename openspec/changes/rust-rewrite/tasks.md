@@ -2,7 +2,7 @@
 
 ## 1. Decisions and research
 
-- [ ] 1.1 Research each dependency replacement against primary sources and write `rust/research/cyclopts.md`, `rust/research/psutil.md`, `rust/research/certifi.md`, `rust/research/filelock.md`, and `rust/research/rich.md`; verify each file names the chosen crate, its version, and the semantic traps
+- [x] 1.1 Research each dependency replacement against primary sources and write `rust/research/cyclopts.md`, `rust/research/psutil.md`, `rust/research/certifi.md`, `rust/research/filelock.md`, and `rust/research/rich.md`; verify each file names the chosen crate, its version, and the semantic traps
 - [x] 1.2 Record the original's behavior with `rust-anything app record` into `rust/app-cases/`; verify `rust-anything app replay` reports 100% passed on the original
 
 ## 2. Front door
@@ -12,7 +12,7 @@
 
 ## 3. Wave 0: root modules, protocol, protocol replay
 
-- [ ] 3.1 Port the root modules (`product_identity`, `errors`, `json_value`) through `bridge`, `record`, `diff`, and `gate`; verify gate passes
+- [x] 3.1 Port the root modules (`product_identity`, `errors`, `json_value`) through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [ ] 3.2 Port `protocol` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [ ] 3.3 Port `protocol/replay` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [ ] 3.4 Wire the wave 0 units with `app wire` and replay; verify replay passes 100% and the fallback rate decreased

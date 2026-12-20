@@ -15,9 +15,11 @@ no runtime dependency on the original, and no fallback path remain in this repos
 - ADR-002: One binary for the CLI and the loopback proxy
 - ADR-003: Breaking changes are allowed for an essential design
 - ADR-004: Compatibility boundary
-- ADR-005: Dependency replacements
+- ADR-005: Dependency replacements (superseded by ADR-008)
 - ADR-006: Targets and toolchain
 - ADR-007: Checkpoints and cutover
+- ADR-008: Dependency replacements, fixed after research
+- ADR-009: Bridge crates are the ported units
 
 ## Units
 
@@ -26,7 +28,7 @@ its gate and replay results. Waves follow ADR-007.
 
 | Wave | Unit | Source | Lines | State |
 | --- | --- | --- | --- | --- |
-| 0 | Root modules | `src/openai_responses_proxy/` (`product_identity`, `errors`, `json_value`) | 163 | open |
+| 0 | Root modules | `src/openai_responses_proxy/` (`product_identity`, `errors`, `json_value`) | 163 | done: `rust/openai-responses-proxy-rs`, gate passed, 192/192 cases |
 | 0 | Protocol | `src/openai_responses_proxy/protocol/` | 101 | open |
 | 0 | Protocol replay | `src/openai_responses_proxy/protocol/replay/` | 1195 | open |
 | 1 | Protocol recovery | `src/openai_responses_proxy/protocol/recovery/` | 446 | open |
@@ -40,14 +42,23 @@ The scaffold workspace already holds the six package crates under `rust/crates/`
 `runtime`, `protocol`, `relay`, `serving`, `lifecycle`, `cli`. The first `bridge` records how a
 unit crate maps onto them (see open questions).
 
+## Bridge notes
+
+- `reference/` is gitignored, so `analyze` and `bridge` run in a copy outside the worktree; the
+  bridge crate's `rust-anything.json` `root` points back to
+  `../../reference/openai-responses-proxy` for `record` and `diff`.
+- `src/pyconv.rs` carries a local `$repr` conversion (a `{"$repr": name, "text": text}` result
+  becomes a slotted Python object) added for `freeze_object`'s `mappingproxy` result.
+  `rust-anything refresh` regenerates the file and overwrites it; reapply the patch after a
+  refresh.
+
 ## Open questions
 
-- Dependency crates: `cyclopts` (`clap`), `psutil`, `certifi`, `filelock`, `rich`; research each
-  into `rust/research/<topic>.md` before porting a unit that uses it.
-- Bridge crate layout: `bridge` defaults to `rust/<unit>-rs`; decide whether unit crates replace
-  the scaffold crates under `rust/crates/` or sit beside them.
+- Dependency crates: researched in `rust/research/` and settled in ADR-008.
+- Bridge crate layout: settled in ADR-009.
 - Original outside this repository: `rust/obligations-source.toml` points at the Python original
-  so `obligations`, `--check`, and `app lift` can read it; verify that the entry path resolves.
+  under `reference/openai-responses-proxy` (a local, gitignored copy); verify the entry path
+  resolves in each checkout.
 - Whether the installed Python service needs a migration path at cutover; the owner decides.
 
 ## Out of scope

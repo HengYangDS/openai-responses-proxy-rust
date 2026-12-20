@@ -75,7 +75,7 @@ are recorded as intentional breaks, not regressions.
 
 ## ADR-005: Dependency replacements
 
-Status: accepted (2026-12-20)
+Status: superseded by ADR-008 (2026-12-20)
 
 Context: The original product depends on `certifi`, `cyclopts`, `filelock`, `psutil`, and
 `rich`. The owner accepted the proposed replacements. `pyperf` belongs to the out-of-scope
@@ -126,3 +126,49 @@ reference until the owner decides the cutover; steps only the owner can take go 
 Consequences: The Rust front door stays runnable at every step, and the lift happens only when
 the fallback rate is zero, every unit passes gate, and `rust-anything obligations --check` lists
 nothing.
+
+## ADR-008: Dependency replacements, fixed after research (supersedes ADR-005)
+
+Status: accepted (2026-12-20)
+
+Context: ADR-005 named candidates and required each to be checked against primary sources in
+`rust/research/<topic>.md` before the first unit that uses it. All five notes are complete.
+`cyclopts` confirms `clap`; `certifi` confirms the TLS stack but finds the trust store is not
+equivalent; `filelock` rejects `fs2` and `fd-lock` in favour of the standard library lock;
+`psutil` rejects `sysinfo` alone; `rich` drops the direct `owo-colors` dependency.
+
+Decision: The replacements, pinned to the versions named in the research notes:
+
+- `cyclopts` -> `clap` 4.6.10 (`clap_derive` 4.6.9); the product renders help, version, and
+  parse errors itself.
+- `http.server`, `ssl`, the HTTP client, and `certifi` -> `tokio` 1.54.2, `hyper` 1.13.1,
+  `hyper-util` 0.1.22, `hyper-rustls` 0.27.11, `rustls` 0.23.49,
+  `rustls-platform-verifier` 0.7.1, plus `webpki-root-certs` 1.0.12 on Linux so a host with no
+  CA bundle still trusts the shipped Mozilla set. The platform store replaces certifi's bundled
+  root set; that is a deliberate break (ADR-003).
+- `filelock` -> `std::fs::File::try_lock`, `File::unlock`, and `TryLockError`; `libc` 0.2.192
+  only for `O_NOFOLLOW | O_NONBLOCK`.
+- `psutil` -> `sysinfo` 0.39.5, `rustix` 1.1.4, `listeners` 0.6.0, `procfs` 0.18.0 (Linux),
+  `libproc` 0.14.11 (macOS); process generation tokens use the raw start ticks on Linux and the
+  microsecond start time on macOS, not `sysinfo`'s truncated time.
+- `rich` -> `clap` 4.6.10, `anstream` 1.0.1, `anstyle` 1.0.15, `terminal_size` 0.4.4,
+  `unicode-width` 0.2.3; no direct `owo-colors`.
+
+Consequences: The workspace keeps one runtime stack (`tokio`, `hyper`, `rustls`). The semantic
+traps stay in the research notes. The original's help is rich panel output; whether the Rust CLI
+reproduces those bytes or records an intentional break is decided with the `cli` unit.
+
+## ADR-009: Bridge crates are the ported units
+
+Status: accepted (2026-12-20)
+
+Context: `rust-anything bridge` writes a unit crate at `rust/<name>-rs` with its own
+`[workspace]`; the ETHOS scaffold created empty crates under `rust/crates/*` in the `rust/`
+workspace. Two layouts cannot both own the product.
+
+Decision: The bridge crates are the ported units and hold their gate evidence. The scaffold
+crates under `rust/crates/` stay empty placeholders until `app lift` (task 9.2) produces the pure
+Rust product in their place. No code is maintained in both.
+
+Consequences: Until the lift, `cargo` checks in `rust/` cover only the scaffold; each unit is
+checked by its own `rust-anything gate`.
