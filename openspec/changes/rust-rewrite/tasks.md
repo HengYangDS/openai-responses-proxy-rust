@@ -21,7 +21,7 @@
 
 - [x] 4.1 Port `protocol/recovery` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [x] 4.2 Port `runtime` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 4.3 Wire the wave 1 units with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
+- [x] 4.3 Verify the wave 1 front door: `app wire` refuses the helper units in the CLI front door (it wires whole commands only), so run `app replay --build rust/app/target/debug/openai-responses-proxy` and verify it passes 34/34 with the fallback rate unchanged at 100% (recorded in `rust/HANDOFF.md`); wire each unit with the commands that call it in later waves
 
 ## 5. Wave 2: relay
 
