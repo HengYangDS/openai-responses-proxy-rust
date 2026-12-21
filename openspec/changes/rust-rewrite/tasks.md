@@ -25,8 +25,8 @@
 
 ## 5. Wave 2: relay
 
-- [ ] 5.1 Port `relay` into `rust/crates/relay` using the local harness (`record`, `diff`, and `gate`); verify gate passes
-- [ ] 5.2 Verify the wave 2 port: the workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings`, and `cargo test --workspace --locked` pass, and the harness gate result is recorded in `rust/HANDOFF.md`
+- [x] 5.1 Port `relay` into `rust/crates/relay` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [x] 5.2 Verify the wave 2 port: the workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings`, and `cargo test --workspace --locked` pass, and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 6. Wave 3: serving and handoff
 

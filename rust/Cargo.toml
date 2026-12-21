@@ -21,6 +21,7 @@ unsafe_code = "forbid"
 [workspace.dependencies]
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 unicode-normalization = "0.1"
+sha2 = "0.10"
 
 # Fixed document names of the rust-anything 6.3.0 whole-app workflow. ETHOS admits these
 # non-kebab names through identifier_sources in .ethos/profile.toml.

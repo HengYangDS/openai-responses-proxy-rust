@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-011"
+date = "2026-12-21"
+reason = "the Rust port spells out the bridge-compatible Python value model and recovery policy"
+unit = "src/openai_responses_proxy/protocol/recovery/"
+max = 4.5

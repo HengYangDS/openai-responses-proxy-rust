@@ -158,7 +158,7 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
     }
     let encoded = match json::dumps(&dict_to_value(&candidate), false, false) {
         Ok(bytes) => bytes,
-        Err(()) => {
+        Err(_) => {
             return failed("serialization_failed".to_string(), prompt_cache_key_removed);
         }
     };

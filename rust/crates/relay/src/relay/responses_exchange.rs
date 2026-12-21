@@ -1,0 +1,164 @@
+//! Exchange construction and catalog relay helpers for the Responses relay.
+
+use serde_json::{Map, Value, json};
+
+use super::addressing;
+use super::downstream::{self, error_label};
+use super::exchange;
+use super::operational_log;
+use super::responses::handler_path;
+use super::{pyobj, settings, telemetry};
+
+pub(super) fn relay_catalog(
+    handler: &Value,
+    request_id: i64,
+    target: &addressing::Target,
+    headers: &Value,
+) -> Result<(), String> {
+    let deadline = super::clock::monotonic() + settings::CATALOG_TIMEOUT;
+    let response = match exchange::open_readonly(&target.url, "GET", headers, deadline) {
+        Ok(response) => response,
+        Err(error) => {
+            let expired =
+                exchange::is_exchange_deadline(&error) || super::clock::monotonic() >= deadline;
+            let (code, status) = if expired {
+                ("catalog_deadline_exceeded", 504)
+            } else {
+                ("catalog_transport_error", 502)
+            };
+            telemetry::record_failure(code);
+            let mut handler_copy = handler.clone();
+            downstream::send_catalog_failure(
+                &mut handler_copy,
+                status,
+                code,
+                settings::CATALOG_TIMEOUT,
+            )?;
+            let path = handler_path(handler)?;
+            operational_log::log(&format!(
+                "req={request_id} event={code} upstream={} exception={} path={}",
+                target.origin,
+                error_label(&error),
+                operational_log::safe_request_path(&path),
+            ));
+            return Ok(());
+        }
+    };
+    let status = pyobj::get_attr(&response, "status")
+        .ok()
+        .and_then(|v| pyobj::py_int(&v))
+        .unwrap_or(0);
+    if status >= 400 {
+        telemetry::record_failure(&format!("catalog_http_{status}"));
+        let path = handler_path(handler)?;
+        operational_log::log(&format!(
+            "req={request_id} event=catalog_http_terminal upstream={} status={status} path={}",
+            target.origin,
+            operational_log::safe_request_path(&path),
+        ));
+    }
+    let mut log_failure = |detail: &str| -> Result<(), String> {
+        let path = handler_path(handler)?;
+        operational_log::log(&format!(
+            "req={request_id} event=catalog_body_failed upstream={} {detail} path={}",
+            target.origin,
+            operational_log::safe_request_path(&path),
+        ));
+        Ok(())
+    };
+    let mut deadline_failure = |error: &str| -> Result<(), String> {
+        telemetry::record_failure("catalog_deadline_exceeded");
+        let mut handler_copy = handler.clone();
+        downstream::send_catalog_failure(
+            &mut handler_copy,
+            504,
+            "catalog_deadline_exceeded",
+            settings::CATALOG_TIMEOUT,
+        )?;
+        let path = handler_path(handler)?;
+        operational_log::log(&format!(
+            "req={request_id} event=catalog_deadline_exceeded upstream={} exception={} path={}",
+            target.origin,
+            error_label(error),
+            operational_log::safe_request_path(&path),
+        ));
+        Ok(())
+    };
+    downstream::relay_readonly_body(
+        handler,
+        &response,
+        deadline,
+        settings::CATALOG_MAX_BYTES,
+        &mut log_failure,
+        Some(&mut deadline_failure),
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one parameter per Exchange dataclass field"
+)]
+pub(super) fn build_exchange(
+    handler: &Value,
+    method: &str,
+    request_id: i64,
+    body: Vec<u8>,
+    target: &addressing::Target,
+    headers: &Value,
+    input_dependencies: Value,
+    prompt_cache_key_removed: bool,
+) -> Value {
+    let deadline = super::clock::monotonic() + settings::UPSTREAM_TIMEOUT;
+    let mut attrs = Map::new();
+    attrs.insert("handler".to_string(), handler.clone());
+    attrs.insert("method".to_string(), json!(method));
+    attrs.insert("request_id".to_string(), json!(request_id));
+    attrs.insert("body".to_string(), json!({"$bytes": body}));
+    attrs.insert("url".to_string(), json!(target.url));
+    attrs.insert("headers".to_string(), headers.clone());
+    attrs.insert("attempt_body".to_string(), json!({"$bytes": body}));
+    attrs.insert(
+        "target".to_string(),
+        json!({"$object": "Target", "attrs": {
+            "origin": target.origin,
+            "resource": target.resource,
+            "url": target.url,
+        }}),
+    );
+    attrs.insert("response_failed_stages".to_string(), json!(0));
+    attrs.insert(
+        "used_response_failed_compaction".to_string(),
+        Value::Bool(false),
+    );
+    attrs.insert("compact_metrics".to_string(), Value::Null);
+    attrs.insert(
+        "used_response_failed_dialogue".to_string(),
+        Value::Bool(false),
+    );
+    attrs.insert("dialogue_metrics".to_string(), Value::Null);
+    attrs.insert(
+        "used_input_variant_dialogue".to_string(),
+        Value::Bool(false),
+    );
+    attrs.insert("input_variant_metrics".to_string(), Value::Null);
+    attrs.insert("used_capacity_recovery".to_string(), Value::Bool(false));
+    attrs.insert(
+        "used_provider_bound_degradation".to_string(),
+        Value::Bool(false),
+    );
+    attrs.insert("_provider_bound_body".to_string(), Value::Null);
+    attrs.insert("input_dependencies".to_string(), input_dependencies);
+    attrs.insert(
+        "prompt_cache_key_removed".to_string(),
+        Value::Bool(prompt_cache_key_removed),
+    );
+    attrs.insert("deadline".to_string(), json!(deadline));
+    json!({"$object": "Exchange", "attrs": attrs})
+}
+
+pub(super) fn write_deadline_begin(handler: &Value) -> Result<(), String> {
+    let _ = pyobj::get_attr(handler, "wfile")?;
+    let connection = pyobj::get_attr(handler, "connection")?;
+    let _ = pyobj::get_attr(&connection, "gettimeout")?;
+    Ok(())
+}

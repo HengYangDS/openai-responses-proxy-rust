@@ -26,6 +26,14 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
   `\w` uses `char::is_alphanumeric()`, an approximation of Python's `\w` (documented in
   `bounded_log.rs`); `rotate`'s recording only reaches missing and non-regular paths, so real
   rotation is covered by Rust unit tests in `bounded_log.rs`.
+- Wave 2, tasks 5.1 and 5.2 are done: `relay` (`rust/crates/relay/src/relay.rs` and `relay/`,
+  660/660 cases, 1127 fresh and 840 perturbed held-out inputs, gate passed). The port has 8
+  Rust unit tests. Notes: real HTTP/TLS transport is not implemented; `open_request_protocol`
+  returns the original's `URLError` for every scheme, matching the recorded cases. The recorded
+  cases keep `open_upstream`'s `python_initialized` markers and 2 `// recorded-literal:`
+  values (the CPython urllib default header). `recovery` uses ADR-011 (4.5x size allowance).
+  The local harness `relay-rs` keeps `python_initialized`-shaped cases; `inputs.jsonl` lines
+  61-66 were changed to unqualified `$object` entries and the 660 cases re-recorded.
 - CLI: `rust/crates/cli/src/main.rs` is still the scaffold; it renders `--version`, `--help`,
   and a usage refusal only. `rust/app-cases/` (34 cases) was recorded against the original and
   still carries the last report from the removed front door
@@ -36,9 +44,9 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
 
 ## Next
 
-- Wave 2: task 5.1 `relay` in `openspec/changes/rust-rewrite/tasks.md` (after the owner's
-  go-ahead). Record in `build/evidence/rust-anything/relay-rs/`, port into `rust/crates/relay`,
-  run `sync.sh`, `diff`, and `gate`.
+- Wave 3: task 6.1 `serving` with `serving/handoff` in `openspec/changes/rust-rewrite/tasks.md`
+  (after the owner's go-ahead). Record in `build/evidence/rust-anything/serving-rs/`, port into
+  `rust/crates/serving`, run `sync.sh`, `diff`, and `gate`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits

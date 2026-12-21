@@ -21,6 +21,25 @@ pub fn attr_error(type_name: &str, attr: &str) -> String {
 }
 
 impl Deps {
+    /// The bridge encoding of the dependencies dataclass instance.
+    pub fn to_value(&self) -> Value {
+        let Deps::Valid(d) = self else {
+            return Value::Null;
+        };
+        let edges: Vec<Value> = d
+            .edges
+            .iter()
+            .map(|(dependent, call)| serde_json::json!({"$tuple": [dependent, call]}))
+            .collect();
+        let required: Vec<i64> = d.required.iter().copied().collect();
+        serde_json::json!({
+            "$object": "InputDependencies",
+            "attrs": {
+                "edges": edges,
+                "required": {"$set": required},
+            }
+        })
+    }
     pub fn required(&self) -> Result<&BTreeSet<i64>, String> {
         match self {
             Deps::Valid(d) => Ok(&d.required),

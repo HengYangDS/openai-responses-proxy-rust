@@ -195,3 +195,18 @@ contains no Python source and no fallback. Gate evidence stays local and reprodu
 tracked proof is the workspace tests, `rust/app-cases/` replayed against the pure Rust binary,
 and the OpenSpec tasks. The `rust-anything app wire` and `app lift` steps do not apply to this
 layout; the binary is pure Rust from the start.
+
+## ADR-011: Recovery unit size allowance
+
+Status: accepted (2026-12-21)
+
+Context: The recovery unit `src/openai_responses_proxy/protocol/recovery/` is 444 lines of
+Python. Its pure Rust port is 1,797 code lines (4.0x) because the bridge-compatible Python value
+model, diagnostic formatting and input-recovery policy are written out explicitly in Rust. All
+1,358 recorded cases match and the port holds no case-by-case result table.
+
+Decision: The recovery port may grow up to 4.5x the original unit's lines, recorded in
+`rust/obligations-decisions.toml` for that unit.
+
+Consequences: The `size` gate passes for `src/openai_responses_proxy/protocol/recovery/` with
+this ADR cited; growth beyond 4.5x needs a new decision.

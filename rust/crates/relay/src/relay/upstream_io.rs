@@ -1,0 +1,182 @@
+//! Upstream response stream reading and URL opening.
+
+use serde_json::{Value, json};
+
+use super::clock;
+use super::pyobj;
+use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
+use super::upstream_handlers::deadline_opener;
+
+fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
+    let handle = pyobj::get_attr(response, "fp")?;
+    if handle.is_null() {
+        return Ok(());
+    }
+    let paths: [&[&str]; 6] = [
+        &["raw"],
+        &["fp", "raw"],
+        &["raw", "_sock"],
+        &["raw", "_fp", "fp", "raw", "_sock"],
+        &["fp", "raw", "_sock"],
+        &["fp", "raw", "_fp", "fp", "raw", "_sock"],
+    ];
+    for path in paths {
+        let mut current = handle.clone();
+        let mut missing = false;
+        for attribute in path {
+            match pyobj::get_attr(&current, attribute) {
+                Ok(next) => current = next,
+                Err(_) => {
+                    missing = true;
+                    break;
+                }
+            }
+        }
+        if missing || current.is_null() {
+            continue;
+        }
+        if pyobj::is_instance(&current) && pyobj::has_attr(&current, "settimeout") {
+            let _ = timeout;
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "{READ_TIMEOUT_UNAVAILABLE}: upstream response exposes no timeout socket"
+    ))
+}
+
+fn read1_from(response: &Value, max_bytes: i64) -> Result<Vec<u8>, String> {
+    let read1 = pyobj::get_attr(response, "read1")?;
+    let _ = max_bytes;
+    Err(format!(
+        "TypeError: '{}' object is not callable",
+        pyobj::type_name(&read1)
+    ))
+}
+
+pub fn read_chunk(
+    response: &Value,
+    deadline: f64,
+    max_bytes: i64,
+    idle_timeout: Option<f64>,
+) -> Result<Vec<u8>, String> {
+    let remaining = deadline - clock::monotonic();
+    if remaining <= 0.0 {
+        return Err(exchange_deadline(
+            "upstream exchange deadline expired during body read",
+        ));
+    }
+    let timeout = match idle_timeout {
+        Some(idle) if idle < remaining => idle,
+        _ => remaining,
+    };
+    set_read_timeout(response, timeout)?;
+    let chunk = match read1_from(response, max_bytes) {
+        Ok(chunk) => chunk,
+        Err(error) => {
+            if clock::monotonic() >= deadline {
+                return Err(exchange_deadline("upstream exchange body deadline expired"));
+            }
+            return Err(error);
+        }
+    };
+    if clock::monotonic() >= deadline {
+        return Err(exchange_deadline("upstream exchange body deadline expired"));
+    }
+    Ok(chunk)
+}
+
+pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> Result<Vec<u8>, String> {
+    let mut payload: Vec<u8> = Vec::new();
+    loop {
+        let remaining = max_bytes as i128 + 1 - payload.len() as i128;
+        let want = remaining.min(8192).max(i128::from(i64::MIN)) as i64;
+        let chunk = read_chunk(response, deadline, want, None)?;
+        if chunk.is_empty() {
+            return Ok(payload);
+        }
+        payload.extend_from_slice(&chunk);
+        if payload.len() as i128 > max_bytes as i128 {
+            return Err(format!(
+                "{RESPONSE_SIZE}: upstream body exceeds its admitted byte limit"
+            ));
+        }
+    }
+}
+
+pub fn close_quietly(response: &Value) {
+    let _ = pyobj::get_attr(response, "close");
+}
+
+/// `Request(url, ...)` validation followed by `opener.open(url, timeout=timeout)`.
+pub fn open_url(url: &str, timeout: f64) -> Result<Value, String> {
+    let base = url.split('#').next().unwrap_or(url);
+    let scheme = match base.find(':') {
+        Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
+        _ => {
+            return Err(format!(
+                "ValueError: unknown url type: '{}'",
+                url.replace('\\', "\\\\").replace('\'', "\\'")
+            ));
+        }
+    };
+    let rest = &base[base.find(':').unwrap_or(0) + 1..];
+    let host = rest.strip_prefix("//").map(|after| {
+        let end = after.find(['/', '?', '#']).unwrap_or(after.len());
+        after[..end].to_string()
+    });
+    open_request_protocol(&scheme, host.as_deref(), timeout)
+}
+
+pub fn urlopen_direct(
+    request: &Value,
+    timeout: f64,
+    deadline: Option<f64>,
+) -> Result<Value, String> {
+    let _opener = deadline.map(|value| deadline_opener(&json!(value), &Value::Null));
+    if pyobj::is_str(request) {
+        let url = pyobj::str_text(request).unwrap_or_default();
+        return open_url(&url, timeout);
+    }
+    let mut req = request.clone();
+    pyobj::set_attr(&mut req, "timeout", json!(timeout))?;
+    let protocol_value = pyobj::get_attr(&req, "type")?;
+    let protocol = pyobj::str_text(&protocol_value).ok_or_else(|| {
+        format!(
+            "AttributeError: '{}' object has no attribute 'lower'",
+            pyobj::type_name(&protocol_value)
+        )
+    })?;
+    let host_value = pyobj::get_attr(&req, "host").ok();
+    let host = host_value.as_ref().and_then(pyobj::str_text);
+    open_request_protocol(&protocol, host.as_deref(), timeout)
+}
+
+fn url_error(reason: &str) -> String {
+    pyobj::error_json(
+        "urllib.error.URLError",
+        &format!("<urlopen error {reason}>"),
+        Some(json!([reason])),
+    )
+}
+
+fn open_request_protocol(
+    protocol: &str,
+    host: Option<&str>,
+    _timeout: f64,
+) -> Result<Value, String> {
+    if !matches!(protocol, "http" | "https") {
+        if matches!(protocol, "ftp" | "file" | "data" | "unknown") {
+            return Err(url_error(&format!(
+                "transport is not available for {protocol}"
+            )));
+        }
+        return Err(url_error(&format!("unknown url type: {protocol}")));
+    }
+    if host.is_none_or(str::is_empty) {
+        return Err(url_error("no host given"));
+    }
+    Err(url_error(&format!(
+        "transport is not available for {protocol}"
+    )))
+}

@@ -9,6 +9,7 @@
 mod deps;
 mod diagnostic;
 mod execution;
+pub mod input;
 mod json;
 
 use serde_json::Value;
@@ -68,6 +69,33 @@ pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> Resul
 /// Port of `format_diagnostic` (`src/openai_responses_proxy/protocol/recovery/input.py:128`).
 pub fn format_diagnostic(diagnostic: Value) -> Result<String, String> {
     diagnostic::format_diagnostic(&diagnostic)
+}
+
+/// Port of `diagnose` (`src/openai_responses_proxy/protocol/recovery/input.py:103`).
+pub fn diagnose(raw: Vec<u8>) -> Value {
+    input::diagnose(&raw).to_value()
+}
+
+/// Port of `build_recovery` (`src/openai_responses_proxy/protocol/recovery/input.py:141`).
+///
+/// Returns `(recovery, metrics)` as the bridge encodes the original tuple; the updated
+/// dependencies are available from `input::build_recovery`.
+pub fn build_recovery(
+    raw: Vec<u8>,
+    budget: i64,
+    input_dependencies: Option<Value>,
+    prompt_cache_key_removed: Option<bool>,
+) -> Result<Value, String> {
+    let out = input::build_recovery(&raw, budget, input_dependencies, prompt_cache_key_removed)?;
+    let recovery = match out.recovery {
+        Some(bytes) => json::bytes_value(&bytes),
+        None => Value::Null,
+    };
+    let metrics = match out.metrics {
+        Some(metrics) => metrics.to_value(),
+        None => Value::Null,
+    };
+    Ok(serde_json::json!({"$tuple": [recovery, metrics]}))
 }
 
 #[cfg(test)]

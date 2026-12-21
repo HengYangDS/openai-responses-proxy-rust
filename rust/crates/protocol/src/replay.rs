@@ -10,6 +10,7 @@
 mod content;
 pub mod input;
 pub mod items;
+pub mod projection;
 pub mod pyval;
 
 use serde_json::{Value, json};
