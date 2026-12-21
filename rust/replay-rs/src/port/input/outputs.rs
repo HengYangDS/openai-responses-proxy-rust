@@ -242,7 +242,7 @@ pub(super) fn project_tool_catalog(item: &DictRef) -> Result<(Value, ItemMetrics
     let tools = item.get("tools").and_then(as_list);
     let tools_ok = tools.is_some_and(|list| {
         list.iter()
-            .all(|tool| as_dict(tool).is_some_and(|d| d.len() > 0))
+            .all(|tool| as_dict(tool).is_some_and(|d| !d.is_empty()))
     });
     let id_ok = !item.contains("id") || item.get("id").is_some_and(is_nonempty_py_str);
     if !role.is_some_and(is_nonempty_py_str) || !tools_ok || !id_ok {

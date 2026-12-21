@@ -1,0 +1,202 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../reference/openai-responses-proxy",
+  "unit": "src/openai_responses_proxy/protocol/recovery/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "recovery-rs",
+  "exports": [
+    {
+      "name": "retry_disposition",
+      "file": "src/openai_responses_proxy/protocol/recovery/execution.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "code",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "err_body",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "exhausted_payload",
+      "file": "src/openai_responses_proxy/protocol/recovery/execution.py",
+      "line": 95,
+      "params": [
+        {
+          "name": "attempts",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "compact_request",
+      "file": "src/openai_responses_proxy/protocol/recovery/execution.py",
+      "line": 105,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "budget",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_dependencies",
+          "ts_type": "item_policy.InputDependencies | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "prompt_cache_key_removed",
+          "ts_type": "boolean | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "recover_dialogue",
+      "file": "src/openai_responses_proxy/protocol/recovery/execution.py",
+      "line": 169,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "budget",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "input_dependencies",
+          "ts_type": "item_policy.InputDependencies | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "prompt_cache_key_removed",
+          "ts_type": "boolean | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_exact_validation_error",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 90,
+      "params": [
+        {
+          "name": "status_code",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "error_body",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "format_diagnostic",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 128,
+      "params": [
+        {
+          "name": "diagnostic",
+          "ts_type": "InputDiagnostic",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "InputDiagnostic",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 61,
+      "reason": "class: decorated with `@dataclass`, public class attribute `content_types`, public class attribute `duplicate_calls`, public class attribute `duplicate_outputs`, public class attribute `first_incompatible_reason`, public class attribute `input_items_bucket`, public class attribute `item_types`, public class attribute `matched_pairs`, public class attribute `mismatched_output_types`, public class attribute `missing_call_ids`, public class attribute `outputs_before_calls`, public class attribute `shape_sha256`, public class attribute `unmatched_calls`, public class attribute `unmatched_outputs`"
+    },
+    {
+      "name": "RecoveryMetrics",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 80,
+      "reason": "class: decorated with `@dataclass`, public class attribute `dropped_input_items`, public class attribute `original_bytes`, public class attribute `prompt_cache_key_removed`, public class attribute `recovery_bytes`, public class attribute `retained_messages`"
+    },
+    {
+      "name": "diagnose",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 103,
+      "reason": "returns an instance of `InputDiagnostic`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "build_recovery",
+      "file": "src/openai_responses_proxy/protocol/recovery/input.py",
+      "line": 141,
+      "reason": "returns an instance of `RecoveryMetrics`, which would cross as plain data, not as the class"
+    }
+  ],
+  "end_state": "scaffold"
+}

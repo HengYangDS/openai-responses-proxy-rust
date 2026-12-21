@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use super::pyval::{DictRef, as_dict, is_nonempty_py_str, py_str_equals, py_str_points};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Strategy {
+pub enum Strategy {
     Message,
     AgentMessage,
     Call,
@@ -24,10 +24,10 @@ pub(super) enum Strategy {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct ItemPolicy {
-    pub(super) projection: Strategy,
-    pub(super) paired_output: Option<&'static str>,
-    pub(super) argument_field: Option<&'static str>,
+pub struct ItemPolicy {
+    pub projection: Strategy,
+    pub paired_output: Option<&'static str>,
+    pub argument_field: Option<&'static str>,
 }
 
 const fn policy(
@@ -43,7 +43,7 @@ const fn policy(
 }
 
 /// `ITEM_POLICIES` in insertion order.
-pub(super) const POLICIES: &[(&str, ItemPolicy)] = &[
+pub const POLICIES: &[(&str, ItemPolicy)] = &[
     ("message", policy(Strategy::Message, None, None)),
     ("agent_message", policy(Strategy::AgentMessage, None, None)),
     (
@@ -178,14 +178,14 @@ fn policy_for(item_type: &Value) -> Option<(&'static str, ItemPolicy)> {
 }
 
 /// `classify_item`: the policy for a recognized string item type.
-pub(super) fn classify_item(item_type: &Value) -> Option<ItemPolicy> {
+pub fn classify_item(item_type: &Value) -> Option<ItemPolicy> {
     policy_for(item_type).map(|(_, p)| p)
 }
 
 const DETACHED_DELIVERY_POLICY: ItemPolicy = policy(Strategy::DetachedDelivery, None, None);
 
 /// `classify_input_item`: the optional message type and standalone delivery shape.
-pub(super) fn classify_input_item(item: &DictRef) -> Option<ItemPolicy> {
+pub fn classify_input_item(item: &DictRef) -> Option<ItemPolicy> {
     if let Some(item_type) = item.get("type") {
         if py_str_equals(item_type, "function_call_output") && !item.contains("call_id") {
             return Some(DETACHED_DELIVERY_POLICY);
@@ -196,7 +196,7 @@ pub(super) fn classify_input_item(item: &DictRef) -> Option<ItemPolicy> {
 }
 
 /// `is_current_turn_control`.
-pub(super) fn is_current_turn_control(value: &Value) -> bool {
+pub fn is_current_turn_control(value: &Value) -> bool {
     let Some(dict) = as_dict(value) else {
         return false;
     };
@@ -208,8 +208,63 @@ pub(super) fn is_current_turn_control(value: &Value) -> bool {
     })
 }
 
+/// `CurrentTurn`.
+pub struct CurrentTurn {
+    pub latest_user: i64,
+    pub retained: std::collections::BTreeSet<i64>,
+}
+
+/// `current_turn`: bind the latest user boundary to required instructions and live input.
+pub fn current_turn(items: &[Value]) -> Option<CurrentTurn> {
+    let mut latest_system: Option<i64> = None;
+    let mut latest_developer: Option<i64> = None;
+    let mut latest_user: Option<i64> = None;
+    for (index, item) in items.iter().enumerate() {
+        let Some(dict) = as_dict(item) else {
+            continue;
+        };
+        if !dict
+            .get("type")
+            .is_some_and(|t| py_str_equals(t, "message"))
+        {
+            continue;
+        }
+        let Some(role) = dict.get("role") else {
+            continue;
+        };
+        let index = index as i64;
+        if py_str_equals(role, "system") {
+            latest_system = Some(index);
+        } else if py_str_equals(role, "developer") {
+            latest_developer = Some(index);
+        } else if py_str_equals(role, "user") {
+            latest_user = Some(index);
+        }
+    }
+    let latest_user = latest_user?;
+    let mut retained = std::collections::BTreeSet::new();
+    for value in [latest_system, latest_developer, Some(latest_user)]
+        .into_iter()
+        .flatten()
+    {
+        retained.insert(value);
+    }
+    for index in latest_user..items.len() as i64 {
+        retained.insert(index);
+    }
+    for (index, item) in items.iter().enumerate() {
+        if is_required_current_turn_item(item) {
+            retained.insert(index as i64);
+        }
+    }
+    Some(CurrentTurn {
+        latest_user,
+        retained,
+    })
+}
+
 /// `is_required_current_turn_item`.
-pub(super) fn is_required_current_turn_item(value: &Value) -> bool {
+pub fn is_required_current_turn_item(value: &Value) -> bool {
     let Some(dict) = as_dict(value) else {
         return false;
     };
@@ -231,14 +286,14 @@ fn is_required_item(item: &DictRef) -> bool {
 }
 
 /// `item_types`: the recognized item kinds as a frozenset.
-pub(super) fn item_types() -> Value {
+pub fn item_types() -> Value {
     let mut keys: Vec<&str> = POLICIES.iter().map(|(name, _)| *name).collect();
     keys.sort_unstable();
     json!({"$set": keys})
 }
 
 /// `call_argument_fields`: call argument fields in policy order.
-pub(super) fn call_argument_fields() -> Value {
+pub fn call_argument_fields() -> Value {
     let mut out = Map::new();
     for (name, p) in POLICIES {
         if let Some(field) = p.argument_field {
@@ -257,7 +312,7 @@ fn nonempty_points(value: Option<&Value>) -> Option<Vec<u32>> {
 }
 
 #[derive(Default)]
-pub(super) struct ToolRelationships {
+pub struct ToolRelationships {
     calls: HashMap<Vec<u32>, &'static str>,
     call_names: HashMap<Vec<u32>, Vec<u32>>,
     outputs: HashSet<Vec<u32>>,
@@ -265,17 +320,17 @@ pub(super) struct ToolRelationships {
     delivery_ids: HashSet<Vec<u32>>,
     flags: HashSet<&'static str>,
     call_positions: HashMap<Vec<u32>, i64>,
-    pub(super) edges: Vec<(i64, i64)>,
-    pub(super) required: HashSet<i64>,
+    pub edges: Vec<(i64, i64)>,
+    pub required: HashSet<i64>,
 }
 
 impl ToolRelationships {
-    pub(super) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// `record_projection`.
-    pub(super) fn record_projection(&mut self, item: &DictRef, position: i64) {
+    pub fn record_projection(&mut self, item: &DictRef, position: i64) {
         let policy = classify_input_item(item);
         if let (Some(policy), Some(call_id)) = (policy, str_points(item.get("call_id"))) {
             if policy.projection == Strategy::Call {
@@ -292,7 +347,7 @@ impl ToolRelationships {
     }
 
     /// `observe_item`.
-    pub(super) fn observe_item(&mut self, item: &DictRef) -> &'static str {
+    pub fn observe_item(&mut self, item: &DictRef) -> &'static str {
         let policy = classify_input_item(item);
         if policy.is_some_and(|p| p.projection == Strategy::DetachedDelivery) {
             if !item.keys_within(DETACHED_DELIVERY_FIELDS) {
@@ -403,24 +458,40 @@ impl ToolRelationships {
     }
 
     /// `is_delivery`.
-    pub(super) fn is_delivery(&self, item_id: Option<&Value>) -> bool {
+    pub fn is_delivery(&self, item_id: Option<&Value>) -> bool {
         str_points(item_id).is_some_and(|points| self.delivery_ids.contains(&points))
     }
 
     /// `call_type`.
-    pub(super) fn call_type(&self, call_id: Option<&Value>) -> Option<&'static str> {
+    pub fn call_type(&self, call_id: Option<&Value>) -> Option<&'static str> {
         str_points(call_id).and_then(|points| self.calls.get(&points).copied())
     }
 
     /// `has_pending_call`.
-    pub(super) fn has_pending_call(&self, item_type: &str) -> bool {
+    pub fn has_pending_call(&self, item_type: &str) -> bool {
         self.calls
             .iter()
             .any(|(call_id, kind)| *kind == item_type && !self.outputs.contains(call_id))
     }
 
+    /// `diagnostic_flags`: content-free facts, including currently unmatched identities.
+    pub fn diagnostic_flags(&self) -> HashSet<&'static str> {
+        let mut flags = self.flags.clone();
+        if !self.calls.keys().all(|call| self.outputs.contains(call)) {
+            flags.insert("unmatched_calls");
+        }
+        if !self
+            .outputs
+            .iter()
+            .all(|output| self.calls.contains_key(output))
+        {
+            flags.insert("unmatched_outputs");
+        }
+        flags
+    }
+
     /// `input_dependencies` as the bridge encodes the dataclass instance.
-    pub(super) fn input_dependencies(&self) -> Value {
+    pub fn input_dependencies(&self) -> Value {
         let mut required: Vec<i64> = self.required.iter().copied().collect();
         required.sort_unstable();
         let edges: Vec<Value> = self

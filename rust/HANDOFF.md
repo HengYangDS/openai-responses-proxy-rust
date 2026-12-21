@@ -1,6 +1,6 @@
 # Handoff
 
-Where the whole-app rewrite stands at the wave 0 checkpoint. The plan and unit states are in
+Where the whole-app rewrite stands during wave 1. The plan and unit states are in
 `rust/MAP.md`, the decisions in `rust/DECISIONS.md`, and each unit's measured state is the
 result of `rust-anything gate` on its crate.
 
@@ -9,6 +9,9 @@ result of `rust-anything gate` on its crate.
 - Wave 0 is done: root modules (`rust/openai-responses-proxy-rs`, 192/192 cases), `protocol`
   (`rust/protocol-rs`, 842/842), `protocol/replay` (`rust/replay-rs`, 1288/1288). Every gate
   passed.
+- Wave 1, task 4.1 is done: `protocol/recovery` (`rust/recovery-rs`, 1358/1358 cases, gate
+  passed). `protocol-rs` and `replay-rs` were re-gated after exposing the helpers that
+  `recovery-rs` uses.
 - Front door: `rust/app` builds, and `rust-anything app replay .` passes 34/34 with fallback
   rate 100% (34/34 cases still answered by the original). The last report is
   `rust/app-cases/replay-report.md`.
@@ -23,7 +26,7 @@ result of `rust-anything gate` on its crate.
 
 ## Next
 
-- Wave 1: task 4.1 `protocol/recovery` and task 4.2 `runtime` in
+- Wave 1: task 4.2 `runtime` and task 4.3 `app wire` in
   `openspec/changes/rust-rewrite/tasks.md`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 

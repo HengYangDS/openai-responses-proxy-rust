@@ -9,8 +9,8 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-mod pyencode;
-mod pyjson;
+pub mod pyencode;
+pub mod pyjson;
 mod pyval;
 
 use pyencode::encode_value;

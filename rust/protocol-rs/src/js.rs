@@ -314,7 +314,7 @@ pub fn number(n: f64) -> serde_json::Value {
         serde_json::json!({ "$num": if n > 0.0 { "Infinity" } else { "-Infinity" } })
     } else if n == 0.0 && n.is_sign_negative() {
         serde_json::json!({ "$num": "-0" })
-    } else if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+    } else if n.fract() == 0.0 && n.abs() < (1u64 << 53) as f64 {
         serde_json::Value::from(n as i64)
     } else {
         serde_json::Value::from(n)

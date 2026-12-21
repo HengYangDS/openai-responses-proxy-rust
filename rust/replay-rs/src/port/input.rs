@@ -95,7 +95,7 @@ const LOCAL_TOOL_FIELDS: &[&str] = &[
     "internal_chat_message_metadata_passthrough",
 ];
 
-pub(super) fn unknown_fields(item: &DictRef, allowed: &[&str], reason: &str) -> Result<(), String> {
+pub fn unknown_fields(item: &DictRef, allowed: &[&str], reason: &str) -> Result<(), String> {
     if item.keys_within(allowed) {
         Ok(())
     } else {
@@ -103,13 +103,13 @@ pub(super) fn unknown_fields(item: &DictRef, allowed: &[&str], reason: &str) -> 
     }
 }
 
-pub(super) fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
+pub fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
     choices
         .iter()
         .any(|c| value.is_some_and(|v| py_str_equals(v, c)))
 }
 
-pub(super) fn valid_caller(value: Option<&Value>) -> bool {
+pub fn valid_caller(value: Option<&Value>) -> bool {
     let Some(value) = value.filter(|v| !v.is_null()) else {
         return true;
     };
@@ -125,15 +125,15 @@ pub(super) fn valid_caller(value: Option<&Value>) -> bool {
         && caller.get("caller_id").is_some_and(is_nonempty_py_str)
 }
 
-pub(super) fn same_dict(original: &DictRef, projected: &Value) -> bool {
+pub fn same_dict(original: &DictRef, projected: &Value) -> bool {
     as_dict(projected).is_some_and(|p| dict_eq(original, &p))
 }
 
-pub(super) fn count_id(item: &DictRef) -> i128 {
+pub fn count_id(item: &DictRef) -> i128 {
     i128::from(item.contains("id"))
 }
 
-pub(super) struct ItemMetrics {
+pub struct ItemMetrics {
     changed: i128,
     item_ids: i128,
     encrypted_blocks: i128,
@@ -143,13 +143,7 @@ pub(super) struct ItemMetrics {
 }
 
 impl ItemMetrics {
-    pub(super) fn new(
-        changed: bool,
-        item_ids: i128,
-        encrypted: i128,
-        markers: i128,
-        local: i128,
-    ) -> Self {
+    pub fn new(changed: bool, item_ids: i128, encrypted: i128, markers: i128, local: i128) -> Self {
         Self {
             changed: i128::from(changed),
             item_ids,
@@ -423,10 +417,7 @@ fn project_call(
 }
 
 /// Port of `project_input` (`src/openai_responses_proxy/protocol/replay/input.py:473`).
-pub(super) fn project_input(
-    items: Vec<Value>,
-    degrade_encrypted_agents: bool,
-) -> Result<Value, String> {
+pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Result<Value, String> {
     let mut relationships = ToolRelationships::new();
     let mut projected: Vec<Value> = Vec::new();
     let mut metrics = Metrics::default();
@@ -436,7 +427,7 @@ pub(super) fn project_input(
             return reject("invalid_item");
         };
         let Some(policy) = classify_input_item(&item) else {
-            return reject("unknown_item_type");
+            return reject("unknown_item_type"); // recorded-literal: verbatim from protocol/replay/input.py
         };
         let strategy = policy.projection;
         let projection = match strategy {

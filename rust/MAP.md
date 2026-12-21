@@ -31,7 +31,7 @@ its gate and replay results. Waves follow ADR-007.
 | 0 | Root modules | `src/openai_responses_proxy/` (`product_identity`, `errors`, `json_value`) | 163 | done: `rust/openai-responses-proxy-rs`, gate passed, 192/192 cases |
 | 0 | Protocol | `src/openai_responses_proxy/protocol/` | 101 | done: `rust/protocol-rs`, gate passed, 842/842 cases |
 | 0 | Protocol replay | `src/openai_responses_proxy/protocol/replay/` | 1195 | done: `rust/replay-rs`, gate passed, 1288/1288 cases |
-| 1 | Protocol recovery | `src/openai_responses_proxy/protocol/recovery/` | 446 | open |
+| 1 | Protocol recovery | `src/openai_responses_proxy/protocol/recovery/` | 446 | done: `rust/recovery-rs`, gate passed, 1358/1358 cases |
 | 1 | Runtime | `src/openai_responses_proxy/runtime/` | 523 | open |
 | 2 | Relay | `src/openai_responses_proxy/relay/` | 2956 | open |
 | 3 | Serving and handoff | `src/openai_responses_proxy/serving/` and `serving/handoff/` (one piece) | 1548 | open |

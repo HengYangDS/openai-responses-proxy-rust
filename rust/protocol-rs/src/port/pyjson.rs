@@ -2,7 +2,7 @@
 //! duplicate-key order, integer digit limit, nesting limit and string escapes.
 
 /// A value `json.loads` can produce; strings keep code points so lone surrogates survive.
-pub(super) enum JVal {
+pub enum JVal {
     Null,
     Bool(bool),
     Int(String),
@@ -17,7 +17,11 @@ struct Parser<'a> {
     i: usize,
 }
 
-pub(super) fn parse_json(chars: &[char]) -> Result<JVal, ()> {
+#[expect(
+    clippy::result_unit_err,
+    reason = "the Python port raises on any invalid JSON, with no payload"
+)]
+pub fn parse_json(chars: &[char]) -> Result<JVal, ()> {
     let mut parser = Parser { chars, i: 0 };
     let value = parser.value(0)?;
     parser.skip_ws();
@@ -241,7 +245,11 @@ impl Parser<'_> {
 }
 
 /// `json.detect_encoding` followed by the strict codec it names.
-pub(super) fn decode_json_bytes(bytes: &[u8]) -> Result<Vec<char>, ()> {
+#[expect(
+    clippy::result_unit_err,
+    reason = "the Python port raises on any invalid encoding, with no payload"
+)]
+pub fn decode_json_bytes(bytes: &[u8]) -> Result<Vec<char>, ()> {
     if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {
         return utf32(&bytes[4..], true);
     }

@@ -140,7 +140,7 @@ fn instance(value: &Value) -> Option<(&str, &Value)> {
     Some((name.as_str(), o.get("attrs")?))
 }
 
-pub(crate) fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
+pub fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
     if a.len() != b.len() {
         return false;
     }
@@ -157,7 +157,7 @@ pub(crate) fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
 }
 
 /// Python `==` over bridge-encoded values.
-pub(crate) fn py_eq(a: &Value, b: &Value) -> bool {
+pub fn py_eq(a: &Value, b: &Value) -> bool {
     if let (Some(x), Some(y)) = (numeric(a), numeric(b)) {
         return match (x, y) {
             (Num::Int(i), Num::Int(j)) => int_parts(&i) == int_parts(&j),
@@ -202,7 +202,7 @@ pub(crate) fn py_eq(a: &Value, b: &Value) -> bool {
 }
 
 /// `json.dumps(value, ensure_ascii=False, separators=(",", ":"))` as code points.
-pub(crate) fn json_dumps_compact(value: &Value) -> Vec<u32> {
+pub fn json_dumps_compact(value: &Value) -> Vec<u32> {
     let mut out = Vec::new();
     write_json(&mut out, value);
     out

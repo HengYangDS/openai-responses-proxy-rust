@@ -8,9 +8,9 @@
 #![forbid(unsafe_code)]
 
 mod content;
-mod input;
-mod items;
-mod pyval;
+pub mod input;
+pub mod items;
+pub mod pyval;
 
 use serde_json::{Value, json};
 

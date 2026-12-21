@@ -49,14 +49,15 @@ fn marker_shaped(o: &Map<String, Value>) -> bool {
 }
 
 fn encode_string(points: Vec<u32>) -> Value {
-    if !points.iter().any(|&p| (0xD800..=0xDFFF).contains(&p)) {
-        // recorded-literal: UTF-16 surrogate range, as in the recorder's string encoding
+    let lo = 0xD800u32; // recorded-literal: UTF-16 surrogate range, as in the recorder's string encoding
+    let hi = 0xDFFFu32;
+    if !points.iter().any(|&p| (lo..=hi).contains(&p)) {
         let text: String = points.iter().filter_map(|&p| char::from_u32(p)).collect();
         return Value::String(text);
     }
     let paired = points
         .windows(2)
-        .any(|w| (0xD800..0xDC00).contains(&w[0]) && (0xDC00..0xE000).contains(&w[1]));
+        .any(|w| (lo..lo + 0x400).contains(&w[0]) && (lo + 0x400..=hi).contains(&w[1]));
     if paired {
         return json!({"$codepoints": points});
     }
@@ -70,7 +71,7 @@ fn encode_string(points: Vec<u32>) -> Value {
     json!({"$utf16": units})
 }
 
-pub(super) fn encode_value(value: &JVal) -> Value {
+pub fn encode_value(value: &JVal) -> Value {
     match value {
         JVal::Null => Value::Null,
         JVal::Bool(b) => Value::Bool(*b),
