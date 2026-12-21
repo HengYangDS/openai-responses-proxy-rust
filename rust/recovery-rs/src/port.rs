@@ -101,8 +101,11 @@ mod tests {
             retry_disposition(400, capacity.to_vec()).unwrap(),
             "capacity"
         );
-        let once = br#"{"error":{"code":"invalid_payload"}}"#;
-        assert_eq!(retry_disposition(400, once.to_vec()).unwrap(), "once");
+        let invalid_payload = br#"{"error":{"code":"invalid_payload"}}"#;
+        assert_eq!(
+            retry_disposition(400, invalid_payload.to_vec()).unwrap(),
+            ""
+        );
         assert_eq!(retry_disposition(400, b"not json".to_vec()).unwrap(), "");
     }
 

@@ -1,10 +1,10 @@
 {
   "unit": "src/openai_responses_proxy/protocol/recovery/",
   "files": 3,
-  "fingerprint": "178e0a58568bcdda",
+  "fingerprint": "0db6f111ab5b54ba",
   "file_sha256": {
     "src/openai_responses_proxy/protocol/recovery/__init__.py": "ac5f50d0814217b4a2e8a1296585f3adcbb31acf221db121f26f88e8c662e980",
-    "src/openai_responses_proxy/protocol/recovery/execution.py": "75be65b62d09cdc3e55b72712a5d8b4a7c608aacfa23a933cf4696ae607a4e8b",
+    "src/openai_responses_proxy/protocol/recovery/execution.py": "c728cd12aec0a990ada145d786f0cf6a904a9d9335c00a7c494d9c61e17b9fde",
     "src/openai_responses_proxy/protocol/recovery/input.py": "942b81a31c8bdbb11bde18cac0498beb208f23b7628b91583cec1b01ff6ec7f1"
   },
   "closure": 2,
@@ -25,16 +25,16 @@
     "LANG": "C.UTF-8"
   },
   "cases": 1358,
-  "cases_hash": "d2361effb5d9096b",
+  "cases_hash": "499201889049d042",
   "coverage": {
-    "lines": 369,
-    "reached": 276,
+    "lines": 367,
+    "reached": 274,
     "files": [
       {
         "file": "src/openai_responses_proxy/protocol/recovery/execution.py",
-        "lines": 145,
-        "reached": 137,
-        "missed": "36-37, 39, 123-124, 143-144, 147"
+        "lines": 143,
+        "reached": 135,
+        "missed": "36-37, 39, 121-122, 141-142, 145"
       },
       {
         "file": "src/openai_responses_proxy/protocol/recovery/input.py",

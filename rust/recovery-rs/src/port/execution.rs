@@ -240,7 +240,7 @@ fn classify(code: i64, err_body: &[u8]) -> Option<&'static str> {
     {
         return Some("full");
     }
-    deps::str_is(error_code, "invalid_payload").then_some("once")
+    None
 }
 
 fn starts_with_str(points: &[u32], text: &str) -> bool {
