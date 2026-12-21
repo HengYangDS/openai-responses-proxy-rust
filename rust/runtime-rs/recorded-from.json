@@ -1,0 +1,78 @@
+{
+  "unit": "src/openai_responses_proxy/runtime/",
+  "files": 5,
+  "fingerprint": "e967f2a7ec2a165f",
+  "file_sha256": {
+    "src/openai_responses_proxy/runtime/__init__.py": "151e0ac94c2af18681457a83cb322f67f2d740da460172c72b4eca776643646f",
+    "src/openai_responses_proxy/runtime/bounded_log.py": "3ef77e02f92a88574ba343f8f2a4843d4b12f46a25dd0cedcbc1f46a9c30eb06",
+    "src/openai_responses_proxy/runtime/config.py": "5bc0f36bdf41cc91befda479a05f59410da66edfcb54bc71ee6e7dcb47b2a7b4",
+    "src/openai_responses_proxy/runtime/loopback.py": "5337792ecffba3791b6be0bba22eaea020d04bd5a3788d4841000fe7caf4acbd",
+    "src/openai_responses_proxy/runtime/process_environment.py": "04585e69485d98cb26fd75f0d7aeb8b77e6a914b9874cc4fa96542984bafb187"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "Asia/Shanghai"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 898,
+  "cases_hash": "a51a109845323b75",
+  "coverage": {
+    "lines": 379,
+    "reached": 170,
+    "files": [
+      {
+        "file": "src/openai_responses_proxy/runtime/bounded_log.py",
+        "lines": 87,
+        "reached": 33,
+        "missed": "14-15, 47-49, 51-56, 58-67, 69-70, 72-81, 93-101, 103-113, 117"
+      },
+      {
+        "file": "src/openai_responses_proxy/runtime/config.py",
+        "lines": 241,
+        "reached": 112,
+        "missed": "17, 121, 126, 130-136, 140-141, 146-149, 154-159, 168-175, 189-198, 204-215, 220-221, 226-228, 233-235, 240-251, 253-258, 261-268, 270-275, 278-279, 281-286, 288-293, 295-296, 298-299, 301-303, 305-306, 308-309, 311-316, 318-323"
+      },
+      {
+        "file": "src/openai_responses_proxy/runtime/loopback.py",
+        "lines": 51,
+        "reached": 25,
+        "missed": "29-36, 38-39, 44, 53-54, 81-82, 85-87, 90-92, 100-101, 105, 120-121"
+      }
+    ]
+  },
+  "generated": 898,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.14.11"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/runtime-rs",
+      "--inputs",
+      "rust/runtime-rs/inputs.jsonl",
+      "--from-tests",
+      "--",
+      "sh",
+      "-c",
+      "PYTHONPATH=\"$PYTHONPATH:/Users/yheng/projects/openai-responses-proxy-rust-worktrees/20261220-rust-rewrite/reference/openai-responses-proxy/src\" python -m pytest tests/runtime -q"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../reference/openai-responses-proxy",
+  "unit": "src/openai_responses_proxy/runtime/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "runtime-rs",
+  "exports": [
+    {
+      "name": "redact",
+      "file": "src/openai_responses_proxy/runtime/bounded_log.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max_bytes",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "LINE_MAX_BYTES",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rotate",
+      "file": "src/openai_responses_proxy/runtime/bounded_log.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "pypath",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "incoming_bytes",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max_bytes",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "backup_count",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "listener_host",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 173,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loopback_url",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 178,
+      "params": [
+        {
+          "name": "port",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reset_on_close",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 57,
+      "params": [],
+      "returns": "pybytes",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "connect_reset_on_close",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "request",
+          "ts_type": "urllib.request.Request",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "timeout_seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "http.client.HTTPConnection",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "opener",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 42,
+      "reason": "returns an instance of `urllib.request.OpenerDirector`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "ConfigurationError",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 85,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "LogRetention",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 90,
+      "reason": "class: decorated with `@dataclass`, public class attribute `backup_count`, public class attribute `max_bytes`, public class attribute `path`"
+    },
+    {
+      "name": "Settings",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 99,
+      "reason": "class: `@property` method `listener`, decorated with `@dataclass`, public class attribute `catalog_max_bytes`, public class attribute `catalog_timeout`, public class attribute `host`, public class attribute `port`, public class attribute `proxy_log`, public class attribute `request_body_max_bytes`, public class attribute `request_body_timeout`, public class attribute `response_failed_compaction_budget`, public class attribute `response_failed_max_stages`, public class attribute `sse_buffer_max_bytes`, public class attribute `upstream_read_timeout`, public class attribute `upstream_timeout`, public class attribute `watchdog_interval`, public class attribute `watchdog_log`, public class attribute `watchdog_max_backoff`"
+    },
+    {
+      "name": "Response",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 15,
+      "reason": "class: inherits from Protocol, public class attribute `status`"
+    },
+    {
+      "name": "append",
+      "file": "src/openai_responses_proxy/runtime/bounded_log.py",
+      "line": 83,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "home_dir",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 124,
+      "reason": "reads the environment (`os.path.expanduser`): the recording would hold this machine's value"
+    },
+    {
+      "name": "data_dir",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 139,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "default_data_dir",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 147,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "state_dir",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 157,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "listener_port",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 213,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "proxy_log_path",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 219,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "watchdog_log_path",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 225,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "load",
+      "file": "src/openai_responses_proxy/runtime/config.py",
+      "line": 231,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    },
+    {
+      "name": "open_request",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 47,
+      "reason": "returns an instance of `Response`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "open_request_on",
+      "file": "src/openai_responses_proxy/runtime/loopback.py",
+      "line": 110,
+      "reason": "returns an instance of `Response`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "native_process_environment",
+      "file": "src/openai_responses_proxy/runtime/process_environment.py",
+      "line": 18,
+      "reason": "reads the environment (`os.environ`): the recording would hold this machine's value"
+    }
+  ],
+  "end_state": "scaffold"
+}

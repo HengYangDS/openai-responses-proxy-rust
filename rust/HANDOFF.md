@@ -12,6 +12,14 @@ result of `rust-anything gate` on its crate.
 - Wave 1, task 4.1 is done: `protocol/recovery` (`rust/recovery-rs`, 1358/1358 cases, gate
   passed). `protocol-rs` and `replay-rs` were re-gated after exposing the helpers that
   `recovery-rs` uses.
+- Wave 1, task 4.2 is done: `runtime` (`rust/runtime-rs`, 898/898 cases, 147 fresh and 200
+  perturbed held-out inputs, gate passed). Notes: `opener` is kept in Python because it returns
+  a `urllib.request.OpenerDirector` instance, which would cross the bridge as plain data;
+  `connect_reset_on_close`'s recorded cases are all error paths (non-`Request` inputs), so the
+  real socket behavior belongs to the pure Rust loopback client in a later wave; `redact`'s
+  `\w` uses `char::is_alphanumeric()`, an approximation of Python's `\w` (documented in
+  `port/redact.rs`); `rotate`'s recording only reaches missing and non-regular paths, so real
+  rotation is covered by Rust unit tests in `port/rotate.rs`.
 - Front door: `rust/app` builds, and `rust-anything app replay .` passes 34/34 with fallback
   rate 100% (34/34 cases still answered by the original). The last report is
   `rust/app-cases/replay-report.md`.
@@ -26,8 +34,7 @@ result of `rust-anything gate` on its crate.
 
 ## Next
 
-- Wave 1: task 4.2 `runtime` and task 4.3 `app wire` in
-  `openspec/changes/rust-rewrite/tasks.md`.
+- Wave 1: task 4.3 `app wire` and `app replay` in `openspec/changes/rust-rewrite/tasks.md`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits

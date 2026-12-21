@@ -20,7 +20,7 @@
 ## 4. Wave 1: protocol recovery and runtime
 
 - [x] 4.1 Port `protocol/recovery` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 4.2 Port `runtime` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
+- [x] 4.2 Port `runtime` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [ ] 4.3 Wire the wave 1 units with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
 
 ## 5. Wave 2: relay

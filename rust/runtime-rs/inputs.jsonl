@@ -1,0 +1,14 @@
+{"fn": "redact", "args": ["Authorization: Basic dXNlcjpwYXNz"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["{\"api_key\": \"secret value\"}"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["api_key='quoted-secret'"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["\"authorization\": \"Bearer abc.def\""], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["bearer opaque-token"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["{\"api_key\": \"it's secret\"}"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["api_key='say \"hi\" secret'"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["token gAAAA-secret_tail-9 and gAAAAx"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["AUTHORIZATION = Bearer x authorization: y"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["api-key:abc api_key=def api_key \"x\" api--key:z"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["İSTANBUL bearer ſecret BASIC Key"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["'ş' 'aa' authorization: 'x' bearer 'a b'"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["authorization\\nfoo api_key\\tbar"], "kwargs": {"max_bytes": 1024}}
+{"fn": "redact", "args": ["prefix gAAAAabcDEF012_-x}, tail"], "kwargs": {"max_bytes": 1024}}

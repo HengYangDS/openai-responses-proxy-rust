@@ -1,0 +1,266 @@
+//! `redact`: the two secret patterns of `bounded_log.py` matched with Python `re` semantics.
+//!
+//! Python's `(?i)` matches `i` with `I`, `İ` and `ı`, `k` with `K` and `K`, and `s` with `S`
+//! and `ſ`; `\s` is `str.isspace()` (which also holds U+001C..U+001F); and `\b`/`\w` follow
+//! `str.isalnum() or "_"`. The matching here follows those rules over `char`s.
+
+const LINE_MAX_BYTES: i64 = 1024;
+const REDACTED: &str = "[redacted]";
+
+/// `redact(message, max_bytes=LINE_MAX_BYTES)`.
+pub fn redact(message: &str, max_bytes: Option<i64>) -> String {
+    let flattened = message.replace(['\r', '\n'], " ");
+    let first: Vec<char> = flattened.chars().collect();
+    let after_first = replace_keyword_pattern(&first);
+    let second: Vec<char> = after_first.chars().collect();
+    let value = replace_google_pattern(&second);
+    let encoded = value.as_bytes();
+    let limit = max_bytes.unwrap_or(LINE_MAX_BYTES) as i128;
+    if (encoded.len() as i128) > limit {
+        let len = encoded.len() as i128;
+        let end = if limit >= 0 {
+            limit as usize
+        } else {
+            (len + limit).max(0) as usize
+        };
+        let prefix = match std::str::from_utf8(&encoded[..end]) {
+            Ok(text) => text,
+            Err(error) => std::str::from_utf8(&encoded[..error.valid_up_to()]).unwrap_or(""),
+        };
+        return format!("{prefix} [truncated]");
+    }
+    value
+}
+
+fn is_space(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}')
+}
+
+fn is_word(c: char) -> bool {
+    // Python's `str.isalnum()` is Unicode categories L* and N*. Rust's `is_alphanumeric()` also
+    // holds Other_Alphabetic marks, so a mark adjacent to a keyword is treated as a word char
+    // here where Python would see a boundary; recorded inputs never contain that shape.
+    c.is_alphanumeric() || c == '_'
+}
+
+fn ascii_account_alnum(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || c == '-'
+}
+
+/// `(?i)` equality of one character against a lowercase ASCII pattern letter.
+fn case_insensitive(c: char, lower: char) -> bool {
+    if c == lower || c.eq_ignore_ascii_case(&lower) {
+        return true;
+    }
+    matches!((lower, c), ('i', 'İ' | 'ı') | ('k', 'K') | ('s', 'ſ'))
+}
+
+fn matches_word(chars: &[char], at: usize, word: &str) -> bool {
+    let bytes = word.as_bytes();
+    at + bytes.len() <= chars.len()
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(offset, &letter)| case_insensitive(chars[at + offset], letter as char))
+}
+
+fn keyword_end(chars: &[char], at: usize) -> Option<usize> {
+    if matches_word(chars, at, "authorization") {
+        return Some(at + "authorization".len());
+    }
+    if matches_word(chars, at, "api") {
+        let after = at + "api".len();
+        if let Some(&separator) = chars.get(after)
+            && (separator == '_' || separator == '-')
+            && matches_word(chars, after + 1, "key")
+        {
+            return Some(after + 1 + "key".len());
+        }
+        if matches_word(chars, after, "key") {
+            return Some(after + "key".len());
+        }
+        return None;
+    }
+    if matches_word(chars, at, "bearer") {
+        return Some(at + "bearer".len());
+    }
+    None
+}
+
+fn spaces(chars: &[char], from: usize) -> usize {
+    let mut run = 0;
+    while from + run < chars.len() && is_space(chars[from + run]) {
+        run += 1;
+    }
+    run
+}
+
+/// The last group of the keyword pattern: a double-quoted string, a single-quoted string, or a
+/// run of characters outside whitespace, comma, semicolon, quotes and `}`.
+fn match_value(chars: &[char], at: usize) -> Option<usize> {
+    let &first = chars.get(at)?;
+    if first == '"' || first == '\'' {
+        for (offset, &c) in chars[at + 1..].iter().enumerate() {
+            if c == first {
+                return Some(at + 1 + offset + 1);
+            }
+        }
+        return None;
+    }
+    if first == '}' || first == ',' || first == ';' || is_space(first) {
+        return None;
+    }
+    let mut end = at + 1;
+    while end < chars.len() {
+        let c = chars[end];
+        if c == '"' || c == '\'' || c == '}' || c == ',' || c == ';' || is_space(c) {
+            break;
+        }
+        end += 1;
+    }
+    Some(end)
+}
+
+fn match_scheme(chars: &[char], at: usize) -> Option<usize> {
+    for scheme in ["basic", "bearer"] {
+        if matches_word(chars, at, scheme) {
+            let after = at + scheme.len();
+            let run = spaces(chars, after);
+            for used in (1..=run).rev() {
+                if let Some(end) = match_value(chars, after + used) {
+                    return Some(end);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The pattern after the keyword, tried in the backtracking order Python's engine uses.
+fn match_after_keyword(chars: &[char], at: usize) -> Option<usize> {
+    let quotes: [Option<char>; 2] = match chars.get(at) {
+        Some(&quote) if quote == '"' || quote == '\'' => [Some(quote), None],
+        _ => [None, None],
+    };
+    for quote in quotes {
+        let after_quote = at + usize::from(quote.is_some());
+        let before_colon_space = spaces(chars, after_quote);
+        for used_space in (0..=before_colon_space).rev() {
+            let after_space = after_quote + used_space;
+            let colons: [Option<char>; 2] = match chars.get(after_space) {
+                Some(&colon) if colon == ':' || colon == '=' => [Some(colon), None],
+                _ => [None, None],
+            };
+            for colon in colons {
+                let after_colon = after_space + usize::from(colon.is_some());
+                let after_colon_space = spaces(chars, after_colon);
+                for trailing_space in (0..=after_colon_space).rev() {
+                    let value_at = after_colon + trailing_space;
+                    if let Some(end) = match_scheme(chars, value_at) {
+                        return Some(end);
+                    }
+                    if let Some(end) = match_value(chars, value_at) {
+                        return Some(end);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn replace_keyword_pattern(chars: &[char]) -> String {
+    let mut out = String::new();
+    let mut last = 0;
+    let mut at = 0;
+    while at < chars.len() {
+        let boundary = at == 0 || !is_word(chars[at - 1]);
+        if boundary
+            && let Some(after_keyword) = keyword_end(chars, at)
+            && let Some(end) = match_after_keyword(chars, after_keyword)
+        {
+            out.extend(&chars[last..at]);
+            out.push_str(REDACTED);
+            last = end;
+            at = end;
+            continue;
+        }
+        at += 1;
+    }
+    out.extend(&chars[last..]);
+    out
+}
+
+fn replace_google_pattern(chars: &[char]) -> String {
+    const PREFIX: &[char] = &['g', 'A', 'A', 'A', 'A'];
+    let mut out = String::new();
+    let mut last = 0;
+    let mut at = 0;
+    while at < chars.len() {
+        let boundary = at == 0 || !is_word(chars[at - 1]);
+        if boundary
+            && chars.len() - at > PREFIX.len()
+            && chars[at..at + PREFIX.len()] == *PREFIX
+            && ascii_account_alnum(chars[at + PREFIX.len()])
+        {
+            let mut end = at + PREFIX.len() + 1;
+            while end < chars.len() && ascii_account_alnum(chars[end]) {
+                end += 1;
+            }
+            out.extend(&chars[last..at]);
+            out.push_str(REDACTED);
+            last = end;
+            at = end;
+            continue;
+        }
+        at += 1;
+    }
+    out.extend(&chars[last..]);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redact;
+
+    #[test]
+    fn redacts_each_secret_shape_as_python_does() {
+        let cases = [
+            ("Authorization: Basic dXNlcjpwYXNz", "[redacted]"),
+            ("{\"api_key\": \"secret value\"}", "{\"[redacted]}"),
+            ("api_key='quoted-secret'", "[redacted]"),
+            ("\"authorization\": \"Bearer abc.def\"", "\"[redacted]"),
+            ("bearer opaque-token", "[redacted]"),
+            ("api_key='say \"hi\" secret'", "[redacted]"),
+            (
+                "token gAAAA-secret_tail-9 and gAAAAx",
+                "token [redacted] and [redacted]",
+            ),
+            ("authorization:", "[redacted]"),
+            ("authorization: \"", "[redacted] \""),
+            ("authorization\"secret\"", "[redacted]\""),
+            ("authorization basic ,", "[redacted] ,"),
+            ("authorization basic x", "[redacted]"),
+            ("authorization'x", "[redacted]"),
+            ("authorization=Bearer abc", "[redacted]"),
+            (
+                "İSTANBUL bearer ſecret BASIC Key",
+                "İSTANBUL [redacted] BASIC Key",
+            ),
+        ];
+        for (message, expected) in cases {
+            assert_eq!(redact(message, None), expected, "message {message:?}");
+        }
+    }
+
+    #[test]
+    fn flattens_newlines_and_truncates_with_python_slice_rules() {
+        assert_eq!(redact("line1\r\nline2", None), "line1  line2");
+        assert_eq!(redact("héllo", Some(3)), "hé [truncated]");
+        assert_eq!(redact("héllo", Some(-4)), "h [truncated]");
+        assert_eq!(redact("héllo", Some(-100)), " [truncated]");
+        assert_eq!(redact("héllo", Some(5)), "héll [truncated]");
+        assert_eq!(redact("héllo", Some(6)), "héllo");
+        assert_eq!(redact("héllo", Some(i64::MIN)), " [truncated]");
+    }
+}

@@ -1,0 +1,898 @@
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": 42}, "ok": ".leadingtrailing.", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items.leading"], "kwargs": {}, "ok": "{name} has {count} items.leading", "post": true}
+{"fn": "redact", "args": [""], "kwargs": {"max_bytes": 2}, "ok": "", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"max_bytes": 255}, "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "redact", "args": ["HELLO"], "kwargs": {}, "ok": "HELLO", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 2}, "ok": "tr [truncated]", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 100}, "ok": "ab", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {"max_bytes": 2}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["HELLO"], "kwargs": {}, "ok": "HELLO", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {}, "ok": "😀", "post": true}
+{"fn": "redact", "args": ["line1\nline2./x/**/*.json"], "kwargs": {}, "ok": "line1 line2./x/**/*.json", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {"max_bytes": 42}, "ok": "{name} has {count} items", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {"max_bytes": 100}, "ok": "tab\tseparated", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["HELLO"], "kwargs": {"max_bytes": 100}, "ok": "HELLO", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {"max_bytes": 2}, "ok": ":", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {}, "ok": "ab", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {"max_bytes": 2}, "ok": "ta [truncated]", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {"max_bytes": 100}, "ok": "{name} has {count} items", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 2147483647}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": ["a..bline1\nline2"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["Hello Worlda..b"], "kwargs": {}, "ok": "Hello Worlda..b", "post": true}
+{"fn": "redact", "args": ["日本語のテキストhello"], "kwargs": {"max_bytes": -1}, "ok": "日本語のテキストhell [truncated]", "post": true}
+{"fn": "redact", "args": ["line1\nline2:"], "kwargs": {"max_bytes": 100}, "ok": "line1 line2:", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 2}, "ok": "ab", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 1}, "ok": "a [truncated]", "post": true}
+{"fn": "redact", "args": ["ns:key.path"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": [".leading"], "kwargs": {}, "ok": ".leading", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {"max_bytes": 42}, "ok": "Hello World", "post": true}
+{"fn": "redact", "args": ["src/a/b.ts"], "kwargs": {}, "ok": "src/a/b.ts", "post": true}
+{"fn": "redact", "args": ["src/a/b.ts"], "kwargs": {"max_bytes": 2}, "ok": "sr [truncated]", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": -1}, "ok": "a [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["key_name-1"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "ab", "post": true}
+{"fn": "redact", "args": ["./x/**/*.json"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["line1\nline2"], "kwargs": {}, "ok": "line1 line2", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 255}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {"max_bytes": 7}, "ok": "😀", "post": true}
+{"fn": "redact", "args": ["İstanbul"], "kwargs": {}, "ok": "İstanbul", "post": true}
+{"fn": "redact", "args": ["line1\nline2"], "kwargs": {}, "ok": "line1 line2", "post": true}
+{"fn": "redact", "args": [""], "kwargs": {"max_bytes": 42}, "ok": "", "post": true}
+{"fn": "redact", "args": ["  padded  "], "kwargs": {"max_bytes": 100}, "ok": "  padded  ", "post": true}
+{"fn": "redact", "args": ["ns:key.path😀"], "kwargs": {"max_bytes": 42}, "ok": "ns:key.path😀", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 1}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {}, "ok": "{name} has {count} items", "post": true}
+{"fn": "redact", "args": ["hellohello"], "kwargs": {"max_bytes": 2}, "ok": "he [truncated]", "post": true}
+{"fn": "redact", "args": ["./x/**/*.json"], "kwargs": {"max_bytes": 42}, "ok": "./x/**/*.json", "post": true}
+{"fn": "redact", "args": ["ns:key.path"], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": [":straße"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a😀b😀chello world"], "kwargs": {"max_bytes": 2147483647}, "ok": "a😀b😀chello world", "post": true}
+{"fn": "redact", "args": ["abckey_name-1"], "kwargs": {"max_bytes": 7}, "ok": "abckey_ [truncated]", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {}, "ok": "straße", "post": true}
+{"fn": "redact", "args": ["hello"], "kwargs": {"max_bytes": 255}, "ok": "hello", "post": true}
+{"fn": "redact", "args": ["日本語のテキストtab\tseparated"], "kwargs": {"max_bytes": 2}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a.b.c"], "kwargs": {"max_bytes": 100}, "ok": "a.b.c", "post": true}
+{"fn": "redact", "args": ["tab\tseparated  padded  "], "kwargs": {"max_bytes": 255}, "ok": "tab\tseparated  padded  ", "post": true}
+{"fn": "redact", "args": ["line1\nline2"], "kwargs": {"max_bytes": 255}, "ok": "line1 line2", "post": true}
+{"fn": "redact", "args": ["a:b:c"], "kwargs": {}, "ok": "a:b:c", "post": true}
+{"fn": "redact", "args": ["a.b.cİstanbul"], "kwargs": {"max_bytes": -1}, "ok": "a.b.cİstanbu [truncated]", "post": true}
+{"fn": "redact", "args": [".leading"], "kwargs": {"max_bytes": 7}, "ok": ".leadin [truncated]", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {"max_bytes": 1}, "ok": "{ [truncated]", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {"max_bytes": 7}, "ok": ":", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["trailing.hello world"], "kwargs": {"max_bytes": 42}, "ok": "trailing.hello world", "post": true}
+{"fn": "redact", "args": ["{name} has {count} items"], "kwargs": {"max_bytes": 7}, "ok": "{name}  [truncated]", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {}, "ok": ":", "post": true}
+{"fn": "redact", "args": ["a日本語のテキスト"], "kwargs": {"max_bytes": 7}, "ok": "a日本 [truncated]", "post": true}
+{"fn": "redact", "args": ["./x/**/*.jsonhello"], "kwargs": {"max_bytes": -1}, "ok": "./x/**/*.jsonhell [truncated]", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {"max_bytes": 7}, "ok": "Hello W [truncated]", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 7}, "ok": "ab", "post": true}
+{"fn": "redact", "args": ["ünïcödé"], "kwargs": {}, "ok": "ünïcödé", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {"max_bytes": -1}, "ok": "tab\tseparate [truncated]", "post": true}
+{"fn": "redact", "args": ["日本語のテキスト"], "kwargs": {}, "ok": "日本語のテキスト", "post": true}
+{"fn": "redact", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"max_bytes": 2}, "ok": "Σ [truncated]", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {"max_bytes": 255}, "ok": ":", "post": true}
+{"fn": "redact", "args": ["﻿boma:b:c"], "kwargs": {"max_bytes": 42}, "ok": "﻿boma:b:c", "post": true}
+{"fn": "redact", "args": ["hello world"], "kwargs": {"max_bytes": 2}, "ok": "he [truncated]", "post": true}
+{"fn": "redact", "args": ["HELLO:"], "kwargs": {"max_bytes": -1}, "ok": "HELLO [truncated]", "post": true}
+{"fn": "redact", "args": [".leading"], "kwargs": {}, "ok": ".leading", "post": true}
+{"fn": "redact", "args": ["  padded  "], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 2}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a😀b😀c"], "kwargs": {}, "ok": "a😀b😀c", "post": true}
+{"fn": "redact", "args": ["abemoji 👍🏽 mix"], "kwargs": {"max_bytes": -1}, "ok": "abemoji 👍🏽 mi [truncated]", "post": true}
+{"fn": "redact", "args": ["ünïcödé"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "ünïcödé", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {"max_bytes": 255}, "ok": "😀", "post": true}
+{"fn": "redact", "args": ["a:b:ctrailing."], "kwargs": {"max_bytes": 255}, "ok": "a:b:ctrailing.", "post": true}
+{"fn": "redact", "args": [".leadingİstanbul"], "kwargs": {"max_bytes": 255}, "ok": ".leadingİstanbul", "post": true}
+{"fn": "redact", "args": ["İstanbul"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": 255}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["  padded  😀"], "kwargs": {"max_bytes": -1}, "ok": "  padded   [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing.:"], "kwargs": {}, "ok": "trailing.:", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {"max_bytes": -1}, "ok": "emoji 👍🏽 mi [truncated]", "post": true}
+{"fn": "redact", "args": ["İstanbul"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["hello"], "kwargs": {"max_bytes": 42}, "ok": "hello", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 100}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["key_name-1"], "kwargs": {"max_bytes": 1}, "ok": "k [truncated]", "post": true}
+{"fn": "redact", "args": ["a.b.c"], "kwargs": {}, "ok": "a.b.c", "post": true}
+{"fn": "redact", "args": ["a..b"], "kwargs": {"max_bytes": 100}, "ok": "a..b", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 42}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": -1}, "ok": "straß [truncated]", "post": true}
+{"fn": "redact", "args": [""], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {"max_bytes": 42}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "redact", "args": ["a😀b😀c"], "kwargs": {}, "ok": "a😀b😀c", "post": true}
+{"fn": "redact", "args": ["ns:key.path"], "kwargs": {"max_bytes": 255}, "ok": "ns:key.path", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {"max_bytes": 1}, "ok": "H [truncated]", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a😀b😀c﻿bom"], "kwargs": {"max_bytes": 1}, "ok": "a [truncated]", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {}, "ok": ":", "post": true}
+{"fn": "redact", "args": ["日本語のテキスト"], "kwargs": {"max_bytes": 1}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": 100}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["aab"], "kwargs": {}, "ok": "aab", "post": true}
+{"fn": "redact", "args": ["😀İstanbul"], "kwargs": {"max_bytes": 2}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a..b"], "kwargs": {"max_bytes": 255}, "ok": "a..b", "post": true}
+{"fn": "redact", "args": ["ünïcödé"], "kwargs": {"max_bytes": -1}, "ok": "ünïcöd [truncated]", "post": true}
+{"fn": "redact", "args": ["key_name-1"], "kwargs": {}, "ok": "key_name-1", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {}, "ok": "Hello World", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": 1}, "ok": "s [truncated]", "post": true}
+{"fn": "redact", "args": ["ns:key.path"], "kwargs": {}, "ok": "ns:key.path", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 7}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["trailing.a😀b😀c"], "kwargs": {"max_bytes": -1}, "ok": "trailing.a😀b😀 [truncated]", "post": true}
+{"fn": "redact", "args": ["  padded  İstanbul"], "kwargs": {"max_bytes": 255}, "ok": "  padded  İstanbul", "post": true}
+{"fn": "redact", "args": ["ünïcödé"], "kwargs": {}, "ok": "ünïcödé", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": 7}, "ok": "straße", "post": true}
+{"fn": "redact", "args": ["a..b"], "kwargs": {"max_bytes": 2147483647}, "ok": "a..b", "post": true}
+{"fn": "redact", "args": ["key_name-1é"], "kwargs": {"max_bytes": 2}, "ok": "ke [truncated]", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 2147483647}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["é"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing.日本語のテキスト"], "kwargs": {}, "ok": "trailing.日本語のテキスト", "post": true}
+{"fn": "redact", "args": ["hello world😀"], "kwargs": {"max_bytes": -1}, "ok": "hello world [truncated]", "post": true}
+{"fn": "redact", "args": ["a😀b😀ckey_name-1"], "kwargs": {}, "ok": "a😀b😀ckey_name-1", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {"max_bytes": 255}, "ok": "Hello World", "post": true}
+{"fn": "redact", "args": ["a"], "kwargs": {}, "ok": "a", "post": true}
+{"fn": "redact", "args": ["a"], "kwargs": {"max_bytes": 100}, "ok": "a", "post": true}
+{"fn": "redact", "args": [":"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a"], "kwargs": {"max_bytes": 42}, "ok": "a", "post": true}
+{"fn": "redact", "args": ["HELLO"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": [".leading"], "kwargs": {"max_bytes": 2147483647}, "ok": ".leading", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "straße", "post": true}
+{"fn": "redact", "args": ["a😀b😀cİstanbul"], "kwargs": {"max_bytes": 255}, "ok": "a😀b😀cİstanbul", "post": true}
+{"fn": "redact", "args": ["日本語のテキスト"], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["İstanbul.leading"], "kwargs": {"max_bytes": 1}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["hello world"], "kwargs": {"max_bytes": 100}, "ok": "hello world", "post": true}
+{"fn": "redact", "args": ["hello"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "hello", "post": true}
+{"fn": "redact", "args": ["a..babc"], "kwargs": {}, "ok": "a..babc", "post": true}
+{"fn": "redact", "args": ["é"], "kwargs": {"max_bytes": 255}, "ok": "é", "post": true}
+{"fn": "redact", "args": ["😀"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["hello world"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["HELLO"], "kwargs": {"max_bytes": 1}, "ok": "H [truncated]", "post": true}
+{"fn": "redact", "args": ["./x/**/*.json"], "kwargs": {"max_bytes": 2147483647}, "ok": "./x/**/*.json", "post": true}
+{"fn": "redact", "args": ["a:b:c"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a..b"], "kwargs": {}, "ok": "a..b", "post": true}
+{"fn": "redact", "args": ["日本語のテキスト"], "kwargs": {"max_bytes": 255}, "ok": "日本語のテキスト", "post": true}
+{"fn": "redact", "args": ["a:b:cé"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": -1}, "ok": "ab [truncated]", "post": true}
+{"fn": "redact", "args": ["./x/**/*.jsonstraße"], "kwargs": {"max_bytes": 42}, "ok": "./x/**/*.jsonstraße", "post": true}
+{"fn": "redact", "args": ["hello world"], "kwargs": {}, "ok": "hello world", "post": true}
+{"fn": "redact", "args": ["tab\tseparated"], "kwargs": {}, "ok": "tab\tseparated", "post": true}
+{"fn": "redact", "args": [".leading﻿bom"], "kwargs": {"max_bytes": 2}, "ok": ".l [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 7}, "ok": "trailin [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 255}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": [".leading"], "kwargs": {"max_bytes": 2}, "ok": ".l [truncated]", "post": true}
+{"fn": "redact", "args": ["src/a/b.ts日本語のテキスト"], "kwargs": {}, "ok": "src/a/b.ts日本語のテキスト", "post": true}
+{"fn": "redact", "args": ["İstanbul"], "kwargs": {}, "ok": "İstanbul", "post": true}
+{"fn": "redact", "args": ["key_name-1"], "kwargs": {"max_bytes": 100}, "ok": "key_name-1", "post": true}
+{"fn": "redact", "args": ["ünïcödé"], "kwargs": {"max_bytes": 7}, "ok": "ünïc [truncated]", "post": true}
+{"fn": "redact", "args": ["a:b:c"], "kwargs": {}, "ok": "a:b:c", "post": true}
+{"fn": "redact", "args": ["emoji 👍🏽 mix"], "kwargs": {"max_bytes": 100}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "redact", "args": ["./x/**/*.json"], "kwargs": {"max_bytes": 9223372036854775807}, "ok": "./x/**/*.json", "post": true}
+{"fn": "redact", "args": ["a..b"], "kwargs": {}, "ok": "a..b", "post": true}
+{"fn": "redact", "args": ["{name} has {count} itemsa😀b😀c"], "kwargs": {"max_bytes": 255}, "ok": "{name} has {count} itemsa😀b😀c", "post": true}
+{"fn": "redact", "args": ["tab\tseparated😀"], "kwargs": {"max_bytes": 42}, "ok": "tab\tseparated😀", "post": true}
+{"fn": "redact", "args": ["hello world"], "kwargs": {"max_bytes": 1}, "ok": "h [truncated]", "post": true}
+{"fn": "redact", "args": ["trailing."], "kwargs": {"max_bytes": 100}, "ok": "trailing.", "post": true}
+{"fn": "redact", "args": ["./x/**/*.json"], "kwargs": {}, "ok": "./x/**/*.json", "post": true}
+{"fn": "redact", "args": ["key_name-1"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["é"], "kwargs": {"max_bytes": 100}, "ok": "é", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["hello"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["Hello World"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["ab"], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["abc"], "kwargs": {"max_bytes": 2147483647}, "ok": "abc", "post": true}
+{"fn": "redact", "args": ["abtab\tseparated"], "kwargs": {"max_bytes": -2147483648}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": -100}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": ["a😀b😀c"], "kwargs": {"max_bytes": 42}, "ok": "a😀b😀c", "post": true}
+{"fn": "redact", "args": ["hello"], "kwargs": {"max_bytes": -1}, "ok": "hell [truncated]", "post": true}
+{"fn": "redact", "args": ["héllo wörld"], "kwargs": {"max_bytes": 42}, "ok": "héllo wörld", "post": true}
+{"fn": "redact", "args": ["👍🏽 thumbs"], "kwargs": {"max_bytes": 42}, "ok": "👍🏽 thumbs", "post": true}
+{"fn": "redact", "args": ["日本語"], "kwargs": {"max_bytes": 42}, "ok": "日本語", "post": true}
+{"fn": "redact", "args": ["é"], "kwargs": {"max_bytes": 42}, "ok": "é", "post": true}
+{"fn": "redact", "args": ["İstanbul"], "kwargs": {"max_bytes": 42}, "ok": "İstanbul", "post": true}
+{"fn": "redact", "args": ["straße"], "kwargs": {"max_bytes": 42}, "ok": "straße", "post": true}
+{"fn": "redact", "args": ["ılık ırmak"], "kwargs": {"max_bytes": 42}, "ok": "ılık ırmak", "post": true}
+{"fn": "redact", "args": ["👨‍👩‍👧 family"], "kwargs": {"max_bytes": 42}, "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "redact", "args": ["a b"], "kwargs": {"max_bytes": 42}, "ok": "a b", "post": true}
+{"fn": "redact", "args": ["ΣΊΣΥΦΟΣ"], "kwargs": {"max_bytes": 42}, "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "redact", "args": ["a😀b"], "kwargs": {"max_bytes": 42}, "ok": "a😀b", "post": true}
+{"fn": "redact", "args": ["﻿bom"], "kwargs": {"max_bytes": 42}, "ok": "﻿bom", "post": true}
+{"fn": "redact", "args": ["a²b x½ y①"], "kwargs": {"max_bytes": 42}, "ok": "a²b x½ y①", "post": true}
+{"fn": "redact", "args": ["aⅠb Ⅻ"], "kwargs": {"max_bytes": 42}, "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "redact", "args": ["a𐐀b 𝐀bc"], "kwargs": {"max_bytes": 42}, "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "redact", "args": ["कि ٣٤"], "kwargs": {"max_bytes": 42}, "ok": "कि ٣٤", "post": true}
+{"fn": "redact", "args": ["Iı İi"], "kwargs": {"max_bytes": 42}, "ok": "Iı İi", "post": true}
+{"fn": "redact", "args": ["K K k"], "kwargs": {"max_bytes": 42}, "ok": "K K k", "post": true}
+{"fn": "redact", "args": ["ſ s S"], "kwargs": {"max_bytes": 42}, "ok": "ſ s S", "post": true}
+{"fn": "redact", "args": ["x‍y 👨‍👩‍👧"], "kwargs": {"max_bytes": 42}, "ok": "x‍y 👨‍👩‍👧", "post": true}
+{"fn": "redact", "args": ["a b c　d"], "kwargs": {"max_bytes": 42}, "ok": "a b c　d", "post": true}
+{"fn": "redact", "args": ["١٢٣ ٤٥"], "kwargs": {"max_bytes": 42}, "ok": "١٢٣ ٤٥", "post": true}
+{"fn": "redact", "args": ["𝟘𝟙 ²³"], "kwargs": {"max_bytes": 42}, "ok": "𝟘𝟙 ²³", "post": true}
+{"fn": "redact", "args": ["snake_case foo-bar o'neil"], "kwargs": {"max_bytes": 42}, "ok": "snake_case foo-bar o'neil", "post": true}
+{"fn": "redact", "args": ["ǅungla Ǆ"], "kwargs": {"max_bytes": 42}, "ok": "ǅungla Ǆ", "post": true}
+{"fn": "redact", "args": ["one\r\ntwo threefour"], "kwargs": {"max_bytes": 42}, "ok": "one  two threefour", "post": true}
+{"fn": "redact", "args": ["café café"], "kwargs": {"max_bytes": 42}, "ok": "café café", "post": true}
+{"fn": "redact", "args": ["ΣΑΣ σας ς"], "kwargs": {"max_bytes": 42}, "ok": "ΣΑΣ σας ς", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {}, "ok": ".leadingtrailing.", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": -7}, "ok": ".leadingtr [truncated]", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": -1}, "ok": ".leadingtrailing [truncated]", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": 0}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": 2147483648}, "ok": ".leadingtrailing.", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": -2147483649}, "ok": " [truncated]", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": 9007199254740993}, "ok": ".leadingtrailing.", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": 9223372036854775807}, "ok": ".leadingtrailing.", "post": true}
+{"fn": "redact", "args": [".leadingtrailing."], "kwargs": {"max_bytes": -9223372036854775808}, "ok": " [truncated]", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 2147483647], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 0], "kwargs": {"max_bytes": -2147483648, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 255], "kwargs": {"max_bytes": 100, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": 2147483647, "backup_count": 42}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 2], "kwargs": {"max_bytes": 100, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 7], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 7], "kwargs": {"max_bytes": 2, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 0], "kwargs": {"max_bytes": 100, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 9223372036854775807], "kwargs": {"max_bytes": -2147483648, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -2147483648], "kwargs": {"max_bytes": 42, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, -100], "kwargs": {"max_bytes": 255, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 9223372036854775807], "kwargs": {"max_bytes": 1, "backup_count": 2}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 255], "kwargs": {"max_bytes": 2, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 7], "kwargs": {"max_bytes": 1, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 100], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 9223372036854775807], "kwargs": {"max_bytes": -2147483648, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 100], "kwargs": {"max_bytes": 0, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 2147483647], "kwargs": {"max_bytes": 2147483647, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, -100], "kwargs": {"max_bytes": -100, "backup_count": 255}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 255], "kwargs": {"max_bytes": 255, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 9223372036854775807], "kwargs": {"max_bytes": -100, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -100], "kwargs": {"max_bytes": 2, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 1], "kwargs": {"max_bytes": 7, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 2], "kwargs": {"max_bytes": -1, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 42], "kwargs": {"max_bytes": 1, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 0], "kwargs": {"max_bytes": -1, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 42], "kwargs": {"max_bytes": 1, "backup_count": -1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 42], "kwargs": {"max_bytes": 1, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -2147483648], "kwargs": {"max_bytes": -2147483648, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": 7, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 255], "kwargs": {"max_bytes": 2, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 9223372036854775807], "kwargs": {"max_bytes": 255, "backup_count": 9223372036854775807}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 255], "kwargs": {"max_bytes": 100, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 255], "kwargs": {"max_bytes": 100, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 255], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 255], "kwargs": {"max_bytes": -100, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 7], "kwargs": {"max_bytes": 255, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 42], "kwargs": {"max_bytes": 2, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -2147483648], "kwargs": {"max_bytes": 1, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 2147483647], "kwargs": {"max_bytes": 0, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, -1], "kwargs": {"max_bytes": 7, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 1], "kwargs": {"max_bytes": 0, "backup_count": 0}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 1], "kwargs": {"max_bytes": -100, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -100], "kwargs": {"max_bytes": 7, "backup_count": -100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, -1], "kwargs": {"max_bytes": -100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 9223372036854775807], "kwargs": {"max_bytes": 1, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 42], "kwargs": {"max_bytes": 7, "backup_count": -100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -100], "kwargs": {"max_bytes": 1, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": -100, "backup_count": 9223372036854775807}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 1], "kwargs": {"max_bytes": -100, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 42], "kwargs": {"max_bytes": 42, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -1], "kwargs": {"max_bytes": 255, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2], "kwargs": {"max_bytes": 2147483647, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, -2147483648], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 9223372036854775807], "kwargs": {"max_bytes": 2, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -1], "kwargs": {"max_bytes": -100, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -100], "kwargs": {"max_bytes": 1, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 255], "kwargs": {"max_bytes": 1, "backup_count": 255}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 255], "kwargs": {"max_bytes": -100, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 2], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 9223372036854775807}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -1], "kwargs": {"max_bytes": -2147483648, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 2147483647], "kwargs": {"max_bytes": 0, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 2], "kwargs": {"max_bytes": -1, "backup_count": -100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 255], "kwargs": {"max_bytes": 0, "backup_count": -1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 255], "kwargs": {"max_bytes": -2147483648, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -100], "kwargs": {"max_bytes": -100, "backup_count": 2}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -1], "kwargs": {"max_bytes": 1, "backup_count": -100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": 2, "backup_count": 0}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 100], "kwargs": {"max_bytes": 42, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2], "kwargs": {"max_bytes": 100, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -1], "kwargs": {"max_bytes": 2147483647, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 1], "kwargs": {"max_bytes": 2, "backup_count": 0}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 255], "kwargs": {"max_bytes": -1, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -2147483648], "kwargs": {"max_bytes": 2147483647, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 0], "kwargs": {"max_bytes": 2, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 9223372036854775807], "kwargs": {"max_bytes": 100, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2147483647], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 7], "kwargs": {"max_bytes": 2, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 2], "kwargs": {"max_bytes": 0, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -1], "kwargs": {"max_bytes": 0, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 0], "kwargs": {"max_bytes": 1, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, -2147483648], "kwargs": {"max_bytes": -1, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 0], "kwargs": {"max_bytes": 7, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 100], "kwargs": {"max_bytes": 2147483647, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -1], "kwargs": {"max_bytes": 2147483647, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 42], "kwargs": {"max_bytes": 0, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 100], "kwargs": {"max_bytes": 7, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 1], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 255}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 255], "kwargs": {"max_bytes": 255, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 100], "kwargs": {"max_bytes": 7, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 0], "kwargs": {"max_bytes": 255, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, -100], "kwargs": {"max_bytes": 1, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 2], "kwargs": {"max_bytes": 100, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 1], "kwargs": {"max_bytes": -1, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 1], "kwargs": {"max_bytes": -100, "backup_count": -100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 2], "kwargs": {"max_bytes": 2, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 100], "kwargs": {"max_bytes": 7, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 7, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, -100], "kwargs": {"max_bytes": 7, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 2], "kwargs": {"max_bytes": 2147483647, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 7], "kwargs": {"max_bytes": 100, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 0], "kwargs": {"max_bytes": 1, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 1], "kwargs": {"max_bytes": -1, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -1], "kwargs": {"max_bytes": 0, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 9223372036854775807], "kwargs": {"max_bytes": -2147483648, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 1], "kwargs": {"max_bytes": -2147483648, "backup_count": 42}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -100], "kwargs": {"max_bytes": 2, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -100], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 2147483647], "kwargs": {"max_bytes": -100, "backup_count": 0}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 2147483647], "kwargs": {"max_bytes": 2147483647, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 255], "kwargs": {"max_bytes": 2147483647, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, -1], "kwargs": {"max_bytes": 2147483647, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 2], "kwargs": {"max_bytes": 255, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -2147483648], "kwargs": {"max_bytes": 42, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 255], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 255], "kwargs": {"max_bytes": -2147483648, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -100], "kwargs": {"max_bytes": 1, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 255], "kwargs": {"max_bytes": 2147483647, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 42], "kwargs": {"max_bytes": 1, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 0], "kwargs": {"max_bytes": 1, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 100], "kwargs": {"max_bytes": -100, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 2147483647], "kwargs": {"max_bytes": -1, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 1], "kwargs": {"max_bytes": -2147483648, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -2147483648], "kwargs": {"max_bytes": 2, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 255], "kwargs": {"max_bytes": 7, "backup_count": 7}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 255], "kwargs": {"max_bytes": 0, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 255], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 1], "kwargs": {"max_bytes": 2147483647, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": 7, "backup_count": 42}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -2147483648], "kwargs": {"max_bytes": 100, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 0], "kwargs": {"max_bytes": 100, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 9223372036854775807], "kwargs": {"max_bytes": 255, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 7], "kwargs": {"max_bytes": -1, "backup_count": 2}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 42], "kwargs": {"max_bytes": 1, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2], "kwargs": {"max_bytes": -1, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 2], "kwargs": {"max_bytes": -1, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 9223372036854775807], "kwargs": {"max_bytes": -2147483648, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 9223372036854775807], "kwargs": {"max_bytes": 255, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 42], "kwargs": {"max_bytes": -1, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 9223372036854775807], "kwargs": {"max_bytes": -1, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 100], "kwargs": {"max_bytes": 2147483647, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 2147483647], "kwargs": {"max_bytes": 7, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 0], "kwargs": {"max_bytes": 1, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 2], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 2}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 0], "kwargs": {"max_bytes": 2147483647, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -1], "kwargs": {"max_bytes": -100, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 9223372036854775807], "kwargs": {"max_bytes": -100, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 2147483647], "kwargs": {"max_bytes": 2147483647, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 7], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 7}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 7], "kwargs": {"max_bytes": 0, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, -100], "kwargs": {"max_bytes": 7, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, -100], "kwargs": {"max_bytes": 0, "backup_count": 7}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -100], "kwargs": {"max_bytes": 100, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 2147483647], "kwargs": {"max_bytes": 7, "backup_count": 9223372036854775807}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, -1], "kwargs": {"max_bytes": 1, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, -1], "kwargs": {"max_bytes": 1, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 7], "kwargs": {"max_bytes": 42, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 2], "kwargs": {"max_bytes": -100, "backup_count": -100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 100], "kwargs": {"max_bytes": -1, "backup_count": 42}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 1], "kwargs": {"max_bytes": 7, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 2147483647], "kwargs": {"max_bytes": 7, "backup_count": 2}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 255], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -1], "kwargs": {"max_bytes": 2147483647, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, -2147483648], "kwargs": {"max_bytes": -1, "backup_count": -2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, -1], "kwargs": {"max_bytes": 42, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, -2147483648], "kwargs": {"max_bytes": 7, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 2147483647], "kwargs": {"max_bytes": -1, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 2147483647], "kwargs": {"max_bytes": 0, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 255], "kwargs": {"max_bytes": -1, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 2147483647], "kwargs": {"max_bytes": 2147483647, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 2147483647], "kwargs": {"max_bytes": 100, "backup_count": 7}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 9223372036854775807], "kwargs": {"max_bytes": -100, "backup_count": 255}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 2147483647], "kwargs": {"max_bytes": -2147483648, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 0], "kwargs": {"max_bytes": -100, "backup_count": 42}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 0], "kwargs": {"max_bytes": 100, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 42], "kwargs": {"max_bytes": 1, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 2147483647], "kwargs": {"max_bytes": 1, "backup_count": 100}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -1], "kwargs": {"max_bytes": -1, "backup_count": 2147483647}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 42], "kwargs": {"max_bytes": -1, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 9223372036854775807], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 42}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 42], "kwargs": {"max_bytes": -1, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 1], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 2], "kwargs": {"max_bytes": 42, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 0], "kwargs": {"max_bytes": 2147483647, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 1], "kwargs": {"max_bytes": 0, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 9223372036854775807], "kwargs": {"max_bytes": -1, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, -100], "kwargs": {"max_bytes": 1, "backup_count": -2147483648}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 1], "kwargs": {"max_bytes": 255, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2147483647], "kwargs": {"max_bytes": 42, "backup_count": 7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 1], "kwargs": {"max_bytes": 2147483647, "backup_count": 100}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 0], "kwargs": {"max_bytes": 0, "backup_count": 0}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 255], "kwargs": {"max_bytes": 0, "backup_count": 2147483647}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 2147483647], "kwargs": {"max_bytes": 0, "backup_count": -1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": ""}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "."}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "notes.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "src/main.py"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/tmp/report.tar.gz"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": ".hidden"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "dir/"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "my docs/ünïcödé 文件.md"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "/"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 1}, "error": "OSError: log path is not a regular file", "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -7], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -1], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 0], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 2147483648], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -2147483649], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 9007199254740993], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 9223372036854775807], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, -9223372036854775808], "kwargs": {"max_bytes": 100, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": -7, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": -1, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 0, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 2147483648, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": -2147483649, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 9007199254740993, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 9223372036854775807, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": -9223372036854775808, "backup_count": 1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": -7}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": -1}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 0}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 2147483648}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": -2147483649}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 9007199254740993}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": 9223372036854775807}, "ok": 0, "post": true}
+{"fn": "rotate", "args": [{"$path": "a/../b/./c.txt"}, 42], "kwargs": {"max_bytes": 100, "backup_count": -9223372036854775808}, "ok": 0, "post": true}
+{"fn": "listener_host", "args": [], "ok": "127.0.0.1", "post": true}
+{"fn": "loopback_url", "args": [-100, "😀"], "ok": "http://127.0.0.1:-100😀", "post": true}
+{"fn": "loopback_url", "args": [100, "😀"], "ok": "http://127.0.0.1:100😀", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "HELLO"], "ok": "http://127.0.0.1:9223372036854775807HELLO", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "ns:key.path"], "ok": "http://127.0.0.1:9223372036854775807ns:key.path", "post": true}
+{"fn": "loopback_url", "args": [0, ".leading"], "ok": "http://127.0.0.1:0.leading", "post": true}
+{"fn": "loopback_url", "args": [1, "😀"], "ok": "http://127.0.0.1:1😀", "post": true}
+{"fn": "loopback_url", "args": [100, "./x/**/*.jsonhello"], "ok": "http://127.0.0.1:100./x/**/*.jsonhello", "post": true}
+{"fn": "loopback_url", "args": [2, "﻿boma😀b😀c"], "ok": "http://127.0.0.1:2﻿boma😀b😀c", "post": true}
+{"fn": "loopback_url", "args": [1, "a.b.cab"], "ok": "http://127.0.0.1:1a.b.cab", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "a.b.c  padded  "], "ok": "http://127.0.0.1:2147483647a.b.c  padded  ", "post": true}
+{"fn": "loopback_url", "args": [2, "HELLOa..b"], "ok": "http://127.0.0.1:2HELLOa..b", "post": true}
+{"fn": "loopback_url", "args": [0, "日本語のテキスト"], "ok": "http://127.0.0.1:0日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [100, "HELLO"], "ok": "http://127.0.0.1:100HELLO", "post": true}
+{"fn": "loopback_url", "args": [0, "emoji 👍🏽 mix"], "ok": "http://127.0.0.1:0emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [-1, "İstanbul"], "ok": "http://127.0.0.1:-1İstanbul", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "src/a/b.ts"], "ok": "http://127.0.0.1:-2147483648src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [-1, "{name} has {count} items"], "ok": "http://127.0.0.1:-1{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [-1, "😀"], "ok": "http://127.0.0.1:-1😀", "post": true}
+{"fn": "loopback_url", "args": [-100, "a😀b😀c"], "ok": "http://127.0.0.1:-100a😀b😀c", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:2147483647ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [1, "{name} has {count} items"], "ok": "http://127.0.0.1:1{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [-1, "HELLOhello"], "ok": "http://127.0.0.1:-1HELLOhello", "post": true}
+{"fn": "loopback_url", "args": [42, ".leading"], "ok": "http://127.0.0.1:42.leading", "post": true}
+{"fn": "loopback_url", "args": [100, "trailing."], "ok": "http://127.0.0.1:100trailing.", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "hello worldé"], "ok": "http://127.0.0.1:2147483647hello worldé", "post": true}
+{"fn": "loopback_url", "args": [42, "src/a/b.ts"], "ok": "http://127.0.0.1:42src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [-100, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:-100ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [0, "src/a/b.ts"], "ok": "http://127.0.0.1:0src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [100, ".leading"], "ok": "http://127.0.0.1:100.leading", "post": true}
+{"fn": "loopback_url", "args": [7, "ünïcödé"], "ok": "http://127.0.0.1:7ünïcödé", "post": true}
+{"fn": "loopback_url", "args": [100, "a"], "ok": "http://127.0.0.1:100a", "post": true}
+{"fn": "loopback_url", "args": [1, "ab"], "ok": "http://127.0.0.1:1ab", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "a..b"], "ok": "http://127.0.0.1:-2147483648a..b", "post": true}
+{"fn": "loopback_url", "args": [255, "key_name-1"], "ok": "http://127.0.0.1:255key_name-1", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "straße"], "ok": "http://127.0.0.1:-2147483648straße", "post": true}
+{"fn": "loopback_url", "args": [7, "😀"], "ok": "http://127.0.0.1:7😀", "post": true}
+{"fn": "loopback_url", "args": [1, "Hello World"], "ok": "http://127.0.0.1:1Hello World", "post": true}
+{"fn": "loopback_url", "args": [0, "  padded  "], "ok": "http://127.0.0.1:0  padded  ", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "a..b"], "ok": "http://127.0.0.1:9223372036854775807a..b", "post": true}
+{"fn": "loopback_url", "args": [2, "İstanbulhello world"], "ok": "http://127.0.0.1:2İstanbulhello world", "post": true}
+{"fn": "loopback_url", "args": [-100, "src/a/b.ts"], "ok": "http://127.0.0.1:-100src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [255, "emoji 👍🏽 mix"], "ok": "http://127.0.0.1:255emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "./x/**/*.json"], "ok": "http://127.0.0.1:-2147483648./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [42, "asrc/a/b.ts"], "ok": "http://127.0.0.1:42asrc/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, ".leading"], "ok": "http://127.0.0.1:-2147483648.leading", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "日本語のテキスト"], "ok": "http://127.0.0.1:9223372036854775807日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "trailing."], "ok": "http://127.0.0.1:2147483647trailing.", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "a"], "ok": "http://127.0.0.1:9223372036854775807a", "post": true}
+{"fn": "loopback_url", "args": [42, "  padded  ns:key.path"], "ok": "http://127.0.0.1:42  padded  ns:key.path", "post": true}
+{"fn": "loopback_url", "args": [-1, "a"], "ok": "http://127.0.0.1:-1a", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "😀"], "ok": "http://127.0.0.1:2147483647😀", "post": true}
+{"fn": "loopback_url", "args": [0, "straße"], "ok": "http://127.0.0.1:0straße", "post": true}
+{"fn": "loopback_url", "args": [-100, "abc"], "ok": "http://127.0.0.1:-100abc", "post": true}
+{"fn": "loopback_url", "args": [100, "straße"], "ok": "http://127.0.0.1:100straße", "post": true}
+{"fn": "loopback_url", "args": [255, "hello"], "ok": "http://127.0.0.1:255hello", "post": true}
+{"fn": "loopback_url", "args": [42, "line1\nline2"], "ok": "http://127.0.0.1:42line1\nline2", "post": true}
+{"fn": "loopback_url", "args": [255, "HELLOab"], "ok": "http://127.0.0.1:255HELLOab", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "a"], "ok": "http://127.0.0.1:2147483647a", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "{name} has {count} items"], "ok": "http://127.0.0.1:2147483647{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "line1\nline2a.b.c"], "ok": "http://127.0.0.1:-2147483648line1\nline2a.b.c", "post": true}
+{"fn": "loopback_url", "args": [255, "a..b"], "ok": "http://127.0.0.1:255a..b", "post": true}
+{"fn": "loopback_url", "args": [-100, "straßeab"], "ok": "http://127.0.0.1:-100straßeab", "post": true}
+{"fn": "loopback_url", "args": [100, "ns:key.path"], "ok": "http://127.0.0.1:100ns:key.path", "post": true}
+{"fn": "loopback_url", "args": [0, "hello world"], "ok": "http://127.0.0.1:0hello world", "post": true}
+{"fn": "loopback_url", "args": [0, "ΣΊΣΥΦΟΣabc"], "ok": "http://127.0.0.1:0ΣΊΣΥΦΟΣabc", "post": true}
+{"fn": "loopback_url", "args": [2, "tab\tseparated"], "ok": "http://127.0.0.1:2tab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [42, "HELLO"], "ok": "http://127.0.0.1:42HELLO", "post": true}
+{"fn": "loopback_url", "args": [255, "İstanbul:"], "ok": "http://127.0.0.1:255İstanbul:", "post": true}
+{"fn": "loopback_url", "args": [7, "hello"], "ok": "http://127.0.0.1:7hello", "post": true}
+{"fn": "loopback_url", "args": [255, "ünïcödéΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:255ünïcödéΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [2147483647, ".leadingabc"], "ok": "http://127.0.0.1:2147483647.leadingabc", "post": true}
+{"fn": "loopback_url", "args": [7, "ns:key.path"], "ok": "http://127.0.0.1:7ns:key.path", "post": true}
+{"fn": "loopback_url", "args": [100, "a..b"], "ok": "http://127.0.0.1:100a..b", "post": true}
+{"fn": "loopback_url", "args": [-1, "a.b.c"], "ok": "http://127.0.0.1:-1a.b.c", "post": true}
+{"fn": "loopback_url", "args": [1, ""], "ok": "http://127.0.0.1:1", "post": true}
+{"fn": "loopback_url", "args": [-100, ".leading"], "ok": "http://127.0.0.1:-100.leading", "post": true}
+{"fn": "loopback_url", "args": [2, "ünïcödé"], "ok": "http://127.0.0.1:2ünïcödé", "post": true}
+{"fn": "loopback_url", "args": [1, "key_name-1{name} has {count} items"], "ok": "http://127.0.0.1:1key_name-1{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [-1, ":"], "ok": "http://127.0.0.1:-1:", "post": true}
+{"fn": "loopback_url", "args": [255, "ab😀"], "ok": "http://127.0.0.1:255ab😀", "post": true}
+{"fn": "loopback_url", "args": [-1, "HELLO"], "ok": "http://127.0.0.1:-1HELLO", "post": true}
+{"fn": "loopback_url", "args": [255, "trailing.a:b:c"], "ok": "http://127.0.0.1:255trailing.a:b:c", "post": true}
+{"fn": "loopback_url", "args": [100, "İstanbul"], "ok": "http://127.0.0.1:100İstanbul", "post": true}
+{"fn": "loopback_url", "args": [255, "abcHELLO"], "ok": "http://127.0.0.1:255abcHELLO", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "Hello World"], "ok": "http://127.0.0.1:-2147483648Hello World", "post": true}
+{"fn": "loopback_url", "args": [2, "./x/**/*.json"], "ok": "http://127.0.0.1:2./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [-1, "ünïcödé"], "ok": "http://127.0.0.1:-1ünïcödé", "post": true}
+{"fn": "loopback_url", "args": [0, "./x/**/*.json"], "ok": "http://127.0.0.1:0./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [100, "﻿bom"], "ok": "http://127.0.0.1:100﻿bom", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "ns:key.patha..b"], "ok": "http://127.0.0.1:2147483647ns:key.patha..b", "post": true}
+{"fn": "loopback_url", "args": [42, "Hello World"], "ok": "http://127.0.0.1:42Hello World", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, ":"], "ok": "http://127.0.0.1:9223372036854775807:", "post": true}
+{"fn": "loopback_url", "args": [2, "straße"], "ok": "http://127.0.0.1:2straße", "post": true}
+{"fn": "loopback_url", "args": [100, "abc"], "ok": "http://127.0.0.1:100abc", "post": true}
+{"fn": "loopback_url", "args": [42, "﻿bom"], "ok": "http://127.0.0.1:42﻿bom", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "{name} has {count} items"], "ok": "http://127.0.0.1:-2147483648{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [42, "straße"], "ok": "http://127.0.0.1:42straße", "post": true}
+{"fn": "loopback_url", "args": [2, "line1\nline2.leading"], "ok": "http://127.0.0.1:2line1\nline2.leading", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "./x/**/*.jsonHello World"], "ok": "http://127.0.0.1:9223372036854775807./x/**/*.jsonHello World", "post": true}
+{"fn": "loopback_url", "args": [7, "./x/**/*.json"], "ok": "http://127.0.0.1:7./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "straße"], "ok": "http://127.0.0.1:9223372036854775807straße", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "日本語のテキスト"], "ok": "http://127.0.0.1:-2147483648日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [7, "a"], "ok": "http://127.0.0.1:7a", "post": true}
+{"fn": "loopback_url", "args": [1, "tab\tseparated"], "ok": "http://127.0.0.1:1tab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [2, "{name} has {count} items"], "ok": "http://127.0.0.1:2{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [2, "line1\nline2"], "ok": "http://127.0.0.1:2line1\nline2", "post": true}
+{"fn": "loopback_url", "args": [255, ":"], "ok": "http://127.0.0.1:255:", "post": true}
+{"fn": "loopback_url", "args": [2, "HELLO日本語のテキスト"], "ok": "http://127.0.0.1:2HELLO日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [2, "abc"], "ok": "http://127.0.0.1:2abc", "post": true}
+{"fn": "loopback_url", "args": [42, "./x/**/*.json"], "ok": "http://127.0.0.1:42./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [255, "HELLO"], "ok": "http://127.0.0.1:255HELLO", "post": true}
+{"fn": "loopback_url", "args": [-100, "ab"], "ok": "http://127.0.0.1:-100ab", "post": true}
+{"fn": "loopback_url", "args": [-100, ":a.b.c"], "ok": "http://127.0.0.1:-100:a.b.c", "post": true}
+{"fn": "loopback_url", "args": [255, "﻿boma:b:c"], "ok": "http://127.0.0.1:255﻿boma:b:c", "post": true}
+{"fn": "loopback_url", "args": [-100, "a😀b😀cHello World"], "ok": "http://127.0.0.1:-100a😀b😀cHello World", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "line1\nline2"], "ok": "http://127.0.0.1:-2147483648line1\nline2", "post": true}
+{"fn": "loopback_url", "args": [7, "日本語のテキスト./x/**/*.json"], "ok": "http://127.0.0.1:7日本語のテキスト./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "ab"], "ok": "http://127.0.0.1:-2147483648ab", "post": true}
+{"fn": "loopback_url", "args": [1, ".leading"], "ok": "http://127.0.0.1:1.leading", "post": true}
+{"fn": "loopback_url", "args": [2, "é"], "ok": "http://127.0.0.1:2é", "post": true}
+{"fn": "loopback_url", "args": [100, "hello world"], "ok": "http://127.0.0.1:100hello world", "post": true}
+{"fn": "loopback_url", "args": [0, "tab\tseparated"], "ok": "http://127.0.0.1:0tab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [42, ".leadingünïcödé"], "ok": "http://127.0.0.1:42.leadingünïcödé", "post": true}
+{"fn": "loopback_url", "args": [2147483647, ":emoji 👍🏽 mix"], "ok": "http://127.0.0.1:2147483647:emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [0, "{name} has {count} items"], "ok": "http://127.0.0.1:0{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [-100, "a"], "ok": "http://127.0.0.1:-100a", "post": true}
+{"fn": "loopback_url", "args": [7, ":"], "ok": "http://127.0.0.1:7:", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "abc"], "ok": "http://127.0.0.1:2147483647abc", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "emoji 👍🏽 mixtab\tseparated"], "ok": "http://127.0.0.1:-2147483648emoji 👍🏽 mixtab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "trailing."], "ok": "http://127.0.0.1:9223372036854775807trailing.", "post": true}
+{"fn": "loopback_url", "args": [255, "日本語のテキスト"], "ok": "http://127.0.0.1:255日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [2, "  padded  "], "ok": "http://127.0.0.1:2  padded  ", "post": true}
+{"fn": "loopback_url", "args": [255, "src/a/b.ts"], "ok": "http://127.0.0.1:255src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "a😀b😀c"], "ok": "http://127.0.0.1:2147483647a😀b😀c", "post": true}
+{"fn": "loopback_url", "args": [-1, "éa😀b😀c"], "ok": "http://127.0.0.1:-1éa😀b😀c", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:9223372036854775807ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [1, "line1\nline2"], "ok": "http://127.0.0.1:1line1\nline2", "post": true}
+{"fn": "loopback_url", "args": [7, "a.b.c"], "ok": "http://127.0.0.1:7a.b.c", "post": true}
+{"fn": "loopback_url", "args": [7, "ab"], "ok": "http://127.0.0.1:7ab", "post": true}
+{"fn": "loopback_url", "args": [2, "﻿bom"], "ok": "http://127.0.0.1:2﻿bom", "post": true}
+{"fn": "loopback_url", "args": [255, "{name} has {count} items"], "ok": "http://127.0.0.1:255{name} has {count} items", "post": true}
+{"fn": "loopback_url", "args": [7, "a😀b😀ca.b.c"], "ok": "http://127.0.0.1:7a😀b😀ca.b.c", "post": true}
+{"fn": "loopback_url", "args": [42, "hello world"], "ok": "http://127.0.0.1:42hello world", "post": true}
+{"fn": "loopback_url", "args": [1, "emoji 👍🏽 mix"], "ok": "http://127.0.0.1:1emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [0, "a.b.c"], "ok": "http://127.0.0.1:0a.b.c", "post": true}
+{"fn": "loopback_url", "args": [-1, "Hello World"], "ok": "http://127.0.0.1:-1Hello World", "post": true}
+{"fn": "loopback_url", "args": [-1, "ns:key.path"], "ok": "http://127.0.0.1:-1ns:key.path", "post": true}
+{"fn": "loopback_url", "args": [-1, ""], "ok": "http://127.0.0.1:-1", "post": true}
+{"fn": "loopback_url", "args": [-1, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:-1ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [7, "日本語のテキスト"], "ok": "http://127.0.0.1:7日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [0, ":"], "ok": "http://127.0.0.1:0:", "post": true}
+{"fn": "loopback_url", "args": [-1, "./x/**/*.jsonab"], "ok": "http://127.0.0.1:-1./x/**/*.jsonab", "post": true}
+{"fn": "loopback_url", "args": [2147483647, ""], "ok": "http://127.0.0.1:2147483647", "post": true}
+{"fn": "loopback_url", "args": [-100, "line1\nline2a:b:c"], "ok": "http://127.0.0.1:-100line1\nline2a:b:c", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, ":a:b:c"], "ok": "http://127.0.0.1:9223372036854775807:a:b:c", "post": true}
+{"fn": "loopback_url", "args": [255, "trailing.a"], "ok": "http://127.0.0.1:255trailing.a", "post": true}
+{"fn": "loopback_url", "args": [2, "a:b:c"], "ok": "http://127.0.0.1:2a:b:c", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, ":"], "ok": "http://127.0.0.1:-2147483648:", "post": true}
+{"fn": "loopback_url", "args": [1, "src/a/b.tstab\tseparated"], "ok": "http://127.0.0.1:1src/a/b.tstab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "trailing.ab"], "ok": "http://127.0.0.1:2147483647trailing.ab", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "a:b:c"], "ok": "http://127.0.0.1:-2147483648a:b:c", "post": true}
+{"fn": "loopback_url", "args": [42, ":line1\nline2"], "ok": "http://127.0.0.1:42:line1\nline2", "post": true}
+{"fn": "loopback_url", "args": [7, "a:b:c"], "ok": "http://127.0.0.1:7a:b:c", "post": true}
+{"fn": "loopback_url", "args": [1, "a..b"], "ok": "http://127.0.0.1:1a..b", "post": true}
+{"fn": "loopback_url", "args": [-100, "trailing."], "ok": "http://127.0.0.1:-100trailing.", "post": true}
+{"fn": "loopback_url", "args": [0, "ünïcödé"], "ok": "http://127.0.0.1:0ünïcödé", "post": true}
+{"fn": "loopback_url", "args": [255, "a.b.c"], "ok": "http://127.0.0.1:255a.b.c", "post": true}
+{"fn": "loopback_url", "args": [-1, "emoji 👍🏽 mix"], "ok": "http://127.0.0.1:-1emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [1, "./x/**/*.json"], "ok": "http://127.0.0.1:1./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [7, "Hello World"], "ok": "http://127.0.0.1:7Hello World", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "hello"], "ok": "http://127.0.0.1:2147483647hello", "post": true}
+{"fn": "loopback_url", "args": [7, "é"], "ok": "http://127.0.0.1:7é", "post": true}
+{"fn": "loopback_url", "args": [7, ""], "ok": "http://127.0.0.1:7", "post": true}
+{"fn": "loopback_url", "args": [-2147483648, "tab\tseparated"], "ok": "http://127.0.0.1:-2147483648tab\tseparated", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "hello world"], "ok": "http://127.0.0.1:9223372036854775807hello world", "post": true}
+{"fn": "loopback_url", "args": [-1, "./x/**/*.json"], "ok": "http://127.0.0.1:-1./x/**/*.json", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "ab"], "ok": "http://127.0.0.1:9223372036854775807ab", "post": true}
+{"fn": "loopback_url", "args": [-100, "éé"], "ok": "http://127.0.0.1:-100éé", "post": true}
+{"fn": "loopback_url", "args": [7, "😀日本語のテキスト"], "ok": "http://127.0.0.1:7😀日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [42, "😀a"], "ok": "http://127.0.0.1:42😀a", "post": true}
+{"fn": "loopback_url", "args": [-100, "ünïcödé"], "ok": "http://127.0.0.1:-100ünïcödé", "post": true}
+{"fn": "loopback_url", "args": [-1, ".leadingline1\nline2"], "ok": "http://127.0.0.1:-1.leadingline1\nline2", "post": true}
+{"fn": "loopback_url", "args": [1, "a:b:c"], "ok": "http://127.0.0.1:1a:b:c", "post": true}
+{"fn": "loopback_url", "args": [-100, "hello"], "ok": "http://127.0.0.1:-100hello", "post": true}
+{"fn": "loopback_url", "args": [0, "hello worlda"], "ok": "http://127.0.0.1:0hello worlda", "post": true}
+{"fn": "loopback_url", "args": [0, "a"], "ok": "http://127.0.0.1:0a", "post": true}
+{"fn": "loopback_url", "args": [0, "abc"], "ok": "http://127.0.0.1:0abc", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "trailing.日本語のテキスト"], "ok": "http://127.0.0.1:9223372036854775807trailing.日本語のテキスト", "post": true}
+{"fn": "loopback_url", "args": [2, ".leading"], "ok": "http://127.0.0.1:2.leading", "post": true}
+{"fn": "loopback_url", "args": [100, "emoji 👍🏽 mix"], "ok": "http://127.0.0.1:100emoji 👍🏽 mix", "post": true}
+{"fn": "loopback_url", "args": [0, "é"], "ok": "http://127.0.0.1:0é", "post": true}
+{"fn": "loopback_url", "args": [255, "é"], "ok": "http://127.0.0.1:255é", "post": true}
+{"fn": "loopback_url", "args": [255, "  padded  "], "ok": "http://127.0.0.1:255  padded  ", "post": true}
+{"fn": "loopback_url", "args": [-100, "./x/**/*.jsonHELLO"], "ok": "http://127.0.0.1:-100./x/**/*.jsonHELLO", "post": true}
+{"fn": "loopback_url", "args": [42, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:42ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [0, "trailing."], "ok": "http://127.0.0.1:0trailing.", "post": true}
+{"fn": "loopback_url", "args": [-100, "HELLO"], "ok": "http://127.0.0.1:-100HELLO", "post": true}
+{"fn": "loopback_url", "args": [255, "ΣΊΣΥΦΟΣ"], "ok": "http://127.0.0.1:255ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "key_name-1"], "ok": "http://127.0.0.1:2147483647key_name-1", "post": true}
+{"fn": "loopback_url", "args": [2147483647, "src/a/b.ts"], "ok": "http://127.0.0.1:2147483647src/a/b.ts", "post": true}
+{"fn": "loopback_url", "args": [-7, "😀"], "ok": "http://127.0.0.1:-7😀", "post": true}
+{"fn": "loopback_url", "args": [0, "😀"], "ok": "http://127.0.0.1:0😀", "post": true}
+{"fn": "loopback_url", "args": [2147483648, "😀"], "ok": "http://127.0.0.1:2147483648😀", "post": true}
+{"fn": "loopback_url", "args": [-2147483649, "😀"], "ok": "http://127.0.0.1:-2147483649😀", "post": true}
+{"fn": "loopback_url", "args": [9007199254740993, "😀"], "ok": "http://127.0.0.1:9007199254740993😀", "post": true}
+{"fn": "loopback_url", "args": [9223372036854775807, "😀"], "ok": "http://127.0.0.1:9223372036854775807😀", "post": true}
+{"fn": "loopback_url", "args": [-9223372036854775808, "😀"], "ok": "http://127.0.0.1:-9223372036854775808😀", "post": true}
+{"fn": "loopback_url", "args": [-100, "héllo wörld"], "ok": "http://127.0.0.1:-100héllo wörld", "post": true}
+{"fn": "loopback_url", "args": [-100, "👍🏽 thumbs"], "ok": "http://127.0.0.1:-100👍🏽 thumbs", "post": true}
+{"fn": "loopback_url", "args": [-100, "日本語"], "ok": "http://127.0.0.1:-100日本語", "post": true}
+{"fn": "loopback_url", "args": [-100, ""], "ok": "http://127.0.0.1:-100", "post": true}
+{"fn": "loopback_url", "args": [-100, "é"], "ok": "http://127.0.0.1:-100é", "post": true}
+{"fn": "loopback_url", "args": [-100, "İstanbul"], "ok": "http://127.0.0.1:-100İstanbul", "post": true}
+{"fn": "loopback_url", "args": [-100, "straße"], "ok": "http://127.0.0.1:-100straße", "post": true}
+{"fn": "loopback_url", "args": [-100, "ılık ırmak"], "ok": "http://127.0.0.1:-100ılık ırmak", "post": true}
+{"fn": "loopback_url", "args": [-100, "👨‍👩‍👧 family"], "ok": "http://127.0.0.1:-100👨‍👩‍👧 family", "post": true}
+{"fn": "loopback_url", "args": [-100, "a b"], "ok": "http://127.0.0.1:-100a b", "post": true}
+{"fn": "loopback_url", "args": [-100, "a😀b"], "ok": "http://127.0.0.1:-100a😀b", "post": true}
+{"fn": "loopback_url", "args": [-100, "﻿bom"], "ok": "http://127.0.0.1:-100﻿bom", "post": true}
+{"fn": "loopback_url", "args": [-100, "a²b x½ y①"], "ok": "http://127.0.0.1:-100a²b x½ y①", "post": true}
+{"fn": "loopback_url", "args": [-100, "aⅠb Ⅻ"], "ok": "http://127.0.0.1:-100aⅠb Ⅻ", "post": true}
+{"fn": "loopback_url", "args": [-100, "a𐐀b 𝐀bc"], "ok": "http://127.0.0.1:-100a𐐀b 𝐀bc", "post": true}
+{"fn": "loopback_url", "args": [-100, "कि ٣٤"], "ok": "http://127.0.0.1:-100कि ٣٤", "post": true}
+{"fn": "reset_on_close", "args": [], "ok": {"$bytes": [1, 0, 0, 0, 0, 0, 0, 0]}, "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1000}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 100.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": -1}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 2147483648}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 2147483648.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 10}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 42}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 100}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 1}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 2147483648}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 2147483648.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 10}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 3}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 2}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 100}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 1000000}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 2147483648}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 100.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": {"$num": "Infinity"}}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1000000.0}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 2}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 100}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 1000}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 100.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 100.0}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 1000}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 2147483648.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 2147483648}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 42}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 2147483648.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 1}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": -1}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 3.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 2147483648}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": -1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": -2.5}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 100.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 2.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [true], "kwargs": {"timeout_seconds": 0.5}, "error": "AttributeError: 'bool' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": {"$num": "-Infinity"}}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 0.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": {"$num": "NaN"}}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [null], "kwargs": {"timeout_seconds": 1000.0}, "error": "AttributeError: 'NoneType' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [[]], "kwargs": {"timeout_seconds": 100}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 42.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{}], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": {"b": "c"}}], "kwargs": {"timeout_seconds": 1.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [["a", 1]], "kwargs": {"timeout_seconds": {"$num": "-0"}}, "error": "AttributeError: 'list' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [{"a": "b"}], "kwargs": {"timeout_seconds": 10.0}, "error": "AttributeError: 'dict' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": [0], "kwargs": {"timeout_seconds": 9007199254740992.0}, "error": "AttributeError: 'int' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": -7.5}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 0.1}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 0.30000000000000004}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1e+21}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1e-07}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 5e-324}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "connect_reset_on_close", "args": ["x"], "kwargs": {"timeout_seconds": 1.7976931348623157e+308}, "error": "AttributeError: 'str' object has no attribute 'host'", "post": true}
+{"fn": "redact", "args": ["Authorization: Basic dXNlcjpwYXNz"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":1}}
+{"fn": "redact", "args": ["{\"api_key\": \"secret value\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":2}}
+{"fn": "redact", "args": ["api_key='quoted-secret'"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":3}}
+{"fn": "redact", "args": ["\"authorization\": \"Bearer abc.def\""], "kwargs": {"max_bytes": 1024}, "ok": "\"[redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":4}}
+{"fn": "redact", "args": ["bearer opaque-token"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":5}}
+{"fn": "redact", "args": ["{\"api_key\": \"it's secret\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":6}}
+{"fn": "redact", "args": ["api_key='say \"hi\" secret'"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":7}}
+{"fn": "redact", "args": ["token gAAAA-secret_tail-9 and gAAAAx"], "kwargs": {"max_bytes": 1024}, "ok": "token [redacted] and [redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":8}}
+{"fn": "redact", "args": ["AUTHORIZATION = Bearer x authorization: y"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted] [redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":9}}
+{"fn": "redact", "args": ["api-key:abc api_key=def api_key \"x\" api--key:z"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted] [redacted] [redacted] api--key:z", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":10}}
+{"fn": "redact", "args": ["İSTANBUL bearer ſecret BASIC Key"], "kwargs": {"max_bytes": 1024}, "ok": "İSTANBUL [redacted] BASIC Key", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":11}}
+{"fn": "redact", "args": ["'ş' 'aa' authorization: 'x' bearer 'a b'"], "kwargs": {"max_bytes": 1024}, "ok": "'ş' 'aa' [redacted] [redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":12}}
+{"fn": "redact", "args": ["authorization\\nfoo api_key\\tbar"], "kwargs": {"max_bytes": 1024}, "ok": "[redacted] [redacted]", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":13}}
+{"fn": "redact", "args": ["prefix gAAAAabcDEF012_-x}, tail"], "kwargs": {"max_bytes": 1024}, "ok": "prefix [redacted]}, tail", "post": true,"from":{"source":"inputs","file":"rust/runtime-rs/inputs.jsonl","line":14}}
+{"fn": "listener_host", "args": [], "ok": "127.0.0.1", "post": true,"from":{"source":"tests","test":"tests/runtime/test_configuration.py::TestRuntimeConfiguration::test_runtime_configuration_is_loopback_only_and_rejects_invalid_ports","file":"tests/runtime/test_configuration.py","line":71}}
+{"fn": "reset_on_close", "args": [], "ok": {"$bytes": [1, 0, 0, 0, 0, 0, 0, 0]}, "post": true,"from":{"source":"tests","test":"tests/runtime/test_loopback_reset.py::TestTheOrderOfTheSteps::test_the_option_is_set_after_the_connect_and_before_the_first_byte","file":"tests/runtime/test_loopback_reset.py","line":108}}
+{"fn": "redact", "args": ["{\"api_key\":\"héllo wörld\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"👍🏽 thumbs\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"日本語\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"é\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"İstanbul\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"straße\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"ılık ırmak\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"👨‍👩‍👧 family\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"a b\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"ΣΊΣΥΦΟΣ\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"a😀b\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"﻿bom\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"a²b x½ y①\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"aⅠb Ⅻ\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"a𐐀b 𝐀bc\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":\"कि ٣٤\"}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
+{"fn": "redact", "args": ["{\"api_key\":null}"], "kwargs": {"max_bytes": 1024}, "ok": "{\"[redacted]}", "post": true}
