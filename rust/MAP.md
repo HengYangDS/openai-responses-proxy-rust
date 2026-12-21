@@ -23,6 +23,7 @@ no runtime dependency on the original, and no fallback path remain in this repos
 - ADR-010: The pure Rust workspace crates are the ported units
 - ADR-011: Recovery unit size allowance
 - ADR-012: Serving side effects stay at the composition boundary
+- ADR-013: Lifecycle port boundary and recording adjustments
 
 ## Units
 
@@ -30,17 +31,17 @@ Every unit starts `open`; a session claims a unit here before it starts and mark
 its gate and replay results. Waves follow ADR-007. Ported code goes into `rust/crates/<unit>`;
 gate results come from the local harness in `build/evidence/rust-anything/` (ADR-010).
 
-| Wave | Unit | Source | Lines | State |
-| --- | --- | --- | --- | --- |
-| 0 | Root modules | `src/openai_responses_proxy/` (`product_identity`, `errors`, `json_value`) | 163 | done: `rust/crates/runtime/src/{product_identity,errors,json_value}.rs`, gate passed, 192/192 cases |
-| 0 | Protocol | `src/openai_responses_proxy/protocol/` | 101 | done: `rust/crates/protocol/src/protocol.rs` and `protocol/`, gate passed, 842/842 cases |
-| 0 | Protocol replay | `src/openai_responses_proxy/protocol/replay/` | 1195 | done: `rust/crates/protocol/src/replay.rs` and `replay/`, gate passed, 1288/1288 cases |
-| 1 | Protocol recovery | `src/openai_responses_proxy/protocol/recovery/` | 446 | done: `rust/crates/protocol/src/recovery.rs` and `recovery/`, gate passed, 1358/1358 cases |
-| 1 | Runtime | `src/openai_responses_proxy/runtime/` | 523 | done: `rust/crates/runtime/src/` (`bounded_log`, `config`, `loopback`, ...), gate passed, 898/898 cases |
-| 2 | Relay | `src/openai_responses_proxy/relay/` | 2956 | done: `rust/crates/relay/src/relay.rs` and `relay/`, gate passed, 660/660 cases |
-| 3 | Serving and handoff | `src/openai_responses_proxy/serving/` and `serving/handoff/` (one piece) | 1548 | done: `rust/crates/serving/src/serving.rs` and `serving/`, gate passed, 345/345 cases |
-| 4 | Lifecycle | `src/openai_responses_proxy/lifecycle/` with `deployment/`, `supervision/`, `transaction/` (one piece) | 6411 | open; target `rust/crates/lifecycle/` |
-| 5 | CLI | `src/openai_responses_proxy/cli/` | 951 | open; target `rust/crates/cli/` |
+| Wave | Unit                | Source                                                                                                 | Lines | State                                                                                                                     |
+| ---- | ------------------- | ------------------------------------------------------------------------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Root modules        | `src/openai_responses_proxy/` (`product_identity`, `errors`, `json_value`)                             | 163   | done: `rust/crates/runtime/src/{product_identity,errors,json_value}.rs`, gate passed, 192/192 cases                       |
+| 0    | Protocol            | `src/openai_responses_proxy/protocol/`                                                                 | 101   | done: `rust/crates/protocol/src/protocol.rs` and `protocol/`, gate passed, 842/842 cases                                  |
+| 0    | Protocol replay     | `src/openai_responses_proxy/protocol/replay/`                                                          | 1195  | done: `rust/crates/protocol/src/replay.rs` and `replay/`, gate passed, 1288/1288 cases                                    |
+| 1    | Protocol recovery   | `src/openai_responses_proxy/protocol/recovery/`                                                        | 446   | done: `rust/crates/protocol/src/recovery.rs` and `recovery/`, gate passed, 1358/1358 cases                                |
+| 1    | Runtime             | `src/openai_responses_proxy/runtime/`                                                                  | 523   | done: `rust/crates/runtime/src/` (`bounded_log`, `config`, `loopback`, ...), gate passed, 898/898 cases                   |
+| 2    | Relay               | `src/openai_responses_proxy/relay/`                                                                    | 2956  | done: `rust/crates/relay/src/relay.rs` and `relay/`, gate passed, 660/660 cases                                           |
+| 3    | Serving and handoff | `src/openai_responses_proxy/serving/` and `serving/handoff/` (one piece)                               | 1548  | done: `rust/crates/serving/src/serving.rs` and `serving/`, gate passed, 345/345 cases                                     |
+| 4    | Lifecycle           | `src/openai_responses_proxy/lifecycle/` with `deployment/`, `supervision/`, `transaction/` (one piece) | 6411  | done: `rust/crates/lifecycle/src/lifecycle.rs` and `lifecycle/`, gate passed, 902/902 cases; kept items listed in ADR-013 |
+| 5    | CLI                 | `src/openai_responses_proxy/cli/`                                                                      | 951   | open; target `rust/crates/cli/`                                                                                           |
 
 ## Harness notes
 
@@ -48,12 +49,18 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
   harness under `build/evidence/rust-anything/`; each harness crate's `rust-anything.json`
   `root` points to `reference/openai-responses-proxy` for `record` and `diff`.
 - `build/evidence/rust-anything/sync.sh` regenerates each harness crate's `src/port.rs` and
-  `src/port/` from the tracked `rust/crates/{runtime,protocol,relay,serving}` sources, and copies
-  `rust/DECISIONS.md` and `rust/obligations-decisions.toml` to the reference root the harness
-  reads size decisions from. Edit the tracked sources, not the harness copies. The local
+  `src/port/` from the tracked `rust/crates/{runtime,protocol,relay,serving,lifecycle}` sources,
+  and copies `rust/DECISIONS.md` and `rust/obligations-decisions.toml` to the reference root the
+  harness reads size decisions from. Edit the tracked sources, not the harness copies. The local
   `serving-rs` harness was bridged from a temporary copy of the reference where
   `server.Bindings` was renamed `ServerBindings` to pass the bridge's duplicate-name check; the
-  tracked unit and recording root are unchanged.
+  local `lifecycle-rs` harness was bridged from a temporary copy where same-named functions and
+  duplicate classes were renamed (`command.status`, `generation.path`/`remove`,
+  `records.status`, `rollback.status`, `deployment.apply.rollback`, `handoff._runtime_matches`,
+  `linux.*`, `macos.*`, `transaction.recover`) to pass the same check; the tracked unit and
+  recording root are unchanged. The lifecycle recording fixtures live under
+  `/tmp/lifecycle-rec-fixture` with `inputs.jsonl`; its renames and input adjustments are in
+  ADR-013.
 - Records are taken with `OPENAI_RESPONSES_PROXY_STATE_HOME=/tmp/relay-rec-state` and
   `OPENAI_RESPONSES_PROXY_HOME=/tmp/relay-rec-data` so the live service is untouched. After the
   `reference/` snapshot changes, a harness crate whose `recorded-from.json` hashes no longer

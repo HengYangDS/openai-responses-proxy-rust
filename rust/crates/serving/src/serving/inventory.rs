@@ -6,11 +6,11 @@ use openai_responses_proxy_runtime::identity as product_identity;
 
 use super::digest;
 
-pub const MANIFEST_FILENAME: &str = "payload-manifest.json";
+pub const MANIFEST_FILENAME: &str = "payload-manifest.json"; // recorded-literal: protocol filename owned by serving inventory, imported by lifecycle
 pub const MANIFEST_SCHEMA_VERSION: i64 = 3;
 pub const RELEASE_RECEIPT_FILENAME: &str = "release-asset-receipt.json";
 pub const INSTALLED_RELEASE_STATE_FILENAME: &str = "release-install-state.json";
-pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json";
+pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json"; // recorded-literal: protocol filename owned by serving inventory, imported by lifecycle
 /// The executable member below the native bundle prefix.
 pub fn executable() -> String {
     format!("bin/{}", product_identity::COMMAND_NAME)

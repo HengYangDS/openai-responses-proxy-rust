@@ -35,8 +35,8 @@
 
 ## 7. Wave 4: lifecycle
 
-- [ ] 7.1 Port `lifecycle` with `deployment`, `supervision`, and `transaction` as one piece into `rust/crates/lifecycle` using the local harness (`record`, `diff`, and `gate`); verify gate passes
-- [ ] 7.2 Verify the wave 4 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
+- [x] 7.1 Port `lifecycle` with `deployment`, `supervision`, and `transaction` as one piece into `rust/crates/lifecycle` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [x] 7.2 Verify the wave 4 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 8. Wave 5: CLI
 

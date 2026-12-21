@@ -117,6 +117,8 @@ version = "0.1.0-alpha.0"
 dependencies = [
  "openai-responses-proxy-runtime",
  "openai-responses-proxy-serving",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
