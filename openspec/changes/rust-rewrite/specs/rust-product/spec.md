@@ -41,9 +41,9 @@ and the loopback proxy server mode.
 ### Requirement: Recorded-behavior proof
 
 Every ported unit SHALL pass its `rust-anything` gate against recorded cases of the original, and
-the pure Rust binary SHALL replay the recorded app cases at 100% before the lift completes.
+the pure Rust binary SHALL replay the recorded app cases at 100% before the product is complete.
 
 #### Scenario: Pure Rust binary replays recorded cases
 
-- **WHEN** `rust-anything app replay` runs against the lifted Rust binary
-- **THEN** it reports 100% passed with fallback rate 0
+- **WHEN** `rust-anything app replay` runs against the Rust binary
+- **THEN** it reports 100% passed with no fallback path

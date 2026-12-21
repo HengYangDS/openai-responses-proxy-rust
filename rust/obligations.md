@@ -45,9 +45,9 @@ Recorded sources: 34 CLI cases, 0 HTTP cases, 0 bridged units.
 
 ## Owner decisions (not taken)
 
-`rust-anything` treats bindings, attestations, and waivers as the owner's decisions. `app lift`
-and `obligations --check` will list the uncovered items above until the owner decides, at task
-9.3 or earlier:
+`rust-anything` treats bindings, attestations, and waivers as the owner's decisions.
+`obligations --check` lists the uncovered items above until the owner decides, at task 9.3 or
+earlier:
 
 - bind recorded cases to the uncovered commands, flags, and error paths
   (`rust/obligations-bindings.toml`), or waive them;

@@ -40,25 +40,27 @@ behavior with Rust implementations ported one unit at a time through `rust-anyth
   output, which would freeze incidental text.
 - **Crate boundaries.** The workspace keeps the original package dependency direction:
   `cli -> lifecycle, serving`; `lifecycle -> serving, runtime`; `serving -> relay, runtime`;
-  `relay -> protocol, runtime`. `protocol` owns `replay` and `recovery` as nested modules.
+  `relay -> protocol, runtime`. `protocol` owns `replay` and `recovery` as nested modules. Ported
+  code goes directly into `rust/crates/<unit>`; the workspace is pure Rust from the start (ADR-010).
 - **Dependency replacements (ADR-005).** `cyclopts` -> `clap`; `http.server`, `ssl`, and the
   HTTP client stack -> `tokio`, `hyper`, and `rustls` with the platform trust store; `certifi`
   -> the `rustls` platform verifier; `filelock` -> `fs2` or `fd-lock`; `psutil` -> `sysinfo` or
   native platform interfaces; `rich` -> `anstream` and `owo-colors`. Each replacement is
   researched in `rust/research/<topic>.md` before the first unit that uses it is ported.
 - **Verification.** `rust/app-cases/` records the CLI surface, the product's public entry point
-  (`rust-anything app record` keeps one mode per case directory, CLI or HTTP; `app front-door`
-  builds a clap front door from CLI cases). The loopback server is a private role of the same
-  executable, so its behavior is verified by the `serving` and `relay` unit recordings and by
-  Rust integration tests over loopback sockets; `app shadow` runs against an isolated original
-  copy started in listener mode. Scaffold the Rust front door that falls back to the original;
-  port each unit through `bridge --end-state scaffold`, `record`, `diff`, and `gate`; wire it
-  and replay; lift only when the fallback rate is zero, every unit passes gate, and
-  `obligations --check` lists nothing. Waivers, attestations, and bindings remain the owner's
+  (`rust-anything app record` keeps one mode per case directory, CLI or HTTP). The loopback
+  server is a private role of the same executable, so its behavior is verified by the `serving`
+  and `relay` unit recordings and by Rust integration tests over loopback sockets; `app shadow`
+  runs against an isolated original copy started in listener mode. Port each unit in its local
+  `rust-anything` harness under the ignored `build/evidence/rust-anything/` through `record`,
+  `diff`, and `gate`, and carry the code in `rust/crates/<unit>` (ADR-010). The workspace quality
+  gates run on the tracked crates, and the pure Rust binary replays `rust/app-cases/` at 100%
+  before the CLI is called done. Waivers, attestations, and bindings remain the owner's
   decisions.
 - **Reference copy.** The Python original lives outside this repository. `rust-anything` reads
   an ignored `reference/` copy through `rust/obligations-source.toml`; no Python source is
-  tracked here.
+  tracked here. The unit harnesses are local, ignored evidence regenerated from the tracked
+  sources, not part of the product.
 
 ## Risks / Trade-offs
 

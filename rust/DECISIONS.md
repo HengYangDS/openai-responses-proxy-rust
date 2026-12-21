@@ -109,7 +109,7 @@ lifecycle code (launchd, systemd) is selected at build time per target.
 
 ## ADR-007: Checkpoints and cutover
 
-Status: accepted (2026-12-20)
+Status: accepted (2026-12-20); its checkpoint sequence stands, and its front-door, fallback-rate, and lift clauses are superseded by ADR-010 (2026-12-21)
 
 Context: The whole-app port runs in waves; the owner stops for a go-ahead after each wave by
 default.
@@ -160,7 +160,7 @@ reproduces those bytes or records an intentional break is decided with the `cli`
 
 ## ADR-009: Bridge crates are the ported units
 
-Status: accepted (2026-12-20)
+Status: superseded by ADR-010 (2026-12-21)
 
 Context: `rust-anything bridge` writes a unit crate at `rust/<name>-rs` with its own
 `[workspace]`; the ETHOS scaffold created empty crates under `rust/crates/*` in the `rust/`
@@ -172,3 +172,26 @@ Rust product in their place. No code is maintained in both.
 
 Consequences: Until the lift, `cargo` checks in `rust/` cover only the scaffold; each unit is
 checked by its own `rust-anything gate`.
+
+## ADR-010: The pure Rust workspace crates are the ported units (supersedes ADR-009)
+
+Status: accepted (2026-12-21)
+
+Context: ADR-009 kept ported code in `rust-anything` bridge crates and left `rust/crates/*`
+empty, and the scaffold carried a `rust/app` front door that ran the Python original as its
+fallback. The owner requires a pure Rust repository, not Rust mixed with Python. The bridge
+crates are generated PyO3 wrappers that ship Python packaging, and a Python fallback path in the
+tracked tree is not acceptable.
+
+Decision: All ported code lives in the product workspace crates `rust/crates/{runtime, protocol,
+relay, serving, lifecycle, cli}`. The bridge crates and `rust/app` are not tracked. The
+`rust-anything` verification harness (one crate per unit with its `rust-anything.json`,
+`cases.jsonl`, and Python bridge) is local quality evidence only, under the ignored
+`build/evidence/rust-anything/`; its `sync.sh` regenerates the crates from the tracked sources.
+A unit is still recorded, diffed, and gated there before its port is called done.
+
+Consequences: `cargo` checks in `rust/` cover the ported product code itself. The repository
+contains no Python source and no fallback. Gate evidence stays local and reproducible; the
+tracked proof is the workspace tests, `rust/app-cases/` replayed against the pure Rust binary,
+and the OpenSpec tasks. The `rust-anything app wire` and `app lift` steps do not apply to this
+layout; the binary is pure Rust from the start.

@@ -1,5 +1,9 @@
 //! Shared runtime primitives and product identity.
 
+pub mod bounded_log;
+pub mod config;
+pub mod errors;
+
 pub mod identity {
     //! Canonical product identity shared by runtime and release projections.
 
@@ -22,6 +26,10 @@ pub mod identity {
     /// The product version, inherited from the workspace package version.
     pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 }
+
+pub mod json_value;
+pub mod loopback;
+pub mod product_identity;
 
 #[cfg(test)]
 mod tests {

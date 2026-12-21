@@ -3,3 +3,6 @@
 
 # Local copy of the Python original for rust-anything recording and obligations
 /reference/
+
+# Local quality evidence and the ignored rust-anything harness
+/build/

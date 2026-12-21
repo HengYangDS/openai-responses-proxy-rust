@@ -1,2 +1,0 @@
-{"fn": "listener_host", "args": [], "from": {"source": "tests", "test": "tests/runtime/test_configuration.py::TestRuntimeConfiguration::test_runtime_configuration_is_loopback_only_and_rejects_invalid_ports", "file": "tests/runtime/test_configuration.py", "line": 71}}
-{"fn": "reset_on_close", "args": [], "from": {"source": "tests", "test": "tests/runtime/test_loopback_reset.py::TestTheOrderOfTheSteps::test_the_option_is_set_after_the_connect_and_before_the_first_byte", "file": "tests/runtime/test_loopback_reset.py", "line": 108}}

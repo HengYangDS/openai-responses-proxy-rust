@@ -15,37 +15,37 @@
 - [x] 3.1 Port the root modules (`product_identity`, `errors`, `json_value`) through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [x] 3.2 Port `protocol` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [x] 3.3 Port `protocol/replay` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [x] 3.4 Verify the wave 0 front door: `app wire` refuses the helper units in the CLI front door (it wires whole commands only), so run `app replay` and verify it passes 100% with the fallback rate unchanged at 100% (recorded in `rust/HANDOFF.md`); wire each unit with the commands that call it in later waves
+- [x] 3.4 Verify the wave 0 port: the code sits in `rust/crates/protocol` and `rust/crates/runtime`, the workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings`, and `cargo test --workspace --locked` pass, and the local harness gates report 192/192, 842/842, 1288/1288, and 1358/1358 (recorded in `rust/HANDOFF.md`)
 
 ## 4. Wave 1: protocol recovery and runtime
 
 - [x] 4.1 Port `protocol/recovery` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
 - [x] 4.2 Port `runtime` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [x] 4.3 Verify the wave 1 front door: `app wire` refuses the helper units in the CLI front door (it wires whole commands only), so run `app replay --build rust/app/target/debug/openai-responses-proxy` and verify it passes 34/34 with the fallback rate unchanged at 100% (recorded in `rust/HANDOFF.md`); wire each unit with the commands that call it in later waves
+- [x] 4.3 Verify the wave 1 port: `protocol/recovery` and `runtime` sit in `rust/crates/protocol` and `rust/crates/runtime`, the workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings`, and `cargo test --workspace --locked` pass, and the local harness gates report 1358/1358 and 898/898 (recorded in `rust/HANDOFF.md`)
 
 ## 5. Wave 2: relay
 
-- [ ] 5.1 Port `relay` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 5.2 Wire `relay` with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
+- [ ] 5.1 Port `relay` into `rust/crates/relay` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [ ] 5.2 Verify the wave 2 port: the workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D warnings`, and `cargo test --workspace --locked` pass, and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 6. Wave 3: serving and handoff
 
-- [ ] 6.1 Port `serving` with `serving/handoff` as one piece through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 6.2 Wire `serving` with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
+- [ ] 6.1 Port `serving` with `serving/handoff` as one piece into `rust/crates/serving` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [ ] 6.2 Verify the wave 3 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 7. Wave 4: lifecycle
 
-- [ ] 7.1 Port `lifecycle` with `deployment`, `supervision`, and `transaction` as one piece through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 7.2 Wire `lifecycle` with `app wire` and replay; verify replay passes 100% and the fallback rate decreased
+- [ ] 7.1 Port `lifecycle` with `deployment`, `supervision`, and `transaction` as one piece into `rust/crates/lifecycle` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [ ] 7.2 Verify the wave 4 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 8. Wave 5: CLI
 
-- [ ] 8.1 Port `cli` through `bridge`, `record`, `diff`, and `gate`; verify gate passes
-- [ ] 8.2 Wire `cli` with `app wire` and replay; verify replay passes 100% and the fallback rate is 0
+- [ ] 8.1 Port `cli` into `rust/crates/cli` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [ ] 8.2 Verify the wave 5 port: the workspace checks pass, the harness gate passes, and `rust-anything app replay` against the pure Rust binary passes 100% of `rust/app-cases/`
 
-## 9. Lift and proof
+## 9. Proof
 
 - [ ] 9.1 Run `rust-anything app shadow` against the original over live traffic; verify mismatches are reviewed and closed
-- [ ] 9.2 Run `rust-anything app lift` and verify the pure Rust binary replays 100%
+- [ ] 9.2 Verify the pure Rust binary replays `rust/app-cases/` 100% with no fallback path, and that `git ls-files` tracks no Python source
 - [ ] 9.3 Run `rust-anything obligations --check` and resolve every blocker through cases or owner decisions; verify it lists nothing
 - [ ] 9.4 Run the `rust-format`, `rust-lint`, and `rust-test` proof gates and `openspec validate rust-rewrite --strict`; verify all pass
