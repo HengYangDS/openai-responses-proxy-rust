@@ -210,3 +210,24 @@ Decision: The recovery port may grow up to 4.5x the original unit's lines, recor
 
 Consequences: The `size` gate passes for `src/openai_responses_proxy/protocol/recovery/` with
 this ADR cited; growth beyond 4.5x needs a new decision.
+
+## ADR-012: Serving side effects stay at the composition boundary
+
+Status: accepted (2026-12-22)
+
+Context: The serving unit owns payload identity, HTTP routing, and the protocol-v2 handoff state
+machine. The Python original also launches the replacement child process, adopts an inherited
+listener fd, and reads runtime configuration from the environment. The pure Rust crate forbids
+`unsafe` and the rust-anything gate refuses process spawning inside the ported code.
+
+Decision: The serving crate keeps the handoff policy, framing, state machine, and HTTP surface.
+Process launch is an injected `SpawnProcess` capability on `handoff::transaction::Context`; the
+entrypoint leaves it unset until the binary composition layer supplies it. An inherited listener
+is represented as `Listener::Inherited { fd }` and cannot be adopted without `unsafe`; the
+composition layer supplies a bound listener instead. The serving entrypoint reads the state root
+and port from `OPENAI_RESPONSES_PROXY_STATE_HOME` and `OPENAI_RESPONSES_PROXY_PORT` with local
+fallbacks until the runtime configuration design lands.
+
+Consequences: The serving crate itself does not spawn processes or use `unsafe`; handoff child
+spawning and inherited-fd adoption wait for the CLI composition layer. The recorded gate cases
+for the serving unit pass, and the boundary is explicit rather than hidden in the port.

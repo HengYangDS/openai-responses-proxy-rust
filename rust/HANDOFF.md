@@ -34,6 +34,20 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
   values (the CPython urllib default header). `recovery` uses ADR-011 (4.5x size allowance).
   The local harness `relay-rs` keeps `python_initialized`-shaped cases; `inputs.jsonl` lines
   61-66 were changed to unqualified `$object` entries and the 660 cases re-recorded.
+- Wave 3, tasks 6.1 and 6.2 are done: `serving` (`rust/crates/serving/src/serving.rs` and
+  `serving/`, 345/345 cases, 248 fresh and 150 perturbed held-out inputs, gate passed, 9 Rust
+  unit tests). Notes: `spawn_child` delegates process launch to an injected `SpawnProcess`
+  capability and the entrypoint leaves it unset until the binary composition layer supplies it
+  (ADR-012); inherited listener fds cannot be adopted without `unsafe`; the entrypoint reads
+  `OPENAI_RESPONSES_PROXY_STATE_HOME` / `OPENAI_RESPONSES_PROXY_PORT` with local fallbacks until
+  runtime configuration is ported; the Rust HTTP server dispatches relay requests to the relay
+  crate's Value-based handler, whose transport writing is not wired yet, so real relayed requests
+  return 500 until that binding is connected; `probe_health` performs a direct loopback HTTP
+  read; `HandoffChild` checks its process handle instead of psutil process creation time. The
+  local `serving-rs` harness was bridged from a temporary copy with `server.Bindings` renamed to
+  pass the bridge duplicate-name check, and its recording used the psutil-enabled project venv
+  (`/Users/yheng/projects/openai-responses-proxy/.venv/bin`) on PATH with fixtures under
+  `/tmp/serving-rec-fixture` (`inputs.jsonl`).
 - CLI: `rust/crates/cli/src/main.rs` is still the scaffold; it renders `--version`, `--help`,
   and a usage refusal only. `rust/app-cases/` (34 cases) was recorded against the original and
   still carries the last report from the removed front door
@@ -44,9 +58,10 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
 
 ## Next
 
-- Wave 3: task 6.1 `serving` with `serving/handoff` in `openspec/changes/rust-rewrite/tasks.md`
-  (after the owner's go-ahead). Record in `build/evidence/rust-anything/serving-rs/`, port into
-  `rust/crates/serving`, run `sync.sh`, `diff`, and `gate`.
+- Wave 4: task 7.1 `lifecycle` with `deployment`, `supervision`, and `transaction` in
+  `openspec/changes/rust-rewrite/tasks.md` (after the owner's go-ahead). Record in
+  `build/evidence/rust-anything/lifecycle-rs/`, port into `rust/crates/lifecycle`, run `sync.sh`,
+  `diff`, and `gate`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits

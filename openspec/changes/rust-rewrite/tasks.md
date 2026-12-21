@@ -30,8 +30,8 @@
 
 ## 6. Wave 3: serving and handoff
 
-- [ ] 6.1 Port `serving` with `serving/handoff` as one piece into `rust/crates/serving` using the local harness (`record`, `diff`, and `gate`); verify gate passes
-- [ ] 6.2 Verify the wave 3 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
+- [x] 6.1 Port `serving` with `serving/handoff` as one piece into `rust/crates/serving` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [x] 6.2 Verify the wave 3 port: the workspace checks pass and the harness gate result is recorded in `rust/HANDOFF.md`
 
 ## 7. Wave 4: lifecycle
 

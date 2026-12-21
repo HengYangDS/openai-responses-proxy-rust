@@ -6,6 +6,8 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+serde_json.workspace = true
+sha2.workspace = true
 openai-responses-proxy-runtime = { path = "../runtime" }
 openai-responses-proxy-relay = { path = "../relay" }
 
