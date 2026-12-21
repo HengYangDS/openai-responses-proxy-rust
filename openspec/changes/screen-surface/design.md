@@ -30,10 +30,10 @@ matches raw Rust writes as `print!`, `println!`, `eprint!` and `eprintln!`.
 
 - A later module that writes to the screen must go through the presentation module or be added to
   `[screen].modules`.
-- `rust/app` is the generated fallback front door and is removed at lift; its presentation module
-  holds the same rule until then.
+- `rust/app`, the generated fallback front door, was removed in the pure Rust conversion (ADR-010
+  of `rust-rewrite`); only `rust/crates/cli/src/presentation.rs` remains.
 
 ## Migration Plan
 
-After the ETHOS pin moves to 0.2.0-beta.18 or later, add `[screen]` `modules` listing the two
-presentation modules, rerun the scan, and confirm both gaps stay closed.
+After the ETHOS pin moves to 0.2.0-beta.18 or later, add `[screen]` `modules` listing the
+presentation module, rerun the scan, and confirm both gaps stay closed.

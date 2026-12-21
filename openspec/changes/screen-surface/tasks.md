@@ -23,9 +23,9 @@
 ## 3. Deferred declaration
 
 - [ ] 3.1 After the ETHOS pin moves to 0.2.0-beta.18 or later, add `[screen]` `modules =
-      ["rust/crates/cli/src/presentation.rs", "rust/app/src/presentation.rs"]` to
-      `.ethos/profile.toml`; done when `ethos status` accepts the profile and the scan reports no
-      gap naming those paths. The pinned 0.2.0-beta.17 rejects `[screen]` as `extra_forbidden:screen`.
+      ["rust/crates/cli/src/presentation.rs"]` to `.ethos/profile.toml`; done when `ethos status`
+      accepts the profile and the scan reports no gap naming that path. The pinned 0.2.0-beta.17
+      rejects `[screen]` as `extra_forbidden:screen`.
 
 ## 4. Closeout
 
