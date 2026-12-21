@@ -125,10 +125,7 @@ fn run_original(args: &[OsString], input: Option<&[u8]>) -> u8 {
     match status {
         Ok(status) => exit_code(status),
         Err(e) => {
-            eprintln!(
-                "front door: cannot run the original `{}`: {e}",
-                RUN.join(" ")
-            );
+            crate::presentation::original_unavailable(&RUN.join(" "), &e);
             127
         }
     }
