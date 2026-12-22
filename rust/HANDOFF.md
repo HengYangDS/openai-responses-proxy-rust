@@ -12,7 +12,7 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
   repository tracks no Python source. The `rust-anything` harnesses moved to the ignored
   `build/evidence/rust-anything/`, with `sync.sh` regenerating them from the tracked sources.
   The workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D
-warnings`, and `cargo test --workspace --locked` pass (87 tests in 15 suites).
+warnings`, and `cargo test --workspace --locked` pass (88 tests in 15 suites).
 - Wave 0 is done: root modules (`rust/crates/runtime`, 192/192 cases), `protocol`
   (`rust/crates/protocol/src/protocol.rs`, 842/842), `protocol/replay`
   (`rust/crates/protocol/src/replay.rs`, 1288/1288). Every gate passed.
@@ -28,10 +28,11 @@ warnings`, and `cargo test --workspace --locked` pass (87 tests in 15 suites).
   rotation is covered by Rust unit tests in `bounded_log.rs`.
 - Wave 2, tasks 5.1 and 5.2 are done: `relay` (`rust/crates/relay/src/relay.rs` and `relay/`,
   660/660 cases, 1127 fresh and 840 perturbed held-out inputs, gate passed). The port has 8
-  Rust unit tests. Notes: real HTTP/TLS transport is not implemented; `open_request_protocol`
-  returns the original's `URLError` for every scheme, matching the recorded cases. The recorded
-  cases keep `open_upstream`'s `python_initialized` markers and 2 `// recorded-literal:`
-  values (the CPython urllib default header). `recovery` uses ADR-011 (4.5x size allowance).
+  Rust unit tests. Notes: real HTTP/HTTPS upstream requests, response bodies, SSE streaming and
+  error-body relay are now wired through hyper/rustls and the Rust listener transport (ADR-016);
+  the bridge-compatible `Value` path still preserves the recorded cases. The recorded cases
+  keep `open_upstream`'s `python_initialized` markers and one `// recorded-literal:` value (the
+  CPython urllib default header). `recovery` uses ADR-011 (4.5x size allowance).
   The local harness `relay-rs` keeps `python_initialized`-shaped cases; `inputs.jsonl` lines
   61-66 were changed to unqualified `$object` entries and the 660 cases re-recorded.
 - Wave 3, tasks 6.1 and 6.2 are done: `serving` (`rust/crates/serving/src/serving.rs` and
@@ -105,8 +106,10 @@ warnings`, and `cargo test --workspace --locked` pass (87 tests in 15 suites).
   live healthz and unknown-route requests matched 2/2 with 0 mismatches. The earlier
   unknown-route mismatch (404→500) was closed by wiring relay `send_payload` into the Rust
   handler transport. The live original on `127.0.0.1:8792` was left untouched. Relay upstream
-  data responses, streaming, watchdog, and inherited-fd handoff remain outside this proof
-  (ADR-015).
+  data responses and SSE streaming are now wired through the real hyper/rustls client and the
+  Rust listener transport, with catalog JSON, responses JSON, SSE, and 503 error-body relay
+  covered by the loopback integration test (ADR-016); watchdog and inherited-fd handoff remain
+  outside this proof.
 - Task 9.3 is blocked on owner decisions: `rust-anything obligations . --check` lists 49
   uncovered obligations plus 5 incomplete families (`command`, `flag`, `route`, `env`,
   `error-path`). No bindings, attestations, or waivers were written.
@@ -128,6 +131,9 @@ warnings`, and `cargo test --workspace --locked` pass (87 tests in 15 suites).
   `load`, etc.) in `rust/crates/runtime/src/config.rs`; `lifecycle` and the `cli` composition
   layer use them for runtime contexts. The `serving` entrypoint reads a CLI-configured runtime
   source or falls back to process environment; see ADR-012, ADR-013, ADR-014 and ADR-015.
+- The real upstream client uses hyper's connector for DNS and does not feed relay's recorded
+  resolver counters; the local `relay-rs` harness `Cargo.toml` was extended with the hyper,
+  rustls, and platform-verifier dependencies because `sync.sh` copies only port sources.
 - Server recording/shadow fixtures and wrappers live under the ignored
   `build/evidence/server-app/` and `build/evidence/server-staging/`; they copy the active
   installed original generation and stage the Rust debug binary into an isolated installed

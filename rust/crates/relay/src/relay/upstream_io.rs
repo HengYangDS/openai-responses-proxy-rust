@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::clock;
 use super::pyobj;
 use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
+use super::upstream_client;
 use super::upstream_handlers::deadline_opener;
 
 fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
@@ -60,6 +61,9 @@ pub fn read_chunk(
     max_bytes: i64,
     idle_timeout: Option<f64>,
 ) -> Result<Vec<u8>, String> {
+    if upstream_client::is_rust_response(response) {
+        return upstream_client::read_chunk(response, deadline, max_bytes, idle_timeout);
+    }
     let remaining = deadline - clock::monotonic();
     if remaining <= 0.0 {
         return Err(exchange_deadline(
@@ -105,7 +109,46 @@ pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> Result<Vec<
 }
 
 pub fn close_quietly(response: &Value) {
+    if upstream_client::is_rust_response(response) {
+        upstream_client::close(response);
+        return;
+    }
     let _ = pyobj::get_attr(response, "close");
+}
+
+pub fn http_error_response(error: &str) -> Option<Value> {
+    upstream_client::http_error_response(error)
+}
+
+pub fn open_request(
+    url: &str,
+    method: &str,
+    headers: &Value,
+    body: &[u8],
+    timeout: f64,
+) -> Result<Value, String> {
+    let base = url.split('#').next().unwrap_or(url);
+    let scheme = match base.find(':') {
+        Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
+        _ => {
+            return Err(format!(
+                "ValueError: unknown url type: '{}'",
+                url.replace('\\', "\\\\").replace('\'', "\\'")
+            ));
+        }
+    };
+    let rest = &base[base.find(':').unwrap_or(0) + 1..];
+    let host = rest.strip_prefix("//").map(|after| {
+        let end = after.find(['/', '?', '#']).unwrap_or(after.len());
+        after[..end].to_string()
+    });
+    if matches!(scheme.as_str(), "http" | "https") {
+        if host.as_deref().is_none_or(str::is_empty) {
+            return Err(url_error("no host given"));
+        }
+        return upstream_client::open_request(url, method, headers, body, timeout);
+    }
+    open_request_protocol(&scheme, host.as_deref(), timeout)
 }
 
 /// `Request(url, ...)` validation followed by `opener.open(url, timeout=timeout)`.
@@ -125,6 +168,18 @@ pub fn open_url(url: &str, timeout: f64) -> Result<Value, String> {
         let end = after.find(['/', '?', '#']).unwrap_or(after.len());
         after[..end].to_string()
     });
+    if matches!(scheme.as_str(), "http" | "https") {
+        if host.as_deref().is_none_or(str::is_empty) {
+            return Err(url_error("no host given"));
+        }
+        return upstream_client::open_request(
+            url,
+            "GET",
+            &Value::Object(serde_json::Map::new()),
+            &[],
+            timeout,
+        );
+    }
     open_request_protocol(&scheme, host.as_deref(), timeout)
 }
 

@@ -155,12 +155,27 @@ fn message_get_all(headers: &Value, _name: &str) -> Result<Vec<Value>, String> {
     Err(pyobj::attr_error(headers, "get_all"))
 }
 
+fn request_header_values(
+    handler: &Value,
+    headers: &Value,
+    name: &str,
+) -> Result<Vec<Value>, String> {
+    if let Some(transport) = super::transport::handler_transport(handler) {
+        return Ok(transport
+            .header_values(name)
+            .into_iter()
+            .map(Value::String)
+            .collect());
+    }
+    message_get_all(headers, name)
+}
+
 fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), String> {
     let headers = pyobj::get_attr(handler, "headers")?;
-    if !message_get_all(&headers, "Transfer-Encoding")?.is_empty() {
+    if !request_header_values(handler, &headers, "Transfer-Encoding")?.is_empty() {
         return Ok((None, "unsupported_transfer_encoding".to_string()));
     }
-    let lengths = message_get_all(&headers, "Content-Length")?;
+    let lengths = request_header_values(handler, &headers, "Content-Length")?;
     if lengths.is_empty() {
         return Ok((None, "missing_content_length".to_string()));
     }

@@ -157,6 +157,9 @@ pub(super) fn build_exchange(
 }
 
 pub(super) fn write_deadline_begin(handler: &Value) -> Result<(), String> {
+    if super::transport::handler_transport(handler).is_some() {
+        return Ok(());
+    }
     let _ = pyobj::get_attr(handler, "wfile")?;
     let connection = pyobj::get_attr(handler, "connection")?;
     let _ = pyobj::get_attr(&connection, "gettimeout")?;

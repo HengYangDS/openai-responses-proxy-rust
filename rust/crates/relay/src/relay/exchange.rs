@@ -148,14 +148,14 @@ pub fn exchange_upstream(
         ));
     }
     let url = attr_text(exchange, "url")?;
-    let _method = attr_text(exchange, "method")?;
+    let method = attr_text(exchange, "method")?;
     let headers = attr(exchange, "headers")?;
     let payload = match body {
         Some(bytes) => bytes.to_vec(),
         None => attr_bytes(exchange, "attempt_body")?,
     };
-    let _ = payload;
-    let opened = validate_request(&url, &headers).and_then(|()| upstream::open_url(&url, timeout));
+    let opened = validate_request(&url, &headers)
+        .and_then(|()| upstream::open_request(&url, &method, &headers, &payload, timeout));
     match opened {
         Ok(response) => {
             if clock::monotonic() >= deadline {
@@ -319,13 +319,15 @@ pub fn open_readonly(
             "catalog deadline expired before headers",
         ));
     }
-    let opened = validate_request(url, headers).and_then(|()| upstream::open_url(url, timeout));
+    let opened = validate_request(url, headers)
+        .and_then(|()| upstream::open_request(url, method, headers, &[], timeout));
     let response = match opened {
         Ok(response) => response,
-        Err(error) if is_http_error(&error) => Value::String(error),
+        Err(error) if is_http_error(&error) => {
+            upstream::http_error_response(&error).unwrap_or(Value::String(error))
+        }
         Err(error) => return Err(error),
     };
-    let _ = method;
     if clock::monotonic() >= deadline {
         upstream::close_quietly(&response);
         return Err(upstream::exchange_deadline(

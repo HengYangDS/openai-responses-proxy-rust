@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use openai_responses_proxy_cli::PUBLIC_COMMANDS;
@@ -118,19 +120,279 @@ fn installed_fixture(
 }
 
 fn request(port: u16, path: &str) -> String {
+    String::from_utf8_lossy(&request_raw(port, "GET", path, &[], &[])).into_owned()
+}
+
+fn request_raw(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &[u8],
+) -> Vec<u8> {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
-    stream
-        .write_all(
-            format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-                .as_bytes(),
-        )
-        .unwrap();
-    let mut raw = String::new();
-    stream.read_to_string(&mut raw).unwrap();
+    let mut head =
+        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
+    for (name, value) in headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    if !body.is_empty() {
+        head.push_str(&format!("Content-Length: {}\r\n", body.len()));
+    }
+    head.push_str("\r\n");
+    stream.write_all(head.as_bytes()).unwrap();
+    stream.write_all(body).unwrap();
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).unwrap();
     raw
+}
+
+struct TestResponse {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+fn decode_chunked(mut data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    loop {
+        let line_end = data
+            .windows(2)
+            .position(|window| window == b"\r\n")
+            .expect("chunk line");
+        let size =
+            usize::from_str_radix(std::str::from_utf8(&data[..line_end]).unwrap().trim(), 16)
+                .unwrap();
+        data = &data[line_end + 2..];
+        if size == 0 {
+            return out;
+        }
+        out.extend_from_slice(&data[..size]);
+        data = &data[size + 2..];
+    }
+}
+
+fn parse_response(raw: &[u8]) -> TestResponse {
+    let split = raw
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("response headers");
+    let head = String::from_utf8_lossy(&raw[..split]);
+    let mut lines = head.split("\r\n");
+    let status = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
+    let mut headers = Vec::new();
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+            headers.push((name.trim().to_ascii_lowercase(), value.trim().to_string()));
+        }
+    }
+    let chunked = headers.iter().any(|(name, value)| {
+        name == "transfer-encoding" && value.to_ascii_lowercase().contains("chunked")
+    });
+    let body = &raw[split + 4..];
+    TestResponse {
+        status,
+        headers,
+        body: if chunked {
+            decode_chunked(body)
+        } else {
+            body.to_vec()
+        },
+    }
+}
+
+fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>>) {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    listener.set_nonblocking(true).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_thread = Arc::clone(&stop);
+    let handle = std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while !stop_thread.load(Ordering::SeqCst) && Instant::now() < deadline {
+            let (mut stream, _) = match listener.accept() {
+                Ok(pair) => pair,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+                Err(_) => break,
+            };
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let Ok(clone) = stream.try_clone() else {
+                continue;
+            };
+            let mut reader = BufReader::new(clone);
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                continue;
+            }
+            let mut content_length = 0usize;
+            let mut headers = Vec::new();
+            loop {
+                let mut header = String::new();
+                if reader.read_line(&mut header).unwrap_or(0) == 0 {
+                    break;
+                }
+                if header == "\r\n" || header == "\n" {
+                    break;
+                }
+                if let Some((name, value)) = header.trim_end().split_once(':') {
+                    if name.eq_ignore_ascii_case("content-length") {
+                        content_length = value.trim().parse().unwrap_or(0);
+                    }
+                    headers.push((name.to_ascii_lowercase(), value.trim().to_string()));
+                }
+            }
+            let mut body = vec![0u8; content_length];
+            if content_length > 0 {
+                let _ = reader.read_exact(&mut body);
+            }
+            seen.push(format!(
+                "{} {}",
+                line.trim(),
+                String::from_utf8_lossy(&body)
+            ));
+            let stream_requested = headers
+                .iter()
+                .any(|(name, value)| name == "x-test-stream" && value == "1");
+            if line.contains("/v1/models?fail=1") {
+                let payload = br#"{"error":{"message":"overloaded","type":"server_error"}}"#;
+                let head = format!(
+                    "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
+            } else if line.contains("/v1/models") {
+                let payload = br#"{"object":"list","data":[]}"#;
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
+            } else if stream_requested {
+                let events = [
+                    "data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_2\",\"status\":\"in_progress\"}}\n\n",
+                    "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_2\",\"status\":\"completed\",\"output\":[]}}\n\n",
+                ];
+                let mut out = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".to_vec();
+                for event in events {
+                    out.extend_from_slice(format!("{:X}\r\n{event}\r\n", event.len()).as_bytes());
+                }
+                out.extend_from_slice(b"0\r\n\r\n");
+                let _ = stream.write_all(&out);
+            } else {
+                let payload = br#"{"id":"resp_1","status":"completed","output":[]}"#;
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
+            }
+            let _ = stream.flush();
+        }
+        seen
+    });
+    (port, stop, handle)
+}
+
+#[test]
+fn relay_uses_real_upstream_for_catalog_json_and_sse() {
+    let base = std::env::temp_dir().join(format!(
+        "openai-responses-proxy-relay-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let base = base.canonicalize().unwrap();
+    let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
+    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let (root, _, _) = installed_fixture(&base, port);
+    let mut child = Command::new(root.join("bin/openai-responses-proxy"))
+        .arg("--internal-listener")
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .spawn()
+        .unwrap();
+    let _ = wait_for_health(port, &mut child);
+    let authority = format!("127.0.0.1:{upstream_port}");
+    let catalog_path = format!("/http/{authority}/v1/models");
+    let catalog = parse_response(&request_raw(port, "GET", &catalog_path, &[], &[]));
+    assert_eq!(catalog.status, 200);
+    assert_eq!(catalog.body, br#"{"object":"list","data":[]}"#);
+    let failed = parse_response(&request_raw(
+        port,
+        "GET",
+        &format!("/http/{authority}/v1/models?fail=1"),
+        &[],
+        &[],
+    ));
+    assert_eq!(failed.status, 503);
+    assert_eq!(
+        failed.body,
+        br#"{"error":{"message":"overloaded","type":"server_error"}}"#
+    );
+    let responses_path = format!("/http/{authority}/v1/responses");
+    let body = br#"{"model":"gpt-5","input":"hi"}"#;
+    let json = parse_response(&request_raw(
+        port,
+        "POST",
+        &responses_path,
+        &[("Content-Type", "application/json")],
+        body,
+    ));
+    assert_eq!(json.status, 200);
+    assert_eq!(
+        json.body,
+        br#"{"id":"resp_1","status":"completed","output":[]}"#
+    );
+    let streamed = parse_response(&request_raw(
+        port,
+        "POST",
+        &responses_path,
+        &[("Content-Type", "application/json"), ("X-Test-Stream", "1")],
+        body,
+    ));
+    assert_eq!(streamed.status, 200);
+    assert!(streamed.headers.iter().any(|(name, value)| {
+        name == "content-type" && value.to_ascii_lowercase().contains("text/event-stream")
+    }));
+    let streamed_text = String::from_utf8_lossy(&streamed.body);
+    assert!(
+        streamed_text.contains("response.created"),
+        "{streamed_text}"
+    );
+    assert!(
+        streamed_text.contains("response.completed"),
+        "{streamed_text}"
+    );
+    stop_upstream.store(true, Ordering::SeqCst);
+    let seen = upstream_thread.join().unwrap();
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(seen.len(), 4, "{seen:?}");
+    assert_eq!(seen[0], "GET /v1/models HTTP/1.1 ");
+    assert!(seen[1].starts_with("GET /v1/models?fail=1"), "{seen:?}");
+    assert!(seen[2].starts_with("POST /v1/responses"), "{seen:?}");
+    assert!(seen[2].contains("\"store\":false"), "{seen:?}");
+    assert!(seen[3].starts_with("POST /v1/responses"), "{seen:?}");
 }
 
 fn wait_for_health(port: u16, child: &mut Child) -> String {

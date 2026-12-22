@@ -23,6 +23,14 @@ pub(super) fn is_http_error(error: &str) -> bool {
 }
 
 fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<String, String> {
+    let resolved;
+    let error = match error {
+        Value::String(text) if is_http_error(text) => {
+            resolved = upstream::http_error_response(text).unwrap_or_else(|| error.clone());
+            &resolved
+        }
+        other => other,
+    };
     let deadline = attr_f64(exchange, "deadline")?;
     let code_value = pyobj::get_attr(error, "code")?;
     let status_code = pyobj::py_int(&code_value).unwrap_or(0) as i64;

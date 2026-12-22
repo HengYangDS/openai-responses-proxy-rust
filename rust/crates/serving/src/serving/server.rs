@@ -1,7 +1,7 @@
 //! Loopback HTTP server and route dispatch, ported from `serving/server.py`.
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::BufReader;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::control;
 use super::handoff::transaction::monotonic;
+use super::transport::{ConnectionIo, HandlerTransport};
 
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
 
@@ -131,41 +132,18 @@ impl ResilientProxyServer {
     }
 }
 
-fn reason_phrase(status: i64) -> &'static str {
-    match status {
-        200 => "OK",
-        202 => "Accepted",
-        400 => "Bad Request",
-        403 => "Forbidden",
-        404 => "Not Found",
-        408 => "Request Timeout",
-        409 => "Conflict",
-        413 => "Payload Too Large",
-        500 => "Internal Server Error",
-        503 => "Service Unavailable",
-        504 => "Gateway Timeout",
-        _ => "",
-    }
-}
-
 pub struct Handler {
     pub server: Arc<ResilientProxyServer>,
-    stream: TcpStream,
-    reader: BufReader<TcpStream>,
+    io: Arc<Mutex<ConnectionIo>>,
     client_host: String,
     client_port: u16,
     pub headers: Map<String, Value>,
     pub path: String,
     pub command: String,
     raw_requestline: Vec<u8>,
-    pub close_connection: bool,
     handler_counted: bool,
     connection: u64,
     accepted: Option<f64>,
-    response_status: Option<i64>,
-    response_headers: Vec<(String, String)>,
-    response_started: bool,
-    http_version: String,
 }
 
 impl Handler {
@@ -177,25 +155,31 @@ impl Handler {
         accepted: Option<f64>,
     ) -> Result<Self, String> {
         let reader_stream = stream.try_clone().map_err(|error| error.to_string())?;
+        let server_version = server.bindings.server_version.clone();
+        let io = Arc::new(Mutex::new(ConnectionIo::new(
+            stream,
+            BufReader::new(reader_stream),
+            server_version,
+        )));
         Ok(Self {
             server,
-            stream,
-            reader: BufReader::new(reader_stream),
+            io,
             client_host: address.ip().to_string(),
             client_port: address.port(),
             headers: Map::new(),
             path: String::new(),
             command: String::new(),
             raw_requestline: Vec::new(),
-            close_connection: false,
             handler_counted: false,
             connection,
             accepted,
-            response_status: None,
-            response_headers: Vec::new(),
-            response_started: false,
-            http_version: "HTTP/1.1".to_string(),
         })
+    }
+
+    fn lock_io(&self) -> std::sync::MutexGuard<'_, ConnectionIo> {
+        self.io
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn client_address_host(&self) -> String {
@@ -218,7 +202,8 @@ impl Handler {
 
     fn read_request_line(&mut self) -> Result<Vec<u8>, String> {
         let mut line = Vec::new();
-        match self.reader.read_until(b'\n', &mut line) {
+        let read = self.lock_io().read_line(&mut line);
+        match read {
             Ok(0) => Ok(Vec::new()),
             Ok(_) => Ok(line),
             Err(error)
@@ -236,6 +221,7 @@ impl Handler {
     fn parse_request(&mut self) -> Result<bool, String> {
         self.headers.clear();
         self.raw_requestline.clear();
+        self.lock_io().header_entries.clear();
         let line = self.read_request_line()?;
         if line.is_empty() {
             return Ok(false);
@@ -251,10 +237,14 @@ impl Handler {
         };
         self.command = command.to_string();
         self.path = path.to_string();
-        self.http_version = version.to_string();
+        {
+            let mut io = self.lock_io();
+            io.http_version = version.to_string();
+        }
         loop {
             let mut header_line = Vec::new();
-            match self.reader.read_until(b'\n', &mut header_line) {
+            let read = self.lock_io().read_line(&mut header_line);
+            match read {
                 Ok(0) => break,
                 Ok(_) => {
                     let header_text = String::from_utf8_lossy(&header_line);
@@ -266,8 +256,9 @@ impl Handler {
                         let name = name.trim().to_string();
                         let value = value.trim().to_string();
                         self.headers
-                            .entry(name)
-                            .or_insert_with(|| Value::String(value));
+                            .entry(name.clone())
+                            .or_insert_with(|| Value::String(value.clone()));
+                        self.lock_io().header_entries.push((name, value));
                     }
                 }
                 Err(_) => {
@@ -276,19 +267,32 @@ impl Handler {
                 }
             }
         }
-        let _ = self.stream.set_read_timeout(None);
+        {
+            let mut io = self.lock_io();
+            let close = io.header_entries.iter().any(|(name, value)| {
+                name.eq_ignore_ascii_case("connection")
+                    && value
+                        .split(',')
+                        .any(|option| option.trim().eq_ignore_ascii_case("close"))
+            });
+            if close || io.http_version.eq_ignore_ascii_case("HTTP/1.0") {
+                io.close_connection = true;
+            }
+            let _ = io.set_read_timeout(None);
+        }
         Ok(true)
     }
 
     fn handle_one_request(&mut self) -> bool {
-        self.response_status = None;
-        self.response_headers.clear();
-        self.response_started = false;
         self.command.clear();
         self.path.clear();
-        let _ = self.stream.set_read_timeout(Some(Duration::from_secs_f64(
-            IDLE_KEEPALIVE_TIMEOUT_SECONDS,
-        )));
+        {
+            let mut io = self.lock_io();
+            io.reset_response();
+            let _ = io.set_read_timeout(Some(Duration::from_secs_f64(
+                IDLE_KEEPALIVE_TIMEOUT_SECONDS,
+            )));
+        }
         match self.parse_request() {
             Ok(true) => {}
             Ok(false) => return false,
@@ -301,7 +305,7 @@ impl Handler {
             self.handler_counted = false;
             let _ = openai_responses_proxy_relay::relay::end_handler();
         }
-        !self.close_connection
+        !self.lock_io().close_connection
     }
 
     fn handle_connection(&mut self) {
@@ -329,6 +333,8 @@ impl Handler {
     }
 
     fn relay(&mut self, method: &str) {
+        let transport = Arc::new(HandlerTransport::new(Arc::clone(&self.io)));
+        let transport_id = openai_responses_proxy_relay::relay::transport::register(transport);
         let mut attrs = Map::new();
         attrs.insert(
             "client_address".to_string(),
@@ -338,124 +344,47 @@ impl Handler {
         attrs.insert("path".to_string(), Value::String(self.path.clone()));
         attrs.insert("command".to_string(), Value::String(method.to_string()));
         attrs.insert(
-            openai_responses_proxy_relay::relay::TRANSPORT_ATTR.to_string(),
-            Value::Bool(true),
+            openai_responses_proxy_relay::relay::transport::HANDLER_TRANSPORT_ATTR.to_string(),
+            json!(transport_id),
         );
         let mut handler_value = json!({"$object": "Handler", "attrs": attrs});
-        openai_responses_proxy_relay::relay::clear_transport_payload();
         let result =
             openai_responses_proxy_relay::relay::relay(&mut handler_value, method.to_string());
-        if result.is_ok() {
-            if let Some(payload) = openai_responses_proxy_relay::relay::take_transport_payload() {
-                self.write_transport_payload(payload);
-            }
-        } else if !self.response_started {
-            let error = result.err().unwrap_or_default();
+        openai_responses_proxy_relay::relay::transport::unregister(transport_id);
+        let response_started = self.lock_io().response_started;
+        if let Err(error) = result
+            && !response_started
+        {
             self.send_error(500, &format!("relay unavailable: {error}"));
         }
     }
 
-    fn write_transport_payload(
-        &mut self,
-        payload: openai_responses_proxy_relay::relay::TransportPayload,
-    ) {
-        self.send_response(payload.status);
-        self.send_header("Content-Type", &payload.content_type);
-        if let Some(retry_after) = payload.retry_after.as_deref() {
-            self.send_header("Retry-After", retry_after);
-        }
-        if payload.close {
-            self.send_header("Connection", "close");
-        }
-        self.send_header("Content-Length", &payload.payload.len().to_string());
-        self.end_headers();
-        let _ = self.write_body(&payload.payload);
-        let _ = self.flush();
-        if payload.close {
-            self.close_connection = true;
-        }
-    }
-
     pub fn send_response(&mut self, status: i64) {
-        self.response_status = Some(status);
-        let server = self.version_string();
-        self.send_header("Server", &server);
+        self.lock_io().send_response(status, false);
     }
 
     pub fn send_header(&mut self, name: &str, value: &str) {
-        self.response_headers
-            .push((name.to_string(), value.to_string()));
+        self.lock_io().send_header(name, value);
     }
 
     pub fn end_headers(&mut self) {
-        if self.response_started {
-            return;
-        }
-        self.response_started = true;
-        let status = self.response_status.unwrap_or(200);
-        let mut head = format!(
-            "{} {status} {}\r\n",
-            self.http_version,
-            reason_phrase(status)
-        );
-        for (name, value) in &self.response_headers {
-            head.push_str(&format!("{name}: {value}\r\n"));
-        }
-        head.push_str("\r\n");
-        let _ = self.stream.write_all(head.as_bytes());
+        let _ = self.lock_io().end_headers();
     }
 
     pub fn write_body(&mut self, data: &[u8]) -> Result<(), String> {
-        self.stream
-            .write_all(data)
-            .map_err(|error| error.to_string())
+        self.lock_io().write(data)
     }
 
     pub fn flush(&mut self) -> Result<(), String> {
-        self.stream.flush().map_err(|error| error.to_string())
+        self.lock_io().flush()
     }
 
     pub fn send_error(&mut self, status: i64, message: &str) {
-        let body = format!("{status} {message}\n");
-        self.response_status = None;
-        self.response_headers.clear();
-        self.response_started = false;
-        self.send_response(status);
-        self.send_header("Content-Type", "text/plain; charset=utf-8");
-        self.send_header("Content-Length", &body.len().to_string());
-        self.send_header("Connection", "close");
-        self.end_headers();
-        let _ = self.write_body(body.as_bytes());
-        let _ = self.flush();
-        self.close_connection = true;
+        self.lock_io().send_error(status, message);
     }
 
     pub fn read_body(&mut self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
-        let _ = self
-            .stream
-            .set_read_timeout(Some(Duration::from_secs_f64(timeout.max(0.001))));
-        let mut out = vec![0u8; length];
-        let mut offset = 0usize;
-        let result = loop {
-            if offset == length {
-                break Ok(out);
-            }
-            match self.reader.read(&mut out[offset..]) {
-                Ok(0) => break Err("incomplete_request_body".to_string()),
-                Ok(read) => offset += read,
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                    ) =>
-                {
-                    break Err("request_body_timeout".to_string());
-                }
-                Err(_) => break Err("incomplete_request_body".to_string()),
-            }
-        };
-        let _ = self.stream.set_read_timeout(None);
-        result
+        self.lock_io().read_request_body(length, timeout)
     }
 }
 

@@ -22,6 +22,14 @@ unsafe_code = "forbid"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 unicode-normalization = "0.1"
 sha2 = "0.10"
+tokio = { version = "1.54.2", features = ["net", "time", "rt-multi-thread", "io-util"] }
+hyper = { version = "1.13.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "http1", "tokio"] }
+hyper-rustls = { version = "0.27.11", features = ["rustls-platform-verifier"] }
+http-body-util = "0.1"
+rustls = "0.23.49"
+rustls-platform-verifier = "0.7.1"
+webpki-root-certs = "1.0.12"
 
 # Fixed document names of the rust-anything 6.3.0 whole-app workflow. ETHOS admits these
 # non-kebab names through identifier_sources in .ethos/profile.toml.

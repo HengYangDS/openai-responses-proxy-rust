@@ -170,7 +170,9 @@ fn address_info(address: &SocketAddr) -> Value {
 use super::upstream_idna::idna_check;
 
 pub use super::upstream_handlers::{deadline_opener, header_value};
-pub use super::upstream_io::{close_quietly, open_url, read_body, read_chunk, urlopen_direct};
+pub use super::upstream_io::{
+    close_quietly, http_error_response, open_request, read_body, read_chunk, urlopen_direct,
+};
 
 fn lookup_native(host: &str, port: i64) -> Result<Vec<Value>, String> {
     idna_check(host)?;

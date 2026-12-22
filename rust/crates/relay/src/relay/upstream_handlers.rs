@@ -4,6 +4,8 @@ use serde_json::{Map, Value, json};
 
 use super::pyobj;
 
+pub const USER_AGENT: &str = "Python-urllib/3.14"; // recorded-literal: CPython urllib default header
+
 pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
     let normalized = py_casefold(name);
     for (key, value) in pyobj::dict_items(headers)? {
@@ -149,7 +151,7 @@ pub fn deadline_opener(deadline: &Value, context: &Value) -> Value {
     let mut attrs = Map::new();
     attrs.insert(
         "addheaders".to_string(),
-        json!([{"$tuple": ["User-agent", "Python-urllib/3.14"]}]), // recorded-literal: CPython urllib default header
+        json!([{"$tuple": ["User-agent", USER_AGENT]}]),
     );
     attrs.insert("handlers".to_string(), handlers);
     attrs.insert("handle_open".to_string(), Value::Object(handle_open));

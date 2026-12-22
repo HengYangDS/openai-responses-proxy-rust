@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::downstream::{
-    DOWNSTREAM_DEADLINE, error_label, send_payload, send_stream_headers, set_handler_close,
+    self, DOWNSTREAM_DEADLINE, error_label, send_payload, send_stream_headers, set_handler_close,
     write_handler,
 };
 use super::exchange;
@@ -61,6 +61,53 @@ fn log_reconnect_failed(request_id: i64, error: &str, path: &str) {
         error_label(error),
         operational_log::safe_request_path(path),
     ));
+}
+
+fn relay_degraded_http_error(relay: &mut RelayContext<'_>, error: &str) -> Result<(), String> {
+    let Some(response) = upstream::http_error_response(error) else {
+        let _ = downstream::set_handler_close(relay.exchange);
+        operational_log::log(&format!(
+            "req={} event=sse_degraded_reopen_error_body_unreadable path={}",
+            relay.request_id,
+            operational_log::safe_request_path(relay.path),
+        ));
+        return Ok(());
+    };
+    let read = upstream::read_body(
+        &response,
+        relay.deadline,
+        downstream::MAX_RESPONSES_JSON_BYTES,
+    );
+    let parsed = read.and_then(|payload| {
+        let code = pyobj::get_attr(&response, "code")?;
+        let status = pyobj::py_int(&code).unwrap_or(0) as i64;
+        let headers = pyobj::get_attr(&response, "headers")?;
+        Ok((status, headers, payload))
+    });
+    let (status, headers, payload) = match parsed {
+        Ok(value) => value,
+        Err(_) => {
+            let _ = downstream::set_handler_close(relay.exchange);
+            upstream::close_quietly(&response);
+            operational_log::log(&format!(
+                "req={} event=sse_degraded_reopen_error_body_unreadable path={}",
+                relay.request_id,
+                operational_log::safe_request_path(relay.path),
+            ));
+            return Ok(());
+        }
+    };
+    upstream::close_quietly(&response);
+    let classification = telemetry::classify_upstream_failure(status, &payload, "", false);
+    telemetry::record_upstream_classification(&classification);
+    downstream::relay_error(relay.handler, status, &headers, &payload)?;
+    operational_log::log(&format!(
+        "req={} event=sse_degraded_reopen_http_error status={status} bytes={} path={}",
+        relay.request_id,
+        payload.len(),
+        operational_log::safe_request_path(relay.path),
+    ));
+    Ok(())
 }
 
 struct RelayContext<'a> {
@@ -131,16 +178,19 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
                         }
                         Err(error) => {
                             if is_http_error(&error) {
-                                return Err(error);
+                                relay_degraded_http_error(relay, &error)?;
+                                action = "http_relayed";
+                            } else {
+                                log_reconnect_failed(relay.request_id, &error, relay.path);
+                                let deadline_hit = exchange::is_exchange_deadline(&error)
+                                    || clock::monotonic() >= relay.deadline;
+                                outcome_unknown =
+                                    error.starts_with(upstream::UPSTREAM_OUTCOME_UNKNOWN);
+                                if deadline_hit {
+                                    result.detail = "deadline".to_string();
+                                }
+                                action = "stop";
                             }
-                            log_reconnect_failed(relay.request_id, &error, relay.path);
-                            let deadline_hit = exchange::is_exchange_deadline(&error)
-                                || clock::monotonic() >= relay.deadline;
-                            outcome_unknown = error.starts_with(upstream::UPSTREAM_OUTCOME_UNKNOWN);
-                            if deadline_hit {
-                                result.detail = "deadline".to_string();
-                            }
-                            action = "stop";
                         }
                     }
                 }

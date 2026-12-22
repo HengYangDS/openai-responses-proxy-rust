@@ -12,6 +12,7 @@ pub mod roles;
 pub mod server;
 #[cfg(test)]
 mod tests;
+pub mod transport;
 
 use std::path::PathBuf;
 

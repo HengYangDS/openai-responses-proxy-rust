@@ -1,10 +1,11 @@
 //! Downstream HTTP framing helpers, ported from `relay/downstream.py`.
 
-use std::cell::RefCell;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
 use super::exchange;
+use super::transport::{self, DownstreamTransport};
 use super::{clock, pyobj, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 
@@ -26,29 +27,9 @@ const BODILESS_STATUSES: [i64; 2] = [204, 304];
 pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
 pub const DOWNSTREAM_DEADLINE: &str =
     "openai_responses_proxy.relay.downstream.DownstreamDeadlineError";
-pub const TRANSPORT_ATTR: &str = "$rust_transport";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TransportPayload {
-    pub status: i64,
-    pub payload: Vec<u8>,
-    pub content_type: String,
-    pub retry_after: Option<String>,
-    pub close: bool,
-}
-
-thread_local! {
-    static TRANSPORT_PAYLOAD: RefCell<Option<TransportPayload>> = const { RefCell::new(None) };
-}
-
-pub fn clear_transport_payload() {
-    TRANSPORT_PAYLOAD.with(|slot| {
-        *slot.borrow_mut() = None;
-    });
-}
-
-pub fn take_transport_payload() -> Option<TransportPayload> {
-    TRANSPORT_PAYLOAD.with(|slot| slot.borrow_mut().take())
+fn transport_for(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {
+    transport::handler_transport(handler)
 }
 
 pub fn call_method_value(object: &Value, name: &str) -> Result<Value, String> {
@@ -64,6 +45,9 @@ pub fn call_method(object: &Value, name: &str) -> Result<(), String> {
 }
 
 pub fn write_handler(handler: &Value, data: &[u8]) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.write(data);
+    }
     let wfile = pyobj::get_attr(handler, "wfile")?;
     let write = pyobj::get_attr(&wfile, "write")?;
     let _ = data;
@@ -118,6 +102,65 @@ fn handler_send_header(handler: &Value, name: &str, value: &str) -> Result<(), S
     call_method(handler, "send_header")
 }
 
+fn send_response(handler: &Value, status: i64, response_only: bool) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.send_response(status, response_only);
+    }
+    if response_only {
+        call_method(handler, "send_response_only")
+    } else {
+        call_method(handler, "send_response")
+    }
+}
+
+fn send_header(handler: &Value, name: &str, value: &str) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.send_header(name, value);
+    }
+    handler_send_header(handler, name, value)
+}
+
+fn end_headers(handler: &Value) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.end_headers();
+    }
+    call_method(handler, "end_headers")
+}
+
+fn date_header(handler: &Value) -> Result<String, String> {
+    if let Some(transport) = transport_for(handler) {
+        return Ok(transport.date_time_string());
+    }
+    let value = call_method_value(handler, "date_time_string")?;
+    Ok(pyobj::str_text(&value).unwrap_or_default())
+}
+
+fn get_connection_timeout(handler: &Value) -> Result<Option<f64>, String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.get_timeout();
+    }
+    let connection = pyobj::get_attr(handler, "connection")?;
+    let previous = call_method_value(&connection, "gettimeout")?;
+    Ok(pyobj::py_float(&previous))
+}
+
+fn set_connection_timeout(handler: &Value, timeout: Option<f64>) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        return transport.set_timeout(timeout);
+    }
+    let connection = pyobj::get_attr(handler, "connection")?;
+    let _ = timeout;
+    call_method(&connection, "settimeout")
+}
+
+fn close_handler(handler: &mut Value) -> Result<(), String> {
+    if let Some(transport) = transport_for(handler) {
+        transport.set_close();
+        return Ok(());
+    }
+    pyobj::set_attr(handler, "close_connection", Value::Bool(true))
+}
+
 pub fn send_payload(
     handler: &Value,
     status: i64,
@@ -126,46 +169,39 @@ pub fn send_payload(
     retry_after: Option<&str>,
     close: bool,
 ) -> Result<(), String> {
-    if pyobj::has_attr(handler, TRANSPORT_ATTR) {
-        TRANSPORT_PAYLOAD.with(|slot| {
-            *slot.borrow_mut() = Some(TransportPayload {
-                status,
-                payload: payload.to_vec(),
-                content_type: content_type.to_string(),
-                retry_after: retry_after.map(str::to_string),
-                close,
-            });
-        });
-        return Ok(());
-    }
-    call_method(handler, "send_response")?;
-    handler_send_header(handler, "Content-Type", content_type)?;
+    send_response(handler, status, false)?;
+    send_header(handler, "Content-Type", content_type)?;
     if let Some(retry_after) = retry_after {
-        handler_send_header(handler, "Retry-After", retry_after)?;
+        send_header(handler, "Retry-After", retry_after)?;
     }
     if close {
-        handler_send_header(handler, "Connection", "close")?;
+        send_header(handler, "Connection", "close")?;
     }
-    handler_send_header(handler, "Content-Length", &payload.len().to_string())?;
-    call_method(handler, "end_headers")?;
-    write_handler(handler, payload)
+    send_header(handler, "Content-Length", &payload.len().to_string())?;
+    end_headers(handler)?;
+    write_handler(handler, payload)?;
+    if close && let Some(transport) = transport_for(handler) {
+        transport.set_close();
+    }
+    Ok(())
 }
 
 fn send_relayed_fields(handler: &Value, status: i64, headers: &Value) -> Result<(), String> {
-    let _ = status;
-    call_method(handler, "send_response_only")?;
+    send_response(handler, status, true)?;
     let mut dated = false;
     for field in end_to_end_fields(headers)? {
         let pair = field.get("$tuple").and_then(Value::as_array);
-        if let Some([name, _value]) = pair.map(Vec::as_slice) {
-            dated =
-                dated || pyobj::str_text(name).is_some_and(|text| text.to_lowercase() == "date");
-        }
-        call_method(handler, "send_header")?;
+        let Some([name, value]) = pair.map(Vec::as_slice) else {
+            continue;
+        };
+        let name_text = pyobj::str_text(name).unwrap_or_default();
+        dated = dated || name_text.to_lowercase() == "date";
+        let value_text = pyobj::str_text(value).unwrap_or_default();
+        send_header(handler, &name_text, &value_text)?;
     }
     if !dated {
-        let _ = call_method_value(handler, "date_time_string")?;
-        handler_send_header(handler, "Date", "")?;
+        let date = date_header(handler)?;
+        send_header(handler, "Date", &date)?;
     }
     Ok(())
 }
@@ -177,8 +213,8 @@ pub fn relay_error(
     payload: &[u8],
 ) -> Result<(), String> {
     send_relayed_fields(handler, status, headers)?;
-    handler_send_header(handler, "Content-Length", &payload.len().to_string())?;
-    call_method(handler, "end_headers")?;
+    send_header(handler, "Content-Length", &payload.len().to_string())?;
+    end_headers(handler)?;
     write_handler(handler, payload)
 }
 
@@ -187,12 +223,16 @@ pub fn send_stream_headers(handler: &Value, response: &Value) -> Result<(), Stri
     let status = pyobj::py_int(&status).unwrap_or(0) as i64;
     let headers = pyobj::get_attr(response, "headers")?;
     send_relayed_fields(handler, status, &headers)?;
-    handler_send_header(handler, "Transfer-Encoding", "chunked")?;
-    call_method(handler, "end_headers")
+    send_header(handler, "Transfer-Encoding", "chunked")?;
+    end_headers(handler)
 }
 
 pub fn set_handler_close(exchange: &mut Value) -> Result<(), String> {
-    let _ = exchange::get_attr(exchange, "handler")?;
+    let handler = exchange::get_attr(exchange, "handler")?;
+    if let Some(transport) = transport_for(&handler) {
+        transport.set_close();
+        return Ok(());
+    }
     if let Value::Object(map) = exchange
         && pyobj::instance_name_of(map).is_some()
         && let Some(Value::Object(attrs)) = map.get_mut("attrs")
@@ -357,6 +397,13 @@ fn arm_write_timeout(
             "catalog downstream deadline expired",
         ));
     }
+    if let Some(transport) = transport_for(handler) {
+        let timeout = match original_timeout {
+            Some(original) => original.min(remaining),
+            None => remaining,
+        };
+        return transport.set_timeout(Some(timeout));
+    }
     let _ = original_timeout;
     let connection = pyobj::get_attr(handler, "connection")?;
     call_method(&connection, "settimeout")
@@ -368,10 +415,8 @@ pub fn send_catalog_failure(
     code: &str,
     timeout: f64,
 ) -> Result<(), String> {
-    let connection = pyobj::get_attr(handler, "connection")?;
-    let previous = call_method_value(&connection, "gettimeout")?;
-    pyobj::set_attr(handler, "close_connection", Value::Bool(true))?;
-    let previous_timeout = pyobj::py_float(&previous);
+    let previous_timeout = get_connection_timeout(handler)?;
+    close_handler(handler)?;
     let deadline = clock::monotonic() + timeout;
     let attempt = (|| -> Result<(), String> {
         arm_write_timeout(handler, deadline, previous_timeout)?;
@@ -384,7 +429,7 @@ pub fn send_catalog_failure(
         )?;
         send_payload(handler, status, &payload, "application/json", None, true)
     })();
-    let restored = call_method(&connection, "settimeout");
+    let restored = set_connection_timeout(handler, previous_timeout);
     match attempt {
         Ok(()) => restored,
         Err(error) => {
@@ -407,9 +452,7 @@ pub fn relay_readonly_body(
     log_failure: FailureLogger<'_>,
     mut deadline_failure: Option<FailureLogger<'_>>,
 ) -> Result<(), String> {
-    let connection = pyobj::get_attr(handler, "connection")?;
-    let previous = call_method_value(&connection, "gettimeout")?;
-    let previous_timeout = pyobj::py_float(&previous);
+    let previous_timeout = get_connection_timeout(handler)?;
     let mut remaining_bytes = max_bytes;
     let mut committed = false;
     let outcome = (|| -> Result<(), String> {
@@ -419,7 +462,7 @@ pub fn relay_readonly_body(
         let headers = pyobj::get_attr(response, "headers")?;
         if BODILESS_STATUSES.contains(&status_code) {
             send_relayed_fields(handler, status_code, &headers)?;
-            call_method(handler, "end_headers")?;
+            end_headers(handler)?;
             committed = true;
             return Ok(());
         }
@@ -461,7 +504,7 @@ pub fn relay_readonly_body(
         write_handler(handler, b"0\r\n\r\n")
     })();
     upstream::close_quietly(response);
-    let _ = call_method(&connection, "settimeout");
+    let _ = set_connection_timeout(handler, previous_timeout);
     match outcome {
         Ok(()) => Ok(()),
         Err(error) if exchange::is_exchange_deadline(&error) => {

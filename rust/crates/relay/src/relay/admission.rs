@@ -167,6 +167,13 @@ fn py_display(value: &Value) -> String {
 }
 
 pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> Result<Value, String> {
+    if let Some(transport) = super::transport::handler_transport(handler) {
+        let want = usize::try_from(length).unwrap_or(0);
+        return match transport.read_request_body(want, timeout) {
+            Ok(body) => Ok(json!([{"$bytes": body}, ""])),
+            Err(reason) => Ok(json!([null, reason])),
+        };
+    }
     let _deadline = super::clock::monotonic() + timeout;
     let connection = pyobj::get_attr(handler, "connection")?;
     // Methods of encoded instances are not carried across the bridge; a value without them

@@ -26,6 +26,7 @@ no runtime dependency on the original, and no fallback path remain in this repos
 - ADR-013: Lifecycle port boundary and recording adjustments
 - ADR-014: CLI port boundary, version alignment, and command owners
 - ADR-015: Server listener composition and transport boundary
+- ADR-016: Real relay upstream HTTP/HTTPS data transport
 
 ## Units
 
@@ -40,7 +41,7 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
 | 0    | Protocol replay     | `src/openai_responses_proxy/protocol/replay/`                                                          | 1195  | done: `rust/crates/protocol/src/replay.rs` and `replay/`, gate passed, 1288/1288 cases                                    |
 | 1    | Protocol recovery   | `src/openai_responses_proxy/protocol/recovery/`                                                        | 446   | done: `rust/crates/protocol/src/recovery.rs` and `recovery/`, gate passed, 1358/1358 cases                                |
 | 1    | Runtime             | `src/openai_responses_proxy/runtime/`                                                                  | 523   | done: `rust/crates/runtime/src/` (`bounded_log`, `config`, `loopback`, ...), gate passed, 898/898 cases                   |
-| 2    | Relay               | `src/openai_responses_proxy/relay/`                                                                    | 2956  | done: `rust/crates/relay/src/relay.rs` and `relay/`, gate passed, 660/660 cases                                           |
+| 2    | Relay               | `src/openai_responses_proxy/relay/`                                                                    | 2956  | done: `rust/crates/relay/src/relay.rs` and `relay/`, gate passed, 660/660 cases; real upstream HTTP/HTTPS and SSE transport in ADR-016                                           |
 | 3    | Serving and handoff | `src/openai_responses_proxy/serving/` and `serving/handoff/` (one piece)                               | 1548  | done: `rust/crates/serving/src/serving.rs` and `serving/`, gate passed, 345/345 cases                                     |
 | 4    | Lifecycle           | `src/openai_responses_proxy/lifecycle/` with `deployment/`, `supervision/`, `transaction/` (one piece) | 6411  | done: `rust/crates/lifecycle/src/lifecycle.rs` and `lifecycle/`, gate passed, 902/902 cases; kept items listed in ADR-013 |
 | 5    | CLI                 | `src/openai_responses_proxy/cli/`                                                                      | 951   | done: `rust/crates/cli/src/cli.rs` and `cli/`, gate passed, 187/187 cases; app replay 34/34; boundary in ADR-014          |

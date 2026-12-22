@@ -1,0 +1,305 @@
+//! Shared loopback connection I/O and the relay downstream transport adapter.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use openai_responses_proxy_relay::relay::transport::DownstreamTransport;
+
+pub struct ConnectionIo {
+    pub stream: TcpStream,
+    pub reader: BufReader<TcpStream>,
+    pub response_status: Option<i64>,
+    pub response_headers: Vec<(String, String)>,
+    pub response_started: bool,
+    pub close_connection: bool,
+    pub http_version: String,
+    pub timeout: Option<f64>,
+    pub header_entries: Vec<(String, String)>,
+    server_version: String,
+}
+
+impl ConnectionIo {
+    pub fn new(stream: TcpStream, reader: BufReader<TcpStream>, server_version: String) -> Self {
+        Self {
+            stream,
+            reader,
+            response_status: None,
+            response_headers: Vec::new(),
+            response_started: false,
+            close_connection: false,
+            http_version: "HTTP/1.1".to_string(),
+            timeout: None,
+            header_entries: Vec::new(),
+            server_version,
+        }
+    }
+
+    pub fn reset_response(&mut self) {
+        self.response_status = None;
+        self.response_headers.clear();
+        self.response_started = false;
+    }
+
+    pub fn set_read_timeout(&mut self, timeout: Option<Duration>) -> Result<(), String> {
+        self.reader
+            .get_ref()
+            .set_read_timeout(timeout)
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn read_line(&mut self, line: &mut Vec<u8>) -> std::io::Result<usize> {
+        self.reader.read_until(b'\n', line)
+    }
+
+    pub fn send_response(&mut self, status: i64, response_only: bool) {
+        self.response_status = Some(status);
+        if !response_only {
+            self.response_headers
+                .push(("Server".to_string(), self.server_version.clone()));
+            self.response_headers
+                .push(("Date".to_string(), http_date()));
+        }
+    }
+
+    pub fn send_header(&mut self, name: &str, value: &str) {
+        self.response_headers
+            .push((name.to_string(), value.to_string()));
+    }
+
+    pub fn end_headers(&mut self) -> Result<(), String> {
+        if self.response_started {
+            return Ok(());
+        }
+        self.response_started = true;
+        let status = self.response_status.unwrap_or(200);
+        let mut head = format!(
+            "{} {status} {}\r\n",
+            self.http_version,
+            reason_phrase(status)
+        );
+        for (name, value) in &self.response_headers {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        head.push_str("\r\n");
+        self.write(head.as_bytes())
+    }
+
+    pub fn write(&mut self, data: &[u8]) -> Result<(), String> {
+        let timeout = self.timeout.map(Duration::from_secs_f64);
+        let _ = self.stream.set_write_timeout(timeout);
+        match self.stream.write_all(data) {
+            Ok(()) => Ok(()),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                Err(format!(
+                    "{}: downstream write deadline expired",
+                    openai_responses_proxy_relay::relay::DOWNSTREAM_DEADLINE
+                ))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
+                Err(format!("BrokenPipeError: {error}"))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {
+                Err(format!("ConnectionResetError: {error}"))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::ConnectionAborted => {
+                Err(format!("ConnectionAbortedError: {error}"))
+            }
+            Err(error) => Err(format!("OSError: {error}")),
+        }
+    }
+
+    pub fn flush(&mut self) -> Result<(), String> {
+        self.stream
+            .flush()
+            .map_err(|error| format!("OSError: {error}"))
+    }
+
+    pub fn send_error(&mut self, status: i64, message: &str) {
+        let body = format!("{status} {message}\n");
+        self.reset_response();
+        self.send_response(status, false);
+        self.send_header("Content-Type", "text/plain; charset=utf-8");
+        self.send_header("Content-Length", &body.len().to_string());
+        self.send_header("Connection", "close");
+        let _ = self.end_headers();
+        let _ = self.write(body.as_bytes());
+        let _ = self.flush();
+        self.close_connection = true;
+    }
+
+    pub fn read_request_body(&mut self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
+        let _ = self
+            .reader
+            .get_ref()
+            .set_read_timeout(Some(Duration::from_secs_f64(timeout.max(0.001))));
+        let mut out = vec![0u8; length];
+        let mut offset = 0usize;
+        let result = loop {
+            if offset == length {
+                break Ok(out);
+            }
+            match self.reader.read(&mut out[offset..]) {
+                Ok(0) => break Err("incomplete_request_body".to_string()),
+                Ok(read) => offset += read,
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) =>
+                {
+                    break Err("request_body_timeout".to_string());
+                }
+                Err(_) => break Err("incomplete_request_body".to_string()),
+            }
+        };
+        let _ = self.reader.get_ref().set_read_timeout(None);
+        result
+    }
+
+    pub fn header_values(&self, name: &str) -> Vec<String> {
+        self.header_entries
+            .iter()
+            .filter(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.clone())
+            .collect()
+    }
+}
+
+pub struct HandlerTransport {
+    pub io: Arc<Mutex<ConnectionIo>>,
+}
+
+impl HandlerTransport {
+    pub fn new(io: Arc<Mutex<ConnectionIo>>) -> Self {
+        Self { io }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, ConnectionIo> {
+        self.io
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+impl DownstreamTransport for HandlerTransport {
+    fn send_response(&self, status: i64, response_only: bool) -> Result<(), String> {
+        self.lock().send_response(status, response_only);
+        Ok(())
+    }
+
+    fn send_header(&self, name: &str, value: &str) -> Result<(), String> {
+        self.lock().send_header(name, value);
+        Ok(())
+    }
+
+    fn end_headers(&self) -> Result<(), String> {
+        self.lock().end_headers()
+    }
+
+    fn write(&self, data: &[u8]) -> Result<(), String> {
+        self.lock().write(data)
+    }
+
+    fn flush(&self) -> Result<(), String> {
+        self.lock().flush()
+    }
+
+    fn set_close(&self) {
+        self.lock().close_connection = true;
+    }
+
+    fn date_time_string(&self) -> String {
+        http_date()
+    }
+
+    fn get_timeout(&self) -> Result<Option<f64>, String> {
+        Ok(self.lock().timeout)
+    }
+
+    fn set_timeout(&self, timeout: Option<f64>) -> Result<(), String> {
+        self.lock().timeout = timeout;
+        Ok(())
+    }
+
+    fn read_request_body(&self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
+        self.lock().read_request_body(length, timeout)
+    }
+
+    fn header_values(&self, name: &str) -> Vec<String> {
+        self.lock().header_values(name)
+    }
+}
+
+fn reason_phrase(status: i64) -> &'static str {
+    match status {
+        200 => "OK",
+        201 => "Created",
+        202 => "Accepted",
+        204 => "No Content",
+        301 => "Moved Permanently",
+        302 => "Found",
+        303 => "See Other",
+        307 => "Temporary Redirect",
+        308 => "Permanent Redirect",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        408 => "Request Timeout",
+        409 => "Conflict",
+        413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
+        422 => "Unprocessable Entity",
+        429 => "Too Many Requests",
+        500 => "Internal Server Error",
+        502 => "Bad Gateway",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
+        _ => "",
+    }
+}
+
+fn http_date() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|delta| delta.as_secs() as i64)
+        .unwrap_or(0);
+    let days = seconds.div_euclid(86400);
+    let day_seconds = seconds.rem_euclid(86400);
+    let hour = day_seconds / 3600;
+    let minute = (day_seconds % 3600) / 60;
+    let second = day_seconds % 60;
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    let year = year + i64::from(month <= 2);
+    let weekday = (days + 4).rem_euclid(7) as usize;
+    let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let months = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    format!(
+        "{}, {:02} {} {:04} {:02}:{:02}:{:02} GMT",
+        weekdays[weekday],
+        day,
+        months[(month - 1) as usize],
+        year,
+        hour,
+        minute,
+        second
+    )
+}

@@ -93,13 +93,7 @@ fn chunk_frame(data: &[u8]) -> Vec<u8> {
 }
 
 fn handler_write(handler: &Value, data: &[u8]) -> Result<(), String> {
-    let wfile = pyobj::get_attr(handler, "wfile")?;
-    let write = pyobj::get_attr(&wfile, "write")?;
-    let _ = data;
-    Err(format!(
-        "TypeError: '{}' object is not callable",
-        pyobj::type_name(&write)
-    ))
+    super::downstream::write_handler(handler, data)
 }
 
 fn validation_reason(error: &str) -> String {

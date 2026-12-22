@@ -332,3 +332,39 @@ against the isolated original copy matched 2/2 live requests (healthz and an unk
 Relay's upstream HTTP/TLS transport, streamed response writing, watchdog supervision and
 inherited listener-fd adoption remain outside this proof; data routes still fail before
 upstream. The live original on `127.0.0.1:8792` was never started, stopped or modified.
+
+## ADR-016: Real relay upstream HTTP/HTTPS data transport
+
+Status: accepted (2026-12-22)
+
+Context: ADR-015 wired relay's bounded, Python-style responses into the Rust HTTP listener and
+left upstream calls, response bodies, and SSE streaming outside the proof. The pure Rust product
+needs a real upstream data path without a Python runtime or fallback, while the recorded relay
+harness cases still exercise the original's `Value`-based handler and error contracts. The
+upstream stack must preserve the original's security boundary: redirects reach the client
+unfollowed so credentials stay with the selected upstream, and TLS verification uses platform
+trust on macOS and bundled webpki roots on Linux.
+
+Decision: Add a hyper HTTP/1.1 client with rustls in `rust/crates/relay/src/relay/upstream_client.rs`
+and a `DownstreamTransport` trait in `transport.rs`. The serving listener implements that trait
+over `ConnectionIo`, which owns the shared request stream, response headers/status, timeout,
+close flag and duplicate header entries. For Rust handlers, `downstream`, `admission`, `responses`,
+`sse` and `response_exchange` now read request bodies and headers and write responses, chunked
+stream headers, payloads and connection-close state through the trait. Non-marked bridge handlers
+retain the recorded Python-style calls. `upstream_client` sends HTTP/HTTPS with the ADR-008
+stack, stores each in-flight response body in a thread-local registry, reads frames with the
+existing deadline and content-length semantics, and maps non-2xx responses to `HTTPError` values;
+`exchange`, `exchange_retry`, `open_readonly` and the degraded stream reopen path resolve and
+relay those error bodies. TLS uses `rustls-platform-verifier` on non-Linux targets and
+`webpki-root-certs` with the platform verifier on Linux; the pool keeps 8 idle connections per
+host for 30 seconds and does not follow redirects.
+
+Consequences: The workspace passes 88 tests in 15 suites, including the loopback integration
+test `relay_uses_real_upstream_for_catalog_json_and_sse` covering catalog JSON, responses JSON,
+SSE streaming, and a relayed 503 error body; the relay, serving, lifecycle, and cli harness
+gates pass with 660/660, 345/345, 902/902, and 187/187 recorded cases. The real upstream path
+does not reuse relay's recorded resolver counters (hyper's connector owns DNS), and watchdog
+supervision and inherited listener-fd adoption remain outside this change. The local
+`relay-rs` harness `Cargo.toml` carries the added dependency stack because `sync.sh` copies only
+port sources.
+

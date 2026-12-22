@@ -1,0 +1,434 @@
+//! Real HTTP/1.1 upstream client and bounded response body reader.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+
+use http_body_util::{BodyExt, Full};
+use hyper::body::{Bytes, Incoming};
+use hyper::header::{HeaderName, HeaderValue};
+use hyper::{Method, Request};
+use hyper_util::client::legacy::Client;
+use hyper_util::client::legacy::connect::HttpConnector;
+use hyper_util::rt::TokioExecutor;
+use serde_json::{Value, json};
+use tokio::runtime::Runtime;
+
+use super::clock;
+use super::pyobj;
+use super::upstream::{INCOMPLETE_READ, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
+use super::upstream_handlers::USER_AGENT;
+
+type UpstreamClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Full<Bytes>>;
+
+struct ClientState {
+    runtime: Runtime,
+    client: UpstreamClient,
+}
+
+static CLIENT: LazyLock<Result<ClientState, String>> = LazyLock::new(init_client);
+static NEXT_RESPONSE: AtomicU64 = AtomicU64::new(1);
+
+struct ResponseState {
+    body: Incoming,
+    leftover: Bytes,
+    done: bool,
+    incomplete_next: bool,
+    expected: Option<u64>,
+    received: u64,
+}
+
+thread_local! {
+    static RESPONSES: RefCell<HashMap<u64, ResponseState>> = RefCell::new(HashMap::new());
+    static VALUES: RefCell<HashMap<u64, Value>> = RefCell::new(HashMap::new());
+}
+
+fn init_client() -> Result<ClientState, String> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|error| format!("URLError: {error}"))?;
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    #[cfg(target_os = "linux")]
+    let verifier = rustls_platform_verifier::Verifier::new_with_extra_roots(
+        webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().cloned(),
+        provider.clone(),
+    );
+    #[cfg(not(target_os = "linux"))]
+    let verifier = rustls_platform_verifier::Verifier::new(provider.clone());
+    let verifier = verifier.map_err(|error| format!("URLError: {error}"))?;
+    let tls = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| format!("URLError: {error}"))?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(verifier))
+        .with_no_client_auth();
+    let mut http = HttpConnector::new();
+    http.enforce_http(false);
+    let connector = hyper_rustls::HttpsConnectorBuilder::new()
+        .with_tls_config(tls)
+        .https_or_http()
+        .enable_http1()
+        .wrap_connector(http);
+    let mut builder = Client::builder(TokioExecutor::new());
+    builder
+        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(8)
+        .retry_canceled_requests(true);
+    let client = builder.build(connector);
+    Ok(ClientState { runtime, client })
+}
+
+fn client() -> Result<&'static ClientState, String> {
+    match &*CLIENT {
+        Ok(client) => Ok(client),
+        Err(error) => Err(error.clone()),
+    }
+}
+
+fn url_error(reason: &str) -> String {
+    pyobj::error_json(
+        "urllib.error.URLError",
+        &format!("<urlopen error {reason}>"),
+        Some(json!([reason])),
+    )
+}
+
+struct ParsedUrl {
+    scheme: String,
+    host: String,
+    port: u16,
+    path: String,
+}
+
+fn parse_url(url: &str) -> Result<ParsedUrl, String> {
+    let base = url.split('#').next().unwrap_or(url);
+    let Some((scheme, rest)) = base.split_once(':') else {
+        return Err(format!(
+            "ValueError: unknown url type: '{}'",
+            url.replace('\\', "\\\\").replace('\'', "\\'")
+        ));
+    };
+    let scheme = scheme.to_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https") {
+        if matches!(scheme.as_str(), "ftp" | "file" | "data" | "unknown") {
+            return Err(url_error(&format!(
+                "transport is not available for {scheme}"
+            )));
+        }
+        return Err(url_error(&format!("unknown url type: {scheme}")));
+    }
+    let Some(rest) = rest.strip_prefix("//") else {
+        return Err(url_error("no host given"));
+    };
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    let hostinfo = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, tail)| tail);
+    let (host, port_text) = if let Some(after) = hostinfo.strip_prefix('[') {
+        let Some((literal, tail)) = after.split_once(']') else {
+            return Err(url_error("invalid IPv6 URL"));
+        };
+        (literal.to_string(), tail.strip_prefix(':').unwrap_or(""))
+    } else {
+        match hostinfo.split_once(':') {
+            Some((host, port)) => (host.to_string(), port),
+            None => (hostinfo.to_string(), ""),
+        }
+    };
+    if host.is_empty() {
+        return Err(url_error("no host given"));
+    }
+    let default_port = if scheme == "https" { 443 } else { 80 };
+    let port = if port_text.is_empty() {
+        default_port
+    } else {
+        port_text
+            .parse::<u16>()
+            .map_err(|_| url_error("invalid port"))?
+    };
+    let path = if end < rest.len() {
+        let tail = &rest[end..];
+        if tail.starts_with('?') {
+            format!("/{tail}")
+        } else {
+            tail.to_string()
+        }
+    } else {
+        "/".to_string()
+    };
+    Ok(ParsedUrl {
+        scheme,
+        host: host.to_lowercase(),
+        port,
+        path,
+    })
+}
+
+fn py_text(value: &Value) -> Option<String> {
+    pyobj::str_text(value).or_else(|| match value {
+        Value::Number(number) => Some(number.to_string()),
+        Value::Bool(true) => Some("True".to_string()),
+        Value::Bool(false) => Some("False".to_string()),
+        _ => None,
+    })
+}
+
+fn request_headers(headers: &Value) -> Result<Vec<(String, String)>, String> {
+    if headers.is_null() {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for (key, value) in pyobj::dict_items(headers)? {
+        let name = pyobj::str_text(&key).ok_or_else(|| pyobj::attr_error(&key, "capitalize"))?;
+        let value = py_text(&value).unwrap_or_default();
+        out.push((name, value));
+    }
+    Ok(out)
+}
+
+fn response_value(id: u64, status: i64, headers: Value) -> Value {
+    json!({
+        "$object": "UpstreamResponse",
+        "attrs": {
+            "status": status,
+            "code": status,
+            "headers": headers,
+            "$rust_response": id,
+        }
+    })
+}
+
+fn response_id(response: &Value) -> Option<u64> {
+    let value = pyobj::get_attr(response, "$rust_response").ok()?;
+    u64::try_from(pyobj::py_int(&value)?).ok()
+}
+
+pub fn is_rust_response(response: &Value) -> bool {
+    response_id(response).is_some()
+}
+
+pub fn http_error_response(error: &str) -> Option<Value> {
+    let id = error
+        .strip_prefix("urllib.error.HTTPError: ")?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    VALUES.with(|values| values.borrow().get(&id).cloned())
+}
+
+pub fn open_request(
+    url: &str,
+    method: &str,
+    headers: &Value,
+    body: &[u8],
+    timeout: f64,
+) -> Result<Value, String> {
+    let parsed = parse_url(url)?;
+    let state = client()?;
+    let host_uri = if parsed.host.contains(':') {
+        format!("[{}]", parsed.host)
+    } else {
+        parsed.host.clone()
+    };
+    let default_port = if parsed.scheme == "https" { 443 } else { 80 };
+    let authority = if parsed.port == default_port {
+        host_uri
+    } else {
+        format!("{host_uri}:{}", parsed.port)
+    };
+    let uri_text = format!("{}://{authority}{}", parsed.scheme, parsed.path);
+    let uri: hyper::Uri = uri_text
+        .parse()
+        .map_err(|error| url_error(&format!("invalid URL: {error}")))?;
+    let method =
+        Method::from_bytes(method.as_bytes()).map_err(|error| format!("ValueError: {error}"))?;
+    let mut builder = Request::builder().method(method.clone()).uri(uri);
+    let mut has_host = false;
+    let mut has_user_agent = false;
+    let mut has_content_length = false;
+    for (name, value) in request_headers(headers)? {
+        if name.eq_ignore_ascii_case("host") {
+            has_host = true;
+        } else if name.eq_ignore_ascii_case("user-agent") {
+            has_user_agent = true;
+        } else if name.eq_ignore_ascii_case("content-length") {
+            has_content_length = true;
+        }
+        let name = HeaderName::from_bytes(name.as_bytes())
+            .map_err(|error| format!("ValueError: {error}"))?;
+        let value =
+            HeaderValue::from_str(&value).map_err(|error| format!("ValueError: {error}"))?;
+        builder = builder.header(name, value);
+    }
+    if !has_host {
+        builder = builder.header("Host", authority);
+    }
+    if !has_user_agent {
+        builder = builder.header("User-Agent", USER_AGENT);
+    }
+    let expects_body = matches!(method.as_str(), "POST" | "PUT" | "PATCH");
+    if !has_content_length && (!body.is_empty() || expects_body) {
+        builder = builder.header("Content-Length", body.len().to_string());
+    }
+    let request = builder
+        .body(Full::new(Bytes::from(body.to_vec())))
+        .map_err(|error| format!("ValueError: {error}"))?;
+    let duration = Duration::from_secs_f64(timeout.max(0.000_001));
+    let response = state
+        .runtime
+        .block_on(async { tokio::time::timeout(duration, state.client.request(request)).await });
+    let response = match response {
+        Err(_) => return Err(url_error("timed out")),
+        Ok(Err(error)) if error.is_connect() => return Err(url_error(&error.to_string())),
+        Ok(Err(_)) => {
+            return Err(format!(
+                "{UPSTREAM_OUTCOME_UNKNOWN}: upstream connection failed after the complete request was sent"
+            ));
+        }
+        Ok(Ok(response)) => response,
+    };
+    let status = i64::from(response.status().as_u16());
+    let mut pairs = Vec::new();
+    for (name, value) in response.headers() {
+        if let Ok(text) = value.to_str() {
+            pairs.push(json!([name.as_str(), text]));
+        }
+    }
+    let headers_value = json!({"$dict": pairs});
+    let expected = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok());
+    let id = NEXT_RESPONSE.fetch_add(1, Ordering::SeqCst);
+    let value = response_value(id, status, headers_value);
+    VALUES.with(|values| {
+        values.borrow_mut().insert(id, value.clone());
+    });
+    RESPONSES.with(|responses| {
+        responses.borrow_mut().insert(
+            id,
+            ResponseState {
+                body: response.into_body(),
+                leftover: Bytes::new(),
+                done: false,
+                incomplete_next: false,
+                expected,
+                received: 0,
+            },
+        );
+    });
+    if !(200..300).contains(&status) {
+        return Err(format!("urllib.error.HTTPError: {id}"));
+    }
+    Ok(value)
+}
+
+pub fn read_chunk(
+    response: &Value,
+    deadline: f64,
+    max_bytes: i64,
+    idle_timeout: Option<f64>,
+) -> Result<Vec<u8>, String> {
+    let id = response_id(response)
+        .ok_or_else(|| "TypeError: response is not a Rust upstream response".to_string())?;
+    let remaining = deadline - clock::monotonic();
+    if remaining <= 0.0 {
+        return Err(exchange_deadline(
+            "upstream exchange deadline expired during body read",
+        ));
+    }
+    let timeout = match idle_timeout {
+        Some(idle) if idle < remaining => idle,
+        _ => remaining,
+    };
+    let client_state = client()?;
+    let duration = Duration::from_secs_f64(timeout.max(0.000_001));
+    let max = if max_bytes <= 0 {
+        usize::MAX
+    } else {
+        max_bytes as usize
+    };
+    let result = RESPONSES.with(|responses| {
+        let mut responses = responses.borrow_mut();
+        let Some(state) = responses.get_mut(&id) else {
+            return Ok(Vec::new());
+        };
+        if !state.leftover.is_empty() {
+            let take = state.leftover.len().min(max);
+            return Ok(state.leftover.split_to(take).to_vec());
+        }
+        if state.incomplete_next {
+            state.incomplete_next = false;
+            return Err(format!(
+                "{INCOMPLETE_READ}: upstream body ended before its length"
+            ));
+        }
+        if state.done {
+            return Ok(Vec::new());
+        }
+        loop {
+            let frame = client_state
+                .runtime
+                .block_on(async { tokio::time::timeout(duration, state.body.frame()).await });
+            match frame {
+                Err(_) => {
+                    return if clock::monotonic() >= deadline {
+                        Err(exchange_deadline("upstream exchange body deadline expired"))
+                    } else {
+                        Err("TimeoutError: upstream read timed out".to_string())
+                    };
+                }
+                Ok(None) => {
+                    state.done = true;
+                    if let Some(expected) = state.expected
+                        && state.received < expected
+                    {
+                        if state.received == 0 {
+                            return Err(format!(
+                                "{INCOMPLETE_READ}: upstream body ended before its length"
+                            ));
+                        }
+                        state.incomplete_next = true;
+                    }
+                    return Ok(Vec::new());
+                }
+                Ok(Some(Err(error))) => {
+                    state.done = true;
+                    return Err(format!("{INCOMPLETE_READ}: {error}"));
+                }
+                Ok(Some(Ok(frame))) => {
+                    if let Ok(data) = frame.into_data() {
+                        if data.is_empty() {
+                            continue;
+                        }
+                        state.received += data.len() as u64;
+                        if data.len() > max {
+                            let head = data.slice(..max);
+                            state.leftover = data.slice(max..);
+                            return Ok(head.to_vec());
+                        }
+                        return Ok(data.to_vec());
+                    }
+                }
+            }
+        }
+    });
+    if clock::monotonic() >= deadline {
+        return Err(exchange_deadline("upstream exchange body deadline expired"));
+    }
+    result
+}
+
+pub fn close(response: &Value) {
+    if let Some(id) = response_id(response) {
+        RESPONSES.with(|responses| {
+            responses.borrow_mut().remove(&id);
+        });
+    }
+}

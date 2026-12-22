@@ -20,23 +20,16 @@ mod sse;
 mod telemetry;
 #[cfg(test)]
 mod tests;
+pub mod transport;
 mod upstream;
+mod upstream_client;
 mod upstream_handlers;
 mod upstream_idna;
 mod upstream_io;
 
 use serde_json::Value;
 
-pub const TRANSPORT_ATTR: &str = downstream::TRANSPORT_ATTR;
-pub use downstream::TransportPayload;
-
-pub fn clear_transport_payload() {
-    downstream::clear_transport_payload();
-}
-
-pub fn take_transport_payload() -> Option<TransportPayload> {
-    downstream::take_transport_payload()
-}
+pub const DOWNSTREAM_DEADLINE: &str = downstream::DOWNSTREAM_DEADLINE;
 
 pub fn configure_runtime(source: std::collections::HashMap<String, String>) {
     settings::configure(source);

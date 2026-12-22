@@ -49,3 +49,4 @@
 - [x] 9.2 Verify the pure Rust binary replays `rust/app-cases/` 100% with no fallback path, and that `git ls-files` tracks no Python source
 - [ ] 9.3 Run `rust-anything obligations --check` and resolve every blocker through cases or owner decisions; verify it lists nothing
 - [x] 9.4 Run the `rust-format`, `rust-lint`, and `rust-test` proof gates and `openspec validate rust-rewrite --strict`; verify all pass
+- [x] 9.5 Wire relay upstream HTTP/HTTPS requests, response bodies, SSE streaming, and error-body relay end to end; verify the relay/serving/lifecycle/cli gates, workspace tests, and loopback upstream integration pass
