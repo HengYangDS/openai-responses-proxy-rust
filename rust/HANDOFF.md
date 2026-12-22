@@ -86,11 +86,30 @@ warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
   recorded case, plus 5 families the ledger cannot prove complete). `rust/obligations.md` records
   the inventory; the owner's bind, attest and waive decisions are still open.
 
+## Proof status
+
+- Task 9.2 is done: `rust-anything app replay` against the pure Rust binary passes 34/34 app
+  cases, and `git ls-files` tracks no Python source (`.py`, `pyproject.toml`, or requirements).
+- Task 9.4 is done for the named gates: `rust-format`, `rust-lint`, and `rust-test` pass through
+  the ETHOS host proof and direct workspace commands; `openspec validate rust-rewrite --strict`
+  passes. Repository-wide `ethos prove --execute` is blocked by
+  `openspec_active_change_ambiguous:rust-rewrite,rust-scaffold,screen-surface`; the focused host
+  proof of these gates passes.
+- Task 9.1 is blocked: `rust-anything app shadow` refuses the current recording with
+  "the recording in .../rust/app-cases is a CLI's: `app shadow` covers servers only". No HTTP
+  app recording exists, and the pure Rust binary has no wired server mode (internal listener,
+  handoff-child, and watchdog modes return bounded errors). The live original on
+  `127.0.0.1:8792` was left untouched.
+- Task 9.3 is blocked on owner decisions: `rust-anything obligations . --check` lists 49
+  uncovered obligations plus 5 incomplete families (`command`, `flag`, `route`, `env`,
+  `error-path`). No bindings, attestations, or waivers were written.
+
 ## Next
 
-- Wave 5 is complete; the remaining proof tasks are 9.1-9.4: live `app shadow`, 100%
-  `app-cases` replay with no Python tracked, `obligations --check`, and the `rust-format`,
-  `rust-lint`, `rust-test` and `openspec validate --strict` gates.
+- Resolve task 9.1 prerequisites (wire the pure Rust server mode and record HTTP app cases
+  before shadow) and task 9.3 owner decisions (bind, attest, or waive the listed obligations).
+- Clear the active OpenSpec change ambiguity before running repository-wide
+  `ethos prove --execute`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits
