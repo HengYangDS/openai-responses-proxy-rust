@@ -1,0 +1,8 @@
+[publication]
+
+[[publication.peers]]
+id = "github"
+provider = "github"
+role = "primary"
+git_remote = "github"
+capabilities = ["repository", "publication"]
