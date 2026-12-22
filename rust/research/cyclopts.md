@@ -1,4 +1,4 @@
-# Research: replacing cyclopts with a Rust CLI parser
+# Research: replacing Cyclopts with a Rust CLI parser
 
 Status: research complete (2026-12-20). Scope: the `cyclopts==5.8.1` dependency in
 `reference/openai-responses-proxy/src/openai_responses_proxy/cli/` and the candidate
@@ -10,7 +10,7 @@ Primary sources read for this note:
   `cli/presentation.py`, `cli/__main__.py`, `product_identity.py`, `errors.py`,
   `runtime/config.py`, `lifecycle/context.py`, `serving/roles.py`; recorded CLI cases in
   `rust/app-cases/` and `rust/app-cases-inputs.jsonl`.
-- cyclopts `v5.8.1` source on GitHub (`parameter.py`, `bind.py`, `core.py`, `exceptions.py`,
+- Cyclopts `v5.8.1` source on GitHub (`parameter.py`, `bind.py`, `core.py`, `exceptions.py`,
   `utils.py`, `validators/_number.py`, `_convert.py`, `argument/_argument.py`) and the
   recorded original outputs.
 - crates.io API for versions on 2026-12-20; docs.rs and the `v4.6.10` source tag of
@@ -49,58 +49,58 @@ owner chooses not to reproduce them.
 
 ## Alternatives compared
 
-| Crate (latest stable) | Last release | What it offers | Why it falls short here |
-| --- | --- | --- | --- |
-| **`clap` 4.6.10** | 2026-11-24 | Builder and derive APIs, subcommands, help/version, error kinds and context, suggestions, styles, optional `wrap_help` (terminal width and `COLUMNS` fallback), custom `value_parser`, `try_get_matches` that returns errors instead of exiting. `Error::exit_code()` is 2 for stderr errors and 0 for `DisplayHelp`/`DisplayVersion` — the original's exit-code split. | Selected. Needs explicit handling for the original's error page, bare version output, no-`help`-subcommand rule, and no-arg help. |
-| `bpaf` 0.9.29 | 2026-11-12 | Derive and combinator APIs, help rendering, optional completion and docgen. | Its `ParseFailure::Stderr` is documented as exit code **1**, not the original's 2; help/error layout is its own model and would still need a custom renderer; fewer structured error hooks than clap's `ErrorKind`/`ContextKind`. |
-| `argh` 0.1.19 | 2026-03-16 | Small derive-only parser for the Fuchsia commandline specification. | `from_env` prints its own error and exits **1** on parse failure (verified in `argh/src/lib.rs`), and it has no color, suggestions, or width-aware help; `try_from_args` exists but the feature set is still narrower than clap. |
-| `lexopt` 0.3.2 | 2026-02-28 | Minimal tokenizer only. | Generates no help, usage, version, subcommand dispatch, or error text; all of that would be new hand-written code and would re-create clap's surface poorly. |
-| `pico-args` 0.5.0 | 2022-06-04 | Tiny token scanner. | Same gap as `lexopt`, plus stale since 2022. |
-| `gumdrop` 0.8.1 | 2022-03-09 | Small derive parser. | Stale since 2022; no structured error kinds, suggestions, width handling, or maintained `ValueParser`. |
-| Hand-written parser over `std::env::args_os` | — | Full control. | Re-implements help, usage, suggestions, error context and terminal width for seven commands; more code to maintain and test than the mapping below. |
+| Crate (latest stable)                        | Last release | What it offers                                                                                                                                                                                                                                                                                                                                                          | Why it falls short here                                                                                                                                                                                                           |
+| -------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`clap` 4.6.10**                            | 2026-11-24   | Builder and derive APIs, subcommands, help/version, error kinds and context, suggestions, styles, optional `wrap_help` (terminal width and `COLUMNS` fallback), custom `value_parser`, `try_get_matches` that returns errors instead of exiting. `Error::exit_code()` is 2 for stderr errors and 0 for `DisplayHelp`/`DisplayVersion` — the original's exit-code split. | Selected. Needs explicit handling for the original's error page, bare version output, no-`help`-subcommand rule, and no-arg help.                                                                                                 |
+| `bpaf` 0.9.29                                | 2026-11-12   | Derive and combinator APIs, help rendering, optional completion and docgen.                                                                                                                                                                                                                                                                                             | Its `ParseFailure::Stderr` is documented as exit code **1**, not the original's 2; help/error layout is its own model and would still need a custom renderer; fewer structured error hooks than clap's `ErrorKind`/`ContextKind`. |
+| `argh` 0.1.19                                | 2026-03-16   | Small derive-only parser for the Fuchsia commandline specification.                                                                                                                                                                                                                                                                                                     | `from_env` prints its own error and exits **1** on parse failure (verified in `argh/src/lib.rs`), and it has no color, suggestions, or width-aware help; `try_from_args` exists but the feature set is still narrower than clap.  |
+| `lexopt` 0.3.2                               | 2026-02-28   | Minimal tokenizer only.                                                                                                                                                                                                                                                                                                                                                 | Generates no help, usage, version, subcommand dispatch, or error text; all of that would be new hand-written code and would re-create clap's surface poorly.                                                                      |
+| `pico-args` 0.5.0                            | 2022-06-04   | Tiny token scanner.                                                                                                                                                                                                                                                                                                                                                     | Same gap as `lexopt`, plus stale since 2022.                                                                                                                                                                                      |
+| `gumdrop` 0.8.1                              | 2022-03-09   | Small derive parser.                                                                                                                                                                                                                                                                                                                                                    | Stale since 2022; no structured error kinds, suggestions, width handling, or maintained `ValueParser`.                                                                                                                            |
+| Hand-written parser over `std::env::args_os` | —            | Full control.                                                                                                                                                                                                                                                                                                                                                           | Re-implements help, usage, suggestions, error context and terminal width for seven commands; more code to maintain and test than the mapping below.                                                                               |
 
-## What the original actually uses from cyclopts
+## What the original actually uses from Cyclopts
 
 Inventory from `cli/application.py` and `cli/options.py`:
 
 - `App(name=..., help=__doc__, version=_release_version, print_error=False,
-  exit_on_error=False, result_action="return_value", help_format="rich")`
+exit_on_error=False, result_action="return_value", help_format="rich")`
   (`application.py:396-405`).
 - Seven `@app.command(name=...)` functions, keyword-only parameters (`application.py:407-495`).
 - `Parameter(help=..., name=..., negative=False, show_default=False, converter=...,
-  validator=Number(...))` (`application.py:410-421, 467-473`; `options.py`).
+validator=Number(...))` (`application.py:410-421, 467-473`; `options.py`).
 - `CycloptsError` caught in `main()` and converted to a product `Failure`
   (`application.py:500-522`).
-- `--internal-*` service modes intercepted before cyclopts and dispatched by
+- `--internal-*` service modes intercepted before Cyclopts and dispatched by
   `_run_internal` (`application.py:503-504, 525-556`; `serving/roles.py:8-11`).
 - Product-owned rendering: `outcome.Failure` exit code 2 and `presentation.error`
   (`outcome.py:57-65, 177-179`; `presentation.py:23-32`).
 
-The CLI never uses cyclopts environment-variable binding (`env_var`, `config=Env(...)`),
+The CLI never uses Cyclopts environment-variable binding (`env_var`, `config=Env(...)`),
 auto-negated boolean flags, positional arguments, `Literal`/enum choices, counting flags,
 or shell completion.
 
-## Construct mapping (cyclopts → clap)
+## Construct mapping (Cyclopts → clap)
 
-| cyclopts construct / original location | clap construct |
-| --- | --- |
-| `App(name="openai-responses-proxy", help=__doc__)` (`application.py:396-399`) | `Command::new("openai-responses-proxy").bin_name("openai-responses-proxy").about(...)`. Set `bin_name` so usage/help always say `openai-responses-proxy`, matching recorded output. |
-| `version=_release_version` (`application.py:400, 89-103`) | Do not use clap's auto version flag (it adds `-V` and prints `name version`). `disable_version_flag(true)`; handle `--version` explicitly and print only the version string (trap 1). |
-| `print_error=False`, `exit_on_error=False`, `result_action="return_value"` (`application.py:401-403`) | `try_get_matches_from(...)` returning `Result<ArgMatches, clap::Error>`; the binary owns all printing and exit codes. Never call `Error::exit()`/`Error::print()`. |
-| `help_format="rich"` (`application.py:404`) | clap's default help (`help` feature), optionally styled with `Command::styles`; see trap 10 for the layout change and `wrap_help`. |
-| `@app.command(name="install")` etc. (`application.py:407-495`) | `.subcommand(Command::new("install").about(...))` for each of the seven `PUBLIC_COMMANDS` (`application.py:35-37`). `infer_subcommands(false)` (default); `disable_help_subcommand(true)`; leave `subcommand_required(false)` and handle no-subcommand manually (traps 3, 9). |
-| Keyword-only parameter `asset: Path` (`application.py:410-415`) | `.arg(Arg::new("asset").long("asset").required(true).value_name("PATH").value_parser(value_parser!(PathBuf)))`. No positional arguments anywhere. |
-| `Parameter(name="--trust-anchor", help=...)` (`application.py:416-421`) | `.long("trust-anchor").value_name("PATH").required(true).help("Trusted SSH allowed-signers file.")`. |
-| `Parameter(name="--to-release", help=...)` (`application.py:467-473`) | `.long("to-release").required(true).value_name("STR").help("Exact installed or retained release to select.")`. |
-| `JSON` / `PURGE` with `Parameter(name="--json" \| "--purge", negative=False, show_default=False)` (`options.py:15-23, 74-82`) | `Arg::new("json").long("json").action(ArgAction::SetTrue)` (and `purge` likewise). Do not add `--no-json`/`--no-purge`. See trap 6 for the `--json=false` difference. |
-| `PORT` with `converter=_decimal_port`, `validator=Number(gte=1, lte=65535)`, default `8792` (`options.py:32-65`; `application.py:424`) | `.long("port").value_name("INT").default_value("8792").value_parser(parse_port)` where `parse_port` performs both the decimal-digits converter and the range check (trap 4). |
-| `TIMEOUT` with `name="--timeout-seconds"`, `Number(gt=0, lte=3600)`, default `30.0` (`options.py:66-73`; `application.py:425`) | `.long("timeout-seconds").value_name("FLOAT").default_value("30.0").value_parser(parse_timeout)` (trap 4). |
-| `Parameter(help=...)` | `Arg::help(...)` / `Command::about(...)`. Help strings from the original can be carried over verbatim; the layout around them changes (trap 10). |
-| `CycloptsError` catch (`application.py:513-521`) | `Err(err)` from `try_get_matches_from`; inspect `err.kind()` and `err.get(ContextKind::...)`; build the product `Failure` (`code="usage_error"`, `next_command`, exit 2) and render it through the ported presentation (trap 12). |
-| `main()` pre-check for unknown command and `--internal-*` (`application.py:503-510`) | Keep as Rust code before clap parsing, not as clap subcommands (traps 2, 14). |
-| `main()`'s `"--json" in arguments` (`application.py:508, 517`) | Compute `as_json` from the raw argument vector before parsing (trap 7). |
-| `--internal-listener`, `--internal-watchdog`, `--internal-handoff-child`, `--internal-prewarm` (`application.py:529-556`; `serving/roles.py:8-11`) | Plain `argv[0]` dispatch before clap. Not hidden clap args/subcommands: `_run_internal` requires exactly one argument, ignores `--json`, and has its own exit code 1 path. |
-| `outcome.Failure.exit_code == 2`, doctor unhealthy exit 1 (`outcome.py:57-65, 254`) | Product-owned exit codes. clap only supplies parse-error exit code 2 via `Error::exit_code()`; command failures stay in the command layer. |
+| Cyclopts construct / original location                                                                                                             | clap construct                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `App(name="openai-responses-proxy", help=__doc__)` (`application.py:396-399`)                                                                      | `Command::new("openai-responses-proxy").bin_name("openai-responses-proxy").about(...)`. Set `bin_name` so usage/help always say `openai-responses-proxy`, matching recorded output.                                                                                           |
+| `version=_release_version` (`application.py:400, 89-103`)                                                                                          | Do not use clap's auto version flag (it adds `-V` and prints `name version`). `disable_version_flag(true)`; handle `--version` explicitly and print only the version string (trap 1).                                                                                         |
+| `print_error=False`, `exit_on_error=False`, `result_action="return_value"` (`application.py:401-403`)                                              | `try_get_matches_from(...)` returning `Result<ArgMatches, clap::Error>`; the binary owns all printing and exit codes. Never call `Error::exit()`/`Error::print()`.                                                                                                            |
+| `help_format="rich"` (`application.py:404`)                                                                                                        | clap's default help (`help` feature), optionally styled with `Command::styles`; see trap 10 for the layout change and `wrap_help`.                                                                                                                                            |
+| `@app.command(name="install")` etc. (`application.py:407-495`)                                                                                     | `.subcommand(Command::new("install").about(...))` for each of the seven `PUBLIC_COMMANDS` (`application.py:35-37`). `infer_subcommands(false)` (default); `disable_help_subcommand(true)`; leave `subcommand_required(false)` and handle no-subcommand manually (traps 3, 9). |
+| Keyword-only parameter `asset: Path` (`application.py:410-415`)                                                                                    | `.arg(Arg::new("asset").long("asset").required(true).value_name("PATH").value_parser(value_parser!(PathBuf)))`. No positional arguments anywhere.                                                                                                                             |
+| `Parameter(name="--trust-anchor", help=...)` (`application.py:416-421`)                                                                            | `.long("trust-anchor").value_name("PATH").required(true).help("Trusted SSH allowed-signers file.")`.                                                                                                                                                                          |
+| `Parameter(name="--to-release", help=...)` (`application.py:467-473`)                                                                              | `.long("to-release").required(true).value_name("STR").help("Exact installed or retained release to select.")`.                                                                                                                                                                |
+| `JSON` / `PURGE` with `Parameter(name="--json" \| "--purge", negative=False, show_default=False)` (`options.py:15-23, 74-82`)                      | `Arg::new("json").long("json").action(ArgAction::SetTrue)` (and `purge` likewise). Do not add `--no-json`/`--no-purge`. See trap 6 for the `--json=false` difference.                                                                                                         |
+| `PORT` with `converter=_decimal_port`, `validator=Number(gte=1, lte=65535)`, default `8792` (`options.py:32-65`; `application.py:424`)             | `.long("port").value_name("INT").default_value("8792").value_parser(parse_port)` where `parse_port` performs both the decimal-digits converter and the range check (trap 4).                                                                                                  |
+| `TIMEOUT` with `name="--timeout-seconds"`, `Number(gt=0, lte=3600)`, default `30.0` (`options.py:66-73`; `application.py:425`)                     | `.long("timeout-seconds").value_name("FLOAT").default_value("30.0").value_parser(parse_timeout)` (trap 4).                                                                                                                                                                    |
+| `Parameter(help=...)`                                                                                                                              | `Arg::help(...)` / `Command::about(...)`. Help strings from the original can be carried over verbatim; the layout around them changes (trap 10).                                                                                                                              |
+| `CycloptsError` catch (`application.py:513-521`)                                                                                                   | `Err(err)` from `try_get_matches_from`; inspect `err.kind()` and `err.get(ContextKind::...)`; build the product `Failure` (`code="usage_error"`, `next_command`, exit 2) and render it through the ported presentation (trap 12).                                             |
+| `main()` pre-check for unknown command and `--internal-*` (`application.py:503-510`)                                                               | Keep as Rust code before clap parsing, not as clap subcommands (traps 2, 14).                                                                                                                                                                                                 |
+| `main()`'s `"--json" in arguments` (`application.py:508, 517`)                                                                                     | Compute `as_json` from the raw argument vector before parsing (trap 7).                                                                                                                                                                                                       |
+| `--internal-listener`, `--internal-watchdog`, `--internal-handoff-child`, `--internal-prewarm` (`application.py:529-556`; `serving/roles.py:8-11`) | Plain `argv[0]` dispatch before clap. Not hidden clap args/subcommands: `_run_internal` requires exactly one argument, ignores `--json`, and has its own exit code 1 path.                                                                                                    |
+| `outcome.Failure.exit_code == 2`, doctor unhealthy exit 1 (`outcome.py:57-65, 254`)                                                                | Product-owned exit codes. clap only supplies parse-error exit code 2 via `Error::exit_code()`; command failures stay in the command layer.                                                                                                                                    |
 
 ## Semantic traps
 
@@ -132,26 +132,26 @@ clap behavior:
   `identity::VERSION` from `CARGO_PKG_VERSION`, with a test tying it to `VERSION`
   (`crates/runtime/src/lib.rs`). `Command::version` can take a runtime `Str` if needed,
   but bare output still requires manual printing.
-- cyclopts intercepts `--help`/`--version` anywhere before the `--` delimiter
+- Cyclopts intercepts `--help`/`--version` anywhere before the `--` delimiter
   (`core.py:1890-1933, 3368-3383`), so `status --version` prints the version and
   `status -- --version` does not. With clap, the version flag lives on the root by default;
   if parity for `status --version` is wanted, pre-scan for `--version` before `--` (or add
   it to every subcommand with `.global` — which would also allow other placements, so a
-  pre-scan is closer to cyclopts).
-- Help ordering differs: cyclopts lets a help flag anywhere before `--` win, including
+  pre-scan is closer to Cyclopts).
+- Help ordering differs: Cyclopts lets a help flag anywhere before `--` win, including
   `status --bogus --help`; clap processes tokens in order and can report the earlier
   unknown option. Not covered by recorded cases; decide intentionally.
 
 ### 2. Unknown command and unknown option behavior
 
-Original unknown command: `main()` checks the first argument before cyclopts: if it does
+Original unknown command: `main()` checks the first argument before Cyclopts: if it does
 not start with `-` and is not in `PUBLIC_COMMANDS`, it returns `_error("unknown command:
 <arg>", as_json="--json" in arguments, next_command=product_identity.command("--help"))`
 with exit 2 (`application.py:505-510`; `outcome.py:57-65`). Recorded `unknown-command.stderr`
 shows `Problem  unknown command: bogus`, `Next  openai-responses-proxy --help`, no
-suggestion. Because this runs first, `help`, `statu`, and `bogus` all take this path.
+suggestion. Because this runs first, `help`, `statusx`, and `bogus` all take this path.
 
-Original unknown option: cyclopts raises `UnknownOptionError`; the message is
+Original unknown option: Cyclopts raises `UnknownOptionError`; the message is
 `Unknown option: --bogus.` (`exceptions.py:272-300`; recorded `status-unknown-option.stderr`).
 `main()` catches `CycloptsError`, chooses `next_command` from
 `arguments[0] in PUBLIC_COMMANDS` — `openai-responses-proxy status --help` for
@@ -173,7 +173,7 @@ wording latitude is applied, clap's first line can be used as the `Problem` text
 ### 3. No arguments and the auto `help` subcommand
 
 Original: no arguments prints root help to stdout and exits 0 (recorded `no-args.toml`,
-`status.code = 0`; cyclopts falls back to `help_print` when there is no default command,
+`status.code = 0`; Cyclopts falls back to `help_print` when there is no default command,
 `core.py:2046-2052`). `openai-responses-proxy help` is an unknown command (the `main()`
 pre-check above).
 
@@ -220,7 +220,7 @@ Keep the default text `30.0` via `default_value("30.0")` so the help shows the s
 default as the original.
 
 Original error forms: converter failures are `Invalid value for --port: <message>`
-(cyclopts `CoercionError` branch with an explicit message, `exceptions.py:360-384`);
+(Cyclopts `CoercionError` branch with an explicit message, `exceptions.py:360-384`);
 validator failures are `Invalid value "<value>" for --port. Must be ...`
 (`ValidationError`, `exceptions.py:217-270`). clap produces one form. If exact recorded
 messages are kept, the product's `Failure` renderer can format from the value parser's
@@ -229,7 +229,7 @@ error text; otherwise record the wording change under ADR-004.
 ### 5. Missing required arguments and missing values
 
 Original: `install` requires `--asset` and `--trust-anchor`; `rollback` requires
-`--to-release` (`application.py:410-421, 467-473`). cyclopts raises
+`--to-release` (`application.py:410-421, 467-473`). Cyclopts raises
 `MissingArgumentError` with `Command "install" parameter --asset requires an argument.`
 and `Command "rollback" parameter --to-release requires an argument.` (recorded
 `install-missing-asset.stderr`, `rollback-missing-release.stderr`, exit 2).
@@ -243,8 +243,8 @@ fails later in the lifecycle (`install-json-missing-asset` case).
 ### 6. Boolean flags (`--json`, `--purge`) and `negative=False`
 
 Original: `options.py:15-23, 74-82` sets `Parameter(negative=False, show_default=False)`.
-In cyclopts `negative=False` disables the default `--no-json`/`--no-purge` spelling
-(`parameter.py:454-505`). However, cyclopts also accepts `--json=true`, `--json=false`,
+In Cyclopts `negative=False` disables the default `--no-json`/`--no-purge` spelling
+(`parameter.py:454-505`). However, Cyclopts also accepts `--json=true`, `--json=false`,
 `--json=1`, `--json=yes`, etc. because a flag with an attached `=value` is coerced by
 `_bool` (`bind.py:870-900`; `_convert.py:110-118`, accepted words: `yes/y/1/true/t` and
 `no/n/0/false/f`, case-insensitive). `--json false` (space) does not consume `false`.
@@ -255,9 +255,9 @@ clap behavior: `ArgAction::SetTrue` accepts only the bare flag and rejects
 1. Simple: `ArgAction::SetTrue`, dropping the `=value` boolean spellings as an intentional
    ADR-003 grammar break. The documented CLI only shows bare `--json`/`--purge`.
 2. Exact: `num_args(0..=1).require_equals(true).default_missing_value("true")
-   .default_value("false").value_parser(value_parser!(bool)).hide_default_value(true)`.
+.default_value("false").value_parser(value_parser!(bool)).hide_default_value(true)`.
    clap's bool parser accepts `y/yes/t/true/on/1` and `n/no/f/false/off/0`
-   (`util/str_to_bool.rs`), which is slightly wider than cyclopts (adds `on`/`off`), and
+   (`util/str_to_bool.rs`), which is slightly wider than Cyclopts (adds `on`/`off`), and
    `require_equals` preserves the "space value is not consumed" behavior.
 
 Recommendation: option 1 unless a recorded case requires `--json=false`; record the break.
@@ -278,7 +278,7 @@ the raw `argv` slice (exact token equality `--json`) before calling clap, never 
 
 ### 8. `--` end-of-options handling
 
-Original: cyclopts' `end_of_options_delimiter` defaults to `--` (`bind.py:126`;
+Original: Cyclopts' `end_of_options_delimiter` defaults to `--` (`bind.py:126`;
 `core.py:1376-1378`). Tokens after `--` are not options and help/version flags there are
 not intercepted (`core.py:3368-3383`). Since no command accepts positionals, `status --
 --json` reaches unused-token handling and fails with exit 2; because `--json` is still in
@@ -288,17 +288,17 @@ clap behavior: `--` ends option parsing; following tokens are positional and, wi
 positionals defined, clap reports `UnknownArgument` with exit 2. `--json` after `--` does
 not set `json_output`, which matches; the raw-argv rule in trap 7 still selects JSON
 output. `--` before a subcommand (`openai-responses-proxy -- status`) is an error in both
-(cyclopts leaves a positional at a command-less root; clap rejects the unexpected
+(Cyclopts leaves a positional at a command-less root; clap rejects the unexpected
 argument), exit 2.
 
 ### 9. Subcommand parsing and internal service modes
 
-Original: seven explicit names (`application.py:35-37, 407-495`). cyclopts resolves
+Original: seven explicit names (`application.py:35-37, 407-495`). Cyclopts resolves
 commands by exact dictionary lookup (`core.py:1220-1225`), no prefix matching, and
 case-sensitive. clap defaults match (`infer_subcommands(false)`); keep it off.
 
 Internal modes: `main()` checks `arguments[0].startswith("--internal-")` before any
-cyclopts parsing (`application.py:503-504`) and calls `_run_internal`
+Cyclopts parsing (`application.py:503-504`) and calls `_run_internal`
 (`application.py:529-556`):
 
 - exactly one argument is required; extra arguments produce
@@ -338,7 +338,7 @@ break or add a small renderer later; do not build the renderer speculatively.
 ### 11. Environment-variable prefixing
 
 Original: no CLI option reads an environment variable. `Parameter(env_var=...)` is unset
-in `options.py` and `application.py`, and `App(...)` is constructed without a cyclopts
+in `options.py` and `application.py`, and `App(...)` is constructed without a Cyclopts
 config/`Env` source (`application.py:396-405`). The `OPENAI_RESPONSES_PROXY_*` variables
 (`product_identity.environment_name`) are consumed by `runtime/config.py` for runtime
 settings (`HOME`, `STATE_HOME`, `PROXY_PORT`, timeouts, log sizes, and so on). The CLI's
@@ -387,7 +387,7 @@ Exit-code map to preserve:
 ### 13. Hyphen values
 
 Original: `Parameter(allow_leading_hyphen)` defaults to `False` (`parameter.py:385-388`),
-so `--foo`-like tokens are options and are not consumed as values. But cyclopts'
+so `--foo`-like tokens are options and are not consumed as values. But Cyclopts'
 `is_option_like` treats numeric tokens as non-options even without that flag: negative
 numbers, base-prefixed negative integers (`-0xFF`), negative fractions (`-1/2`), and slices
 (`-10:`) (`utils.py:251-291`). Therefore:
@@ -415,7 +415,7 @@ grammar difference to record under ADR-003 unless a case needs it.
 
 ### 14. Repeated options
 
-Original: cyclopts raises `RepeatArgumentError` (`Parameter <name> specified multiple
+Original: Cyclopts raises `RepeatArgumentError` (`Parameter <name> specified multiple
 times.`, `argument/_argument.py:712-748`; `exceptions.py:710-720`) for a repeated scalar
 or flag unless `allow_repeating=True` (not used). clap's `Set` and `SetTrue` actions also
 return `ArgumentConflict` ("cannot be used multiple times") on a repeat unless
@@ -425,7 +425,7 @@ the wording differs.
 ## Recommended clap configuration summary
 
 - Root: `.name("openai-responses-proxy").bin_name("openai-responses-proxy")
-  .about(...)`; `disable_version_flag(true)`, `disable_help_subcommand(true)`;
+.about(...)`; `disable_version_flag(true)`, `disable_help_subcommand(true)`;
   no `subcommand_required`, no `arg_required_else_help`; manual no-subcommand help.
 - Seven subcommands with the exact names in `PUBLIC_COMMANDS`; `infer_subcommands(false)`.
 - Per-subcommand options exactly as in the mapping table; no `.global(true)`; no `.env(...)`.
@@ -451,7 +451,7 @@ the wording differs.
   `status --version`, `status -- --version`, root `-- status`.
 - Help/version placement: `--help status`, `status --bogus --help`,
   `status --help --bogus`, `--version status`, `-V` (should be unknown), `status -V`.
-- Unknown-command/option parity: `statu` (close match), `status --jsn` (close option),
+- Unknown-command/option parity: `statusx` (close match), `status --jsn` (close option),
   `--json status`, `--json bogus`, `status --json --bogus` (does the JSON error path hold).
 - Repeated options: `status --json --json`, `status --port 1 --port 2`.
 - Internal modes: `--internal-listener extra`, `--internal-unknown`,

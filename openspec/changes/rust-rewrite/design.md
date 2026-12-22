@@ -64,7 +64,7 @@ behavior with Rust implementations ported one unit at a time through `rust-anyth
 
 ## Risks / Trade-offs
 
-- **The original's CLI dispatch (cyclopts), HTTP routing, and runtime-built environment names
+- **The original's CLI dispatch (Cyclopts), HTTP routing, and runtime-built environment names
   are not fully enumerated by the obligation detectors** -> commands, flags, routes, and
   environment variables are listed from source in `rust/obligations.md` and attested by the
   owner; recorded cases cover the behavior that is exercised.

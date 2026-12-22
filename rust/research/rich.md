@@ -11,7 +11,7 @@ Primary sources read for this note:
   `cli/options.py`, `product_identity.py`, `pyproject.toml`; recorded CLI cases in
   `rust/app-cases/` (34 cases, all with `COLUMNS=80` and no TTY).
 - rich 15.0.0 source (`rich/console.py`, `rich/table.py`, `rich/panel.py`,
-  `rich/_palettes.py`, `rich/color.py`) and cyclopts `v5.8.1` (`core.py`, `help.py`,
+  `rich/_palettes.py`, `rich/color.py`) and Cyclopts `v5.8.1` (`core.py`, `help.py`,
   `utils.py`).
 - crates.io API for versions on 2026-12-20; source tags for `clap` `v4.6.10`
   (`clap_builder/src/output/help_template.rs`, `output/help.rs`, `error/format.rs`,
@@ -24,13 +24,13 @@ Primary sources read for this note:
 
 **Chosen crates (latest stable on 2026-12-20):**
 
-| Crate | Version | Published | Role |
-| --- | --- | --- | --- |
-| `clap` | `4.6.10` | 2026-11-24 | Parser, help/version, error kinds; default features include `color` (pulls `anstream`/`anstyle`). Add `wrap_help` only if wrapping to `COLUMNS` is wanted (see trap 2). |
-| `anstream` | `1.0.1` | 2026-12-02 | Only direct terminal stream wrapper, if the Rust code writes its own styled output; otherwise transitive through clap. |
-| `anstyle` | `1.0.15` | 2026-12-02 | Style values for any direct styled output and for `clap::Command::styles`; transitive through clap. |
-| `terminal_size` | `0.4.4` | 2026-03-23 | Terminal width probe for the width resolver (also transitive via clap's `wrap_help`). |
-| `unicode-width` | `0.2.3` | 2026-10-28 | Display width for `presentation._width` and for padding/wrapping of product pages. |
+| Crate           | Version  | Published  | Role                                                                                                                                                                    |
+| --------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clap`          | `4.6.10` | 2026-11-24 | Parser, help/version, error kinds; default features include `color` (pulls `anstream`/`anstyle`). Add `wrap_help` only if wrapping to `COLUMNS` is wanted (see trap 2). |
+| `anstream`      | `1.0.1`  | 2026-12-02 | Only direct terminal stream wrapper, if the Rust code writes its own styled output; otherwise transitive through clap.                                                  |
+| `anstyle`       | `1.0.15` | 2026-12-02 | Style values for any direct styled output and for `clap::Command::styles`; transitive through clap.                                                                     |
+| `terminal_size` | `0.4.4`  | 2026-03-23 | Terminal width probe for the width resolver (also transitive via clap's `wrap_help`).                                                                                   |
+| `unicode-width` | `0.2.3`  | 2026-10-28 | Display width for `presentation._width` and for padding/wrapping of product pages.                                                                                      |
 
 Recommended dependency shape in `rust/crates/cli/Cargo.toml`:
 
@@ -52,13 +52,13 @@ unicode-width = "=0.2.3"
   `owo-colors`' own detection.
 - No `console`, no `comfy-table`, no `rich`-style layout crate. The product's own pages
   (`presentation.py`) are plain text with a 12-column label layout, not tables or
-  panels. The only table/panel output in the original is cyclopts' `help_format="rich"`
+  panels. The only table/panel output in the original is Cyclopts' `help_format="rich"`
   help, which is owned by the CLI/help layer.
 
 **Confirmation of ADR-005:** `anstream` is the right replacement for rich's stream
 handling (TTY detection, color stripping, color choice). `owo-colors` is not needed as a
 direct dependency: the original uses no rich color markup of its own, only the styles
-cyclopts applies to help/version/error text, which clap styles through `anstyle` +
+Cyclopts applies to help/version/error text, which clap styles through `anstyle` +
 `anstream`. Keeping `owo-colors` would introduce a second, differently-behaving color
 detection policy (see trap 1).
 
@@ -67,9 +67,9 @@ detection policy (see trap 1).
 Rich is imported in exactly one place: `cli/application.py`.
 
 - `from rich.console import Console`
-- `Console()` passed as `console=` to the cyclopts app, and `Console(stderr=True)` as
+- `Console()` passed as `console=` to the Cyclopts app, and `Console(stderr=True)` as
   `error_console=`.
-- `App(..., help_format="rich")` (cyclopts 5.8.1). This is the only rich rendering
+- `App(..., help_format="rich")` (Cyclopts 5.8.1). This is the only rich rendering
   actually exercised: help and version output.
 - `print_error=False`, `exit_on_error=False`, `result_action="return_value"`. Errors
   raise `CycloptsError` and are caught by `main()`, which renders the product's own
@@ -82,21 +82,21 @@ Rich is imported in exactly one place: `cli/application.py`.
   printed to stderr with flush only when not `--json`.
 - `cli/outcome.py` and `cli/options.py` use no rich.
 
-Features exercised by `help_format="rich"` (verified from cyclopts `v5.8.1` and rich
+Features exercised by `help_format="rich"` (verified from Cyclopts `v5.8.1` and rich
 15.0.0):
 
-| rich feature | How it is used |
-| --- | --- |
-| Console streams | `Console()` (stdout) and `Console(stderr=True)`; help/version on stdout, parse errors on stderr. |
-| Width detection | rich `Console.size`: explicit `_width`/`_height`, else dumb-terminal 80x25, else `os.get_terminal_size` probing stdin, stdout, stderr (Unix), else `COLUMNS`/`LINES` env if `isdigit()`, else 80x25. `COLUMNS` overrides a detected terminal size. |
-| Terminal detection | rich `is_terminal`: `TTY_COMPATIBLE` (`"0"`/`"1"`), then `FORCE_COLOR` (present non-empty = true, empty = false), else `file.isatty()`. |
-| Color system | None if not terminal or dumb (`TERM` in `dumb`/`unknown`); else `COLORTERM` `truecolor`/`24bit` = TRUECOLOR, else `TERM` suffix mapping, default STANDARD. `NO_COLOR` non-empty strips color from segments. rich has no `CLICOLOR`/`CLICOLOR_FORCE` handling. |
-| Markup | `markup=True` by default, but cyclopts passes `Text` objects to rich, and presentation uses plain `print()`. Brackets such as `[required]`, `[default: 8792]`, `[default: 30.0]` and user error text are literal. |
-| Styles | Usage line bold (`cyclopts.usage`); panel border `ROUNDED`, padding `(0,1)`, `expand=True`, title `Commands`/`Parameters`, `border_style "none"`; table `padding (0,2,0,0)`, no header; name column cyan, max width `ceil(console.width * 0.35)` (28 at 80); metadata styles `required_marker` red bold, `default`/`choices`/`env_var` gray58, `required` red. |
-| Tables | Borderless table inside the panel: optional `*` column for required options, name column, description column with overflow fold. |
-| Panels | Rounded box around the help table (`╭─ Commands ─...─╮` etc., UTF-8 box drawing). |
-| Wrapping | Description column wraps/folds to the remaining width; recorded at `COLUMNS=80`. |
-| Stderr vs stdout | Help and version stdout; parse errors stderr (exit 2); product failure pages and failure JSON stderr; success pages and success JSON stdout; doctor failure exit 1 with page on stdout. |
+| rich feature       | How it is used                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Console streams    | `Console()` (stdout) and `Console(stderr=True)`; help/version on stdout, parse errors on stderr.                                                                                                                                                                                                                                                               |
+| Width detection    | rich `Console.size`: explicit `_width`/`_height`, else dumb-terminal 80x25, else `os.get_terminal_size` probing stdin, stdout, stderr (Unix), else `COLUMNS`/`LINES` env if `isdigit()`, else 80x25. `COLUMNS` overrides a detected terminal size.                                                                                                             |
+| Terminal detection | rich `is_terminal`: `TTY_COMPATIBLE` (`"0"`/`"1"`), then `FORCE_COLOR` (present non-empty = true, empty = false), else `file.isatty()`.                                                                                                                                                                                                                        |
+| Color system       | None if not terminal or dumb (`TERM` in `dumb`/`unknown`); else `COLORTERM` `truecolor`/`24bit` = TRUECOLOR, else `TERM` suffix mapping, default STANDARD. `NO_COLOR` non-empty strips color from segments. rich has no `CLICOLOR`/`CLICOLOR_FORCE` handling.                                                                                                  |
+| Markup             | `markup=True` by default, but Cyclopts passes `Text` objects to rich, and presentation uses plain `print()`. Brackets such as `[required]`, `[default: 8792]`, `[default: 30.0]` and user error text are literal.                                                                                                                                              |
+| Styles             | Usage line bold (`cyclopts.usage`); panel border `ROUNDED`, padding `(0,1)`, `expand=True`, title `Commands`/`Parameters`, `border_style "none"`; table `padding (0,2,0,0)`, no header; name column cyan, max width `ceil(console.width * 0.35)` (28 at 80); metadata styles `required_marker` red bold, `default`/`choices`/`env_var` gray58, `required` red. |
+| Tables             | Borderless table inside the panel: optional `*` column for required options, name column, description column with overflow fold.                                                                                                                                                                                                                               |
+| Panels             | Rounded box around the help table (`╭─ Commands ─...─╮` etc., UTF-8 box drawing).                                                                                                                                                                                                                                                                              |
+| Wrapping           | Description column wraps/folds to the remaining width; recorded at `COLUMNS=80`.                                                                                                                                                                                                                                                                               |
+| Stderr vs stdout   | Help and version stdout; parse errors stderr (exit 2); product failure pages and failure JSON stderr; success pages and success JSON stdout; doctor failure exit 1 with page on stdout.                                                                                                                                                                        |
 
 Recorded CLI cases: 34 cases, all captured with `COLUMNS=80`, no TTY, and no ANSI
 escape bytes in any stdout/stderr fixture. Help outputs (`help`, `help-short`, no-args)
@@ -107,33 +107,33 @@ parse errors exit 2 with the `Action required` page on stderr.
 
 ## Alternatives compared
 
-| Crate (latest stable) | Last release | What it offers | Why it falls short here |
-| --- | --- | --- | --- |
-| **`anstream` 1.0.1 + `anstyle` 1.0.15** | 2026-12-02 | `AutoStream` chooses color per stream using the standard policy (`NO_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR=0`, TTY + `TERM` + `CI`); `StripStream` removes ANSI when color is off; `anstyle` provides style values. Used by clap itself. | Selected. Its policy differs from rich's (trap 1), so the product must document and test one policy. |
-| **`owo-colors` 4.4.2** (+ `supports-color` 3.0.2) | 2026-11-28 | Compile-time style macros (`OwoColorize`); optional `supports-colors` feature adds `if_supports_color` with its own detection. | Emits ANSI unconditionally unless `if_supports_color`/`set_override` is used. Its detection (`supports-color` 3.x) checks `FORCE_COLOR` first, then `CLICOLOR_FORCE`, then `NO_COLOR` (value `"0"` allowed), `TERM=dumb`, TTY, `IGNORE_IS_TERMINAL`, `COLORTERM`/`TERM_PROGRAM`/`TERM`/`CLICOLOR`/`CI` — a third precedence order different from both rich and anstream. Adds two `supports-color` major versions (2.x and 3.x) for a product whose own output has no styles. |
-| **`console` 0.16.8** | 2026-12-07 | `Term::stdout/stderr`, `Style`, `measure_text_width`, `strip_ansi_codes`, `is_term`, `size()`. | A second TTY/color engine alongside clap's anstream. Its color rule is `isatty && NO_COLOR` (any value, including empty, disables) `&& TERM != dumb`, with `CLICOLOR`/`CLICOLOR_FORCE` applied separately; `size()` uses ioctl on that terminal and ignores `COLUMNS`, defaulting to 80. No panel/table layout. |
-| **`comfy-table` 8.0.1** | 2026-09-25 | Table layout with presets including `UTF8_FULL.with_rounded_corners()`, dynamic arrangement. | The product has no data tables; the only table is help, which clap owns. Default `tty` feature pulls `crossterm` (README notes an unsafe ioctl in a dependency); `width()` uses `crossterm::terminal::size()` on stdout/stderr only when it is a TTY, with no `COLUMNS` fallback; no `NO_COLOR`/`CLICOLOR` policy; upstream README says the project is in feature freeze and looking for a maintainer. |
-| **clap 4.6.10 built-in styling/help** | 2026-11-24 | `Command::styles`, `help_template`, `wrap_help` (`terminal_size` then `COLUMNS`/`LINES` fallback), help on stdout, errors on stderr with exit 2. | Selected for parsing, styling and metadata. Its default layout is plain `Usage:`/`Commands:`/`Options:` with no box drawing or `*` column, and `--version` prints `name version` unless overridden; see traps 2 and 3. |
-| Hand-written ANSI/width code | — | No dependency. | Re-implements TTY detection, color precedence, width probing and stripping; more code and tests than using clap's anstream stack. |
+| Crate (latest stable)                             | Last release | What it offers                                                                                                                                                                                                                         | Why it falls short here                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`anstream` 1.0.1 + `anstyle` 1.0.15**           | 2026-12-02   | `AutoStream` chooses color per stream using the standard policy (`NO_COLOR`, `CLICOLOR_FORCE`, `CLICOLOR=0`, TTY + `TERM` + `CI`); `StripStream` removes ANSI when color is off; `anstyle` provides style values. Used by clap itself. | Selected. Its policy differs from rich's (trap 1), so the product must document and test one policy.                                                                                                                                                                                                                                                                                                                                                                          |
+| **`owo-colors` 4.4.2** (+ `supports-color` 3.0.2) | 2026-11-28   | Compile-time style macros (`OwoColorize`); optional `supports-colors` feature adds `if_supports_color` with its own detection.                                                                                                         | Emits ANSI unconditionally unless `if_supports_color`/`set_override` is used. Its detection (`supports-color` 3.x) checks `FORCE_COLOR` first, then `CLICOLOR_FORCE`, then `NO_COLOR` (value `"0"` allowed), `TERM=dumb`, TTY, `IGNORE_IS_TERMINAL`, `COLORTERM`/`TERM_PROGRAM`/`TERM`/`CLICOLOR`/`CI` — a third precedence order different from both rich and anstream. Adds two `supports-color` major versions (2.x and 3.x) for a product whose own output has no styles. |
+| **`console` 0.16.8**                              | 2026-12-07   | `Term::stdout/stderr`, `Style`, `measure_text_width`, `strip_ansi_codes`, `is_term`, `size()`.                                                                                                                                         | A second TTY/color engine alongside clap's anstream. Its color rule is `isatty && NO_COLOR` (any value, including empty, disables) `&& TERM != dumb`, with `CLICOLOR`/`CLICOLOR_FORCE` applied separately; `size()` uses ioctl on that terminal and ignores `COLUMNS`, defaulting to 80. No panel/table layout.                                                                                                                                                               |
+| **`comfy-table` 8.0.1**                           | 2026-09-25   | Table layout with presets including `UTF8_FULL.with_rounded_corners()`, dynamic arrangement.                                                                                                                                           | The product has no data tables; the only table is help, which clap owns. Default `tty` feature pulls `crossterm` (README notes an unsafe ioctl in a dependency); `width()` uses `crossterm::terminal::size()` on stdout/stderr only when it is a TTY, with no `COLUMNS` fallback; no `NO_COLOR`/`CLICOLOR` policy; upstream README says the project is in feature freeze and looking for a maintainer.                                                                        |
+| **clap 4.6.10 built-in styling/help**             | 2026-11-24   | `Command::styles`, `help_template`, `wrap_help` (`terminal_size` then `COLUMNS`/`LINES` fallback), help on stdout, errors on stderr with exit 2.                                                                                       | Selected for parsing, styling and metadata. Its default layout is plain `Usage:`/`Commands:`/`Options:` with no box drawing or `*` column, and `--version` prints `name version` unless overridden; see traps 2 and 3.                                                                                                                                                                                                                                                        |
+| Hand-written ANSI/width code                      | —            | No dependency.                                                                                                                                                                                                                         | Re-implements TTY detection, color precedence, width probing and stripping; more code and tests than using clap's anstream stack.                                                                                                                                                                                                                                                                                                                                             |
 
 ## Mapping: rich feature to Rust approach
 
-| Original feature | Rust approach |
-| --- | --- |
-| `Console()` stdout, `Console(stderr=True)` stderr | clap writes help/version to stdout and errors to stderr; product pages use `stdout`/`stderr` locks wrapped in `anstream::AutoStream` only if styled output is added. Never route product pages through clap's colorizer. |
-| `help_format="rich"` panel + table | clap's command model with original `about`/`help` strings, or a small custom renderer over clap's `Command` if the recorded rich layout must be reproduced byte-for-byte. See trap 2 for the width policy. |
-| Styles (`cyan` names, `red bold` required marker, `gray58` defaults, bold usage) | `anstyle::Style` values via `clap::Command::styles` (or the custom renderer). Colors are emitted only when `anstream`'s choice is `Always`; `Never` strips them. |
-| Tables | No crate. Product pages are fixed-width label/value rows (`presentation._page`); help table is clap/custom renderer. |
-| Panels (rounded box) | No crate. If reproducing recorded help, draw the box in the help renderer with `unicode-width`; otherwise clap's plain sections. |
-| Wrapping / description fold | clap `wrap_help` for clap help, or own wrapper using `unicode-width`. |
+| Original feature                                                                                          | Rust approach                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Console()` stdout, `Console(stderr=True)` stderr                                                         | clap writes help/version to stdout and errors to stderr; product pages use `stdout`/`stderr` locks wrapped in `anstream::AutoStream` only if styled output is added. Never route product pages through clap's colorizer.                                                  |
+| `help_format="rich"` panel + table                                                                        | clap's command model with original `about`/`help` strings, or a small custom renderer over clap's `Command` if the recorded rich layout must be reproduced byte-for-byte. See trap 2 for the width policy.                                                                |
+| Styles (`cyan` names, `red bold` required marker, `gray58` defaults, bold usage)                          | `anstyle::Style` values via `clap::Command::styles` (or the custom renderer). Colors are emitted only when `anstream`'s choice is `Always`; `Never` strips them.                                                                                                          |
+| Tables                                                                                                    | No crate. Product pages are fixed-width label/value rows (`presentation._page`); help table is clap/custom renderer.                                                                                                                                                      |
+| Panels (rounded box)                                                                                      | No crate. If reproducing recorded help, draw the box in the help renderer with `unicode-width`; otherwise clap's plain sections.                                                                                                                                          |
+| Wrapping / description fold                                                                               | clap `wrap_help` for clap help, or own wrapper using `unicode-width`.                                                                                                                                                                                                     |
 | Width detection (`COLUMNS` wins over terminal size, probes stdin/stdout/stderr, default 80, dumb = 80x25) | A single resolver: explicit override if set; else `COLUMNS` if `isdigit()`; else `terminal_size::terminal_size()` (stdout, stderr, stdin via rustix ioctl); else 80. Note clap's `wrap_help` order is terminal size first, then `COLUMNS` fallback, default 100 (trap 2). |
-| Terminal detection (`TTY_COMPATIBLE`, `FORCE_COLOR`, `isatty`) | `anstream::AutoStream` (`ColorChoice::Auto`) or `anstream::ColorChoice::global()`; do not hand-roll `isatty`. |
-| Color env (`NO_COLOR`, `FORCE_COLOR`, `COLORTERM`, `TERM`) | `anstream` policy (`NO_COLOR` > `CLICOLOR_FORCE` > `CLICOLOR=0` > TTY && (`TERM` set and not `dumb`, or `CLICOLOR`, or `CI`)); rich's `FORCE_COLOR`/`TTY_COMPATIBLE` and `COLORTERM` truecolor rules are not replicated unless the owner requires them (trap 1). |
-| Markup parsing | None. All product strings are plain text; `[required]`, `[default: ...]` and user-supplied messages are literal. Do not enable any markup parser on dynamic text. |
-| `presentation._width` (East Asian F/W = 2) | `unicode-width` 0.2.3 (`UnicodeWidthStr::width` / `UnicodeWidthChar::width`). F/W and ambiguous widths match; combining marks and control characters differ (trap 5). |
-| Version output | `Command::version` prints `name version` by default; recorded `version.stdout` is the bare `8.0.11`. Use a custom `--version` handler or `disable_version_flag` + explicit arg, and take the value from the runtime identity (`VERSION`), not `CARGO_PKG_VERSION` alone. |
-| Error rendering | clap errors carry `ErrorKind`/`ContextKind`; the product maps them to `outcome.Failure` and renders the plain `Action required` page (or JSON) with exit 2. `--json` detection stays on raw argv as in the original. |
-| Exit codes and streams | Help/version 0 on stdout; parse errors 2 on stderr; doctor failure 1 with page on stdout; product failure 2 on stderr; success 0 on stdout; `pending_handoff_wait` line on stderr with flush only when not `--json`. |
+| Terminal detection (`TTY_COMPATIBLE`, `FORCE_COLOR`, `isatty`)                                            | `anstream::AutoStream` (`ColorChoice::Auto`) or `anstream::ColorChoice::global()`; do not hand-roll `isatty`.                                                                                                                                                             |
+| Color env (`NO_COLOR`, `FORCE_COLOR`, `COLORTERM`, `TERM`)                                                | `anstream` policy (`NO_COLOR` > `CLICOLOR_FORCE` > `CLICOLOR=0` > TTY && (`TERM` set and not `dumb`, or `CLICOLOR`, or `CI`)); rich's `FORCE_COLOR`/`TTY_COMPATIBLE` and `COLORTERM` truecolor rules are not replicated unless the owner requires them (trap 1).          |
+| Markup parsing                                                                                            | None. All product strings are plain text; `[required]`, `[default: ...]` and user-supplied messages are literal. Do not enable any markup parser on dynamic text.                                                                                                         |
+| `presentation._width` (East Asian F/W = 2)                                                                | `unicode-width` 0.2.3 (`UnicodeWidthStr::width` / `UnicodeWidthChar::width`). F/W and ambiguous widths match; combining marks and control characters differ (trap 5).                                                                                                     |
+| Version output                                                                                            | `Command::version` prints `name version` by default; recorded `version.stdout` is the bare `8.0.11`. Use a custom `--version` handler or `disable_version_flag` + explicit arg, and take the value from the runtime identity (`VERSION`), not `CARGO_PKG_VERSION` alone.  |
+| Error rendering                                                                                           | clap errors carry `ErrorKind`/`ContextKind`; the product maps them to `outcome.Failure` and renders the plain `Action required` page (or JSON) with exit 2. `--json` detection stays on raw argv as in the original.                                                      |
+| Exit codes and streams                                                                                    | Help/version 0 on stdout; parse errors 2 on stderr; doctor failure 1 with page on stdout; product failure 2 on stderr; success 0 on stdout; `pending_handoff_wait` line on stderr with flush only when not `--json`.                                                      |
 
 ## Semantic traps
 
@@ -160,7 +160,7 @@ parse errors exit 2 with the `Action required` page on stderr.
    does. If recorded help bytes must match, a small resolver plus the rich-compatible
    renderer is needed; otherwise this is a recorded, intentional help-layout change.
 3. **Markup parsing vs plain text.** rich's `Console` defaults to `markup=True`, but
-   cyclopts passes `Text` and the product's pages use plain `print()`. Bracketed text
+   Cyclopts passes `Text` and the product's pages use plain `print()`. Bracketed text
    such as `[required]`, `[default: 8792]`, `[red]` inside a user path or error message
    is literal in the original. Neither clap nor anstream parses markup (anstream only
    strips ANSI escape sequences when color is off). Never pass dynamic strings through

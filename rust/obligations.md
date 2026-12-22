@@ -15,14 +15,14 @@ declares the 7 public commands and 27 flags read from `cli/application.py` and `
 
 ## Inventory
 
-| Family | Completeness | Listed | Matched by cases | Note |
-| --- | --- | --- | --- | --- |
-| export | complete | 0 | 0 | no exported Python API in scope |
-| command | partial | 7 | 4 (`recover`, `rollback`, `status`, `uninstall`) | 10 sites not enumerated (cyclopts dispatch); `doctor`, `install`, `reload` uncovered |
-| flag | partial | 27 | 0 | declarations from source; detector has no cyclopts parser, so each needs a bound case |
-| route | unknown | 0 | 0 | 4 sites not enumerated (`http.server` routing); needs owner attestation |
-| env | partial | 2 (`HOME`, `USERPROFILE`) | 1 (`HOME`) | 8 sites not enumerated (prefixed names built at runtime); `USERPROFILE` uncovered |
-| error-path | partial | 17 | 0 | 1 module-level `SystemExit`, 9 in `cli/application.py`, 6 in `runtime/config.py`, 1 in `serving/server.py` |
+| Family     | Completeness | Listed                    | Matched by cases                                 | Note                                                                                                       |
+| ---------- | ------------ | ------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| export     | complete     | 0                         | 0                                                | no exported Python API in scope                                                                            |
+| command    | partial      | 7                         | 4 (`recover`, `rollback`, `status`, `uninstall`) | 10 sites not enumerated (Cyclopts dispatch); `doctor`, `install`, `reload` uncovered                       |
+| flag       | partial      | 27                        | 0                                                | declarations from source; detector has no Cyclopts parser, so each needs a bound case                      |
+| route      | unknown      | 0                         | 0                                                | 4 sites not enumerated (`http.server` routing); needs owner attestation                                    |
+| env        | partial      | 2 (`HOME`, `USERPROFILE`) | 1 (`HOME`)                                       | 8 sites not enumerated (prefixed names built at runtime); `USERPROFILE` uncovered                          |
+| error-path | partial      | 17                        | 0                                                | 1 module-level `SystemExit`, 9 in `cli/application.py`, 6 in `runtime/config.py`, 1 in `serving/server.py` |
 
 Recorded sources: 34 CLI cases, 0 HTTP cases, 0 bridged units.
 

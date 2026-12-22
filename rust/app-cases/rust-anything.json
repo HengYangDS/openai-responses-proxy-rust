@@ -1,9 +1,7 @@
 {
   "schema": "rust-anything/app-cases@1",
   "name": "openai-responses-proxy",
-  "run": [
-    "reference/run-original"
-  ],
+  "run": ["reference/run-original"],
   "timeout_secs": 30,
   "recorded": [
     "version",

@@ -367,4 +367,3 @@ does not reuse relay's recorded resolver counters (hyper's connector owns DNS), 
 supervision and inherited listener-fd adoption remain outside this change. The local
 `relay-rs` harness `Cargo.toml` carries the added dependency stack because `sync.sh` copies only
 port sources.
-
