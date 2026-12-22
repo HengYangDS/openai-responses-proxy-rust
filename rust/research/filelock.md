@@ -267,21 +267,21 @@ Accessed 2026-12-20.
 - Python original: `reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py`,
   `lifecycle/context.py`, `runtime/config.py`, `errors.py`, `cli/outcome.py`, `product_identity.py`;
   dependency pin `filelock==4.7.0` in `pyproject.toml`.
-- filelock 4.7.0 on PyPI (released 2026-12-18): https://pypi.org/project/filelock/4.7.0/
-- filelock API reference (stable): https://py-filelock.readthedocs.io/en/stable/api.html
-- filelock changelog: https://github.com/tox-dev/filelock/blob/main/docs/changelog.rst
+- filelock 4.7.0 on PyPI (released 2026-12-18): <https://pypi.org/project/filelock/4.7.0/>
+- filelock API reference (stable): <https://py-filelock.readthedocs.io/en/stable/api.html>
+- filelock changelog: <https://github.com/tox-dev/filelock/blob/main/docs/changelog.rst>
 - filelock source (`main`): `src/filelock/_native/_unix.py`, `src/filelock/_core/_acquire.py`,
   `src/filelock/_core/_lock.py`, `src/filelock/_core/_state.py`, `src/filelock/_filesystem/_files.py`
 - Rust 1.89.0 release announcement (file lock stabilization):
-  https://blog.rust-lang.org/2025/08/07/Rust-1.89.0/
-- `std::fs::File` (`lock`, `try_lock`, `unlock`): https://doc.rust-lang.org/std/fs/struct.File.html
-- `std::fs::TryLockError`: https://doc.rust-lang.org/std/fs/enum.TryLockError.html
+  <https://blog.rust-lang.org/2025/08/07/Rust-1.89.0/>
+- `std::fs::File` (`lock`, `try_lock`, `unlock`): <https://doc.rust-lang.org/std/fs/struct.File.html>
+- `std::fs::TryLockError`: <https://doc.rust-lang.org/std/fs/enum.TryLockError.html>
 - `std` Unix file-lock source (`sys/fs/unix.rs`, 1.100.0 and stable) and `cvt` (`cvt` does not retry
-  `EINTR`): https://doc.rust-lang.org/1.100.0/src/std/sys/fs/unix.rs.html
-- `std` `OpenOptionsExt::mode` default `0o666`: https://doc.rust-lang.org/std/os/unix/fs/trait.OpenOptionsExt.html
-- `flock(2)` Linux man page: https://man7.org/linux/man-pages/man2/flock.2.html
-- `flock(2)` macOS man page: https://keith.github.io/xcode-man-pages/flock.2.html
+  `EINTR`): <https://doc.rust-lang.org/1.100.0/src/std/sys/fs/unix.rs.html>
+- `std` `OpenOptionsExt::mode` default `0o666`: <https://doc.rust-lang.org/std/os/unix/fs/trait.OpenOptionsExt.html>
+- `flock(2)` Linux man page: <https://man7.org/linux/man-pages/man2/flock.2.html>
+- `flock(2)` macOS man page: <https://keith.github.io/xcode-man-pages/flock.2.html>
 - XNU `sys_flock` (`fp->fp_glob` owner):
-  https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_descrip.c
+  <https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_descrip.c>
 - crates.io / docs.rs: `fs2` 0.4.3, `fs4` 1.1.1, `fd-lock` 4.0.4, `rustix` 1.1.6, `libc` 0.2.192;
   GitHub API metadata for `danburkert/fs2-rs`, `al8n/fs4`, `yoshuawuyts/fd-lock`

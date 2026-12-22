@@ -154,7 +154,7 @@ is handled rather than unwrapped, and the TLS config has empty ALPN.
   rustls-webpki rejects partial wildcards, rejects multiple wildcards, requires `*` to be the
   whole leftmost label, and requires at least two labels after `*` (`*.example.com` is valid,
   `*.com` is not).
-- **IP literals are real here:** `relay/addressing.py` accepts `https://` to IPv4 and IPv6
+- **IP literals are real here:** `relay/addressing.py` accepts `<https://`> to IPv4 and IPv6
   literals, so IP SAN verification and SNI suppression are exercised by valid inputs.
 - **macOS IP matching:** the Apple backend converts the server name to a string and passes it to
   `SecPolicy::create_ssl`; the source comment says IP addresses are converted to name strings to
@@ -289,41 +289,41 @@ is handled rather than unwrapped, and the TLS config has empty ALPN.
 Read 2026-12-20:
 
 - Python `ssl` documentation, `create_default_context`, `PROTOCOL_TLS_CLIENT`, `server_hostname`,
-  verify flags: https://docs.python.org/3/library/ssl.html
+  verify flags: <https://docs.python.org/3/library/ssl.html>
 - Python `http.client` documentation, ALPN with and without a custom context:
-  https://docs.python.org/3/library/http.client.html
+  <https://docs.python.org/3/library/http.client.html>
 - CPython `Modules/_ssl.c`, `X509_VERIFY_PARAM_set1_host` and `set1_ip`:
-  https://raw.githubusercontent.com/python/cpython/main/Modules/_ssl.c
+  <https://raw.githubusercontent.com/python/cpython/main/Modules/_ssl.c>
 - OpenSSL `X509_check_host` manual:
-  https://raw.githubusercontent.com/openssl/openssl/master/doc/man3/X509_check_host.pod
+  <https://raw.githubusercontent.com/openssl/openssl/master/doc/man3/X509_check_host.pod>
 - certifi on PyPI (latest 2026.11.20, Mozilla CA bundle, portability rationale):
-  https://pypi.org/project/certifi/
-- rustls 0.23.49 crate docs and crates.io metadata: https://docs.rs/rustls/0.23.49/rustls/ ,
-  https://crates.io/api/v1/crates/rustls
+  <https://pypi.org/project/certifi/>
+- rustls 0.23.49 crate docs and crates.io metadata: <https://docs.rs/rustls/0.23.49/rustls/> ,
+  <https://crates.io/api/v1/crates/rustls>
 - rustls-platform-verifier 0.7.1 docs, README, Apple and Linux sources:
-  https://docs.rs/rustls-platform-verifier/0.7.1/rustls_platform_verifier/ ,
-  https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/README.md ,
-  https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/rustls-platform-verifier/src/verification/apple.rs ,
-  https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/rustls-platform-verifier/src/verification/others.rs
+  <https://docs.rs/rustls-platform-verifier/0.7.1/rustls_platform_verifier/> ,
+  <https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/README.md> ,
+  <https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/rustls-platform-verifier/src/verification/apple.rs> ,
+  <https://raw.githubusercontent.com/rustls/rustls-platform-verifier/main/rustls-platform-verifier/src/verification/others.rs>
 - rustls-native-certs 0.8.5 docs and source:
-  https://docs.rs/rustls-native-certs/0.8.5/rustls_native_certs/ ,
-  https://raw.githubusercontent.com/rustls/rustls-native-certs/main/src/lib.rs
+  <https://docs.rs/rustls-native-certs/0.8.5/rustls_native_certs/> ,
+  <https://raw.githubusercontent.com/rustls/rustls-native-certs/main/src/lib.rs>
 - webpki-roots 1.0.12 and webpki-root-certs 1.0.12:
-  https://docs.rs/webpki-roots/1.0.12/webpki_roots/ ,
-  https://docs.rs/webpki-root-certs/1.0.12/webpki_root_certs/
+  <https://docs.rs/webpki-roots/1.0.12/webpki_roots/> ,
+  <https://docs.rs/webpki-root-certs/1.0.12/webpki_root_certs/>
 - rustls-webpki DNS and IP name matching:
-  https://raw.githubusercontent.com/rustls/webpki/main/src/subject_name/dns_name.rs
-- rustls-pki-types `ServerName`: https://docs.rs/rustls-pki-types/latest/rustls_pki_types/enum.ServerName.html
+  <https://raw.githubusercontent.com/rustls/webpki/main/src/subject_name/dns_name.rs>
+- rustls-pki-types `ServerName`: <https://docs.rs/rustls-pki-types/latest/rustls_pki_types/enum.ServerName.html>
 - hyper-rustls 0.27.11 features, traits, builder and connector sources:
-  https://docs.rs/crate/hyper-rustls/0.27.11/features ,
-  https://docs.rs/hyper-rustls/0.27.11/hyper_rustls/trait.ConfigBuilderExt.html ,
-  https://docs.rs/hyper-rustls/0.27.11/hyper_rustls/struct.HttpsConnectorBuilder.html ,
-  https://docs.rs/hyper-rustls/0.27.11/src/hyper_rustls/connector/builder.rs.html
+  <https://docs.rs/crate/hyper-rustls/0.27.11/features> ,
+  <https://docs.rs/hyper-rustls/0.27.11/hyper_rustls/trait.ConfigBuilderExt.html> ,
+  <https://docs.rs/hyper-rustls/0.27.11/hyper_rustls/struct.HttpsConnectorBuilder.html> ,
+  <https://docs.rs/hyper-rustls/0.27.11/src/hyper_rustls/connector/builder.rs.html>
 - hyper 1.13.1 client HTTP/1 builder:
-  https://docs.rs/hyper/1.13.1/hyper/client/conn/http1/struct.Builder.html
+  <https://docs.rs/hyper/1.13.1/hyper/client/conn/http1/struct.Builder.html>
 - hyper-util 0.1.22 legacy client builder and `HttpConnector`:
-  https://docs.rs/hyper-util/0.1.22/hyper_util/client/legacy/struct.Builder.html ,
-  https://docs.rs/hyper-util/0.1.22/hyper_util/client/legacy/connect/struct.HttpConnector.html
+  <https://docs.rs/hyper-util/0.1.22/hyper_util/client/legacy/struct.Builder.html> ,
+  <https://docs.rs/hyper-util/0.1.22/hyper_util/client/legacy/connect/struct.HttpConnector.html>
 - reqwest 0.13.5 features and dependencies:
-  https://docs.rs/crate/reqwest/0.13.5/features ,
-  https://crates.io/api/v1/crates/reqwest/0.13.5/dependencies
+  <https://docs.rs/crate/reqwest/0.13.5/features> ,
+  <https://crates.io/api/v1/crates/reqwest/0.13.5/dependencies>
