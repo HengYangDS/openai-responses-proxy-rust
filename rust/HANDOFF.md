@@ -85,9 +85,10 @@ warnings`, and `cargo test --workspace --locked` pass (88 tests in 15 suites).
   `bin/extra` instead of `release-asset-receipt.json` and the `current_inventory` success input
   is replaced by the Rust unit test `current_inventory_unions_manifest_files_with_owned_metadata`
   (ADR-013).
-- Obligations: `rust-anything obligations . --check` lists 54 blocking entries (49 with no
-  recorded case, plus 5 families the ledger cannot prove complete). `rust/obligations.md` records
-  the inventory; the owner's bind, attest and waive decisions are still open.
+- Task 9.3 is done: `rust-anything obligations . --check` exits 0 with no blocking entries.
+  27 obligations are bound to recorded CLI cases in `rust/obligations-bindings.toml`; 22 are
+  waived under ADR-017..023; the `command`, `flag`, `route`, `env`, and `error-path` families
+  are attested under ADR-024..028. `rust/obligations.md` records the inventory and decisions.
 
 ## Proof status
 
@@ -110,15 +111,13 @@ warnings`, and `cargo test --workspace --locked` pass (88 tests in 15 suites).
   Rust listener transport, with catalog JSON, responses JSON, SSE, and 503 error-body relay
   covered by the loopback integration test (ADR-016); watchdog and inherited-fd handoff remain
   outside this proof.
-- Task 9.3 is blocked on owner decisions: `rust-anything obligations . --check` lists 49
-  uncovered obligations plus 5 incomplete families (`command`, `flag`, `route`, `env`,
-  `error-path`). No bindings, attestations, or waivers were written.
+- Task 9.3 is done: `rust-anything obligations . --check` exits 0 with empty blocking lists;
+  27 bindings, 22 waivers, and 5 family attestations are recorded in
+  `rust/obligations-bindings.toml` and `rust/DECISIONS.md` (ADR-017..028).
 
 ## Next
 
-- Resolve task 9.3 owner decisions (bind, attest, or waive the listed obligations).
-- Clear the active OpenSpec change ambiguity before running repository-wide
-  `ethos prove --execute`.
+- Run `ethos prove --execute` on the next head after any record change, then land and publish.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits

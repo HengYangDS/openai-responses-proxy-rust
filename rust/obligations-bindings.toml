@@ -1,0 +1,134 @@
+[[bind]]
+obligation = "command:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#doctor"
+cases = ["cli:doctor-not-installed"]
+reason = "recorded CLI case parses and dispatches this command; the obligations evidence reader skipped it only because it is help or non-zero exit"
+
+[[bind]]
+obligation = "command:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#install"
+cases = ["cli:install-missing-asset"]
+reason = "recorded CLI case parses and dispatches this command; the obligations evidence reader skipped it only because it is help or non-zero exit"
+
+[[bind]]
+obligation = "command:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#reload"
+cases = ["cli:reload-json-not-installed"]
+reason = "recorded CLI case parses and dispatches this command; the obligations evidence reader skipped it only because it is help or non-zero exit"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--help"
+cases = ["cli:help"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#-h"
+cases = ["cli:help-short"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--version"
+cases = ["cli:version"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#doctor/--json"
+cases = ["cli:doctor-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#doctor/--port"
+cases = ["cli:doctor-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#install/--json"
+cases = ["cli:install-json-missing-asset"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#install/--port"
+cases = ["cli:install-json-missing-asset"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#install/--trust-anchor"
+cases = ["cli:install-json-missing-asset"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#install/--timeout-seconds"
+cases = ["cli:install-json-timeout"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#recover/--json"
+cases = ["cli:recover-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#recover/--port"
+cases = ["cli:recover-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#reload/--json"
+cases = ["cli:reload-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#reload/--port"
+cases = ["cli:reload-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#reload/--timeout-seconds"
+cases = ["cli:reload-json-timeout"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#rollback/--json"
+cases = ["cli:rollback-json-invalid-release"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#rollback/--port"
+cases = ["cli:rollback-json-invalid-release"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#rollback/--to-release"
+cases = ["cli:rollback-json-invalid-release"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#rollback/--timeout-seconds"
+cases = ["cli:rollback-json-timeout"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#status/--json"
+cases = ["cli:status-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#status/--port"
+cases = ["cli:status-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#uninstall/--json"
+cases = ["cli:uninstall-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#uninstall/--port"
+cases = ["cli:uninstall-json-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#uninstall/--purge"
+cases = ["cli:uninstall-json-purge-not-installed"]
+reason = "recorded CLI case includes this flag on its command line and exercises its parsing path"
+
+[[bind]]
+obligation = "error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#(module):raise SystemExit(main())"
+cases = ["cli:status-not-installed"]
+reason = "recorded CLI case enters the executable module boundary and leaves through SystemExit(main())"

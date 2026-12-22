@@ -367,3 +367,87 @@ does not reuse relay's recorded resolver counters (hyper's connector owns DNS), 
 supervision and inherited listener-fd adoption remain outside this change. The local
 `relay-rs` harness `Cargo.toml` carries the added dependency stack because `sync.sh` copies only
 port sources.
+
+## ADR-017: Waive 4 obligations
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 4 obligations: `flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-handoff-child`, `flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-listener`, `flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-prewarm`, `flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-watchdog`
+Decision: waived, because Internal service-mode flags are intercepted before the CLI grammar and are not recorded as CLI app cases; listener and handoff modes are covered by workspace loopback tests, while watchdog remains outside the current composition boundary (ADR-014, ADR-015).
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-018: Waive 1 obligation
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 1 obligation: `env:USERPROFILE`
+Decision: waived, because The product targets macOS and Linux; the Windows USERPROFILE home fallback is not exercised by a recorded CLI app case.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-019: Waive 2 obligations
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 2 obligations: `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_acquire_lifecycle_lock:raise errors.InstallError("lifecycle mutation is already in `, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_acquire_lifecycle_lock:raise errors.InstallError("lifecycle mutation lock is unavai`
+Decision: waived, because Lifecycle lock contention is outside the recorded CLI app cases; full install and reload mutations remain outside the current CLI port boundary (ADR-014).
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-020: Waive 6 obligations
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 6 obligations: `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_path_argument:raise TypeError(f"{name} must be a path")`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_port_argument:raise TypeError("port must be an integer")`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_progress_argument:raise TypeError("progress must be a boolean")`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_purge_argument:raise TypeError("purge must be a boolean")`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_timeout_argument:raise TypeError("timeout_seconds must be numeric")`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#dispatch:raise TypeError("to_release must be a string")`
+Decision: waived, because Cyclopts validates these typed arguments before dispatch; these Python defensive type guards are not reachable through a recorded CLI command line.
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-021: Waive 1 obligation
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 1 obligation: `error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#dispatch:raise ValueError(f"{command} is not implemented")`
+Decision: waived, because All seven declared public commands dispatch in the Rust CLI; the original raises this only for an undeclared command rejected by Cyclopts before dispatch.
+Consequences: `app lift` no longer stops on it, and nothing proves the lifted program reproduces it; delete the entry from the decisions file to make it block again
+
+## ADR-022: Waive 6 obligations
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 6 obligations: `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min~2`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min~3`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError( f"{name} must be a finite number i`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError(f"{name} must be a finite number in`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError(f"{name} must be a finite number in~2`
+Decision: waived, because Runtime configuration validation errors are not exercised by recorded CLI app cases; the Rust config loader is covered by workspace unit tests.
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-023: Waive 2 obligations
+
+Status: accepted (2026-12-22)
+Context: no recorded case exercises 2 obligations: `error:reference/openai-responses-proxy/src/openai_responses_proxy/serving/server.py#Handler.handle_one_request:raise`, `error:reference/openai-responses-proxy/src/openai_responses_proxy/serving/server.py#Handler.handle_one_request:raise~2`
+Decision: waived, because HTTP handler failures are not in the CLI app-case registry; the server handler boundary is covered by workspace loopback integration tests and the isolated server HTTP recording.
+Consequences: `app lift` no longer stops on them, and nothing proves the lifted program reproduces them; delete the entry from the decisions file to make them block again
+
+## ADR-024: Attest 1 family: command
+
+Status: accepted (2026-12-22)
+Context: the ledger cannot prove this family complete (`command`: partial, 7 listed, 10 not listed)
+Decision: attested by a person, because The seven public commands are declared in obligations-source.toml and implemented in the Rust CLI; Cyclopts dispatch sites cannot be enumerated by the detector, and each command is matched by a recorded case or explicitly bound.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-025: Attest 1 family: flag
+
+Status: accepted (2026-12-22)
+Context: the ledger cannot prove this family complete (`flag`: partial, 27 listed, 10 not listed)
+Decision: attested by a person, because All 27 flags are declared in obligations-source.toml; the detector cannot parse Cyclopts declarations, and each flag is bound to a recorded CLI case or explicitly waived.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-026: Attest 1 family: route
+
+Status: accepted (2026-12-22)
+Context: the ledger cannot prove this family complete (`route`: unknown, 0 listed, 4 not listed)
+Decision: attested by a person, because The http.server route sites cannot be enumerated by the detector; the implemented routes are GET /healthz, POST /control/handoff, GET /<scheme>/<authority>/<base path>/models, and GET/POST/PUT/PATCH/DELETE /<scheme>/<authority>/<base path>/responses, covered by serving loopback tests and the isolated server HTTP recording.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-027: Attest 1 family: env
+
+Status: accepted (2026-12-22)
+Context: the ledger cannot prove this family complete (`env`: partial, 2 listed, 8 not listed)
+Decision: attested by a person, because The OS reader sees HOME and USERPROFILE; HOME is matched by recorded CLI cases and USERPROFILE is explicitly waived. The OPENAI_RESPONSES_PROXY_ prefixed names are built in runtime/config.rs and covered by workspace unit tests.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-028: Attest 1 family: error-path
+
+Status: accepted (2026-12-22)
+Context: the ledger cannot prove this family complete (`error-path`: partial, 18 listed, 0 not listed)
+Decision: attested by a person, because All 18 explicit raise sites are accounted for: the module entrypoint is bound to a recorded CLI case, defensive, lock-contention, runtime-config and server-handler raises are explicitly waived with reasons.
+Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed

@@ -4,3 +4,95 @@ date = "2026-12-21"
 reason = "the Rust port spells out the bridge-compatible Python value model and recovery policy"
 unit = "src/openai_responses_proxy/protocol/recovery/"
 max = 4.5
+
+[[waive]]
+adr = "ADR-017"
+date = "2026-12-22"
+reason = "Internal service-mode flags are intercepted before the CLI grammar and are not recorded as CLI app cases; listener and handoff modes are covered by workspace loopback tests, while watchdog remains outside the current composition boundary (ADR-014, ADR-015)."
+items = ["flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-handoff-child", "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-listener", "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-prewarm", "flag:reference/openai-responses-proxy/src/openai_responses_proxy/cli/__main__.py#--internal-watchdog"]
+
+[[waive]]
+adr = "ADR-018"
+date = "2026-12-22"
+reason = "The product targets macOS and Linux; the Windows USERPROFILE home fallback is not exercised by a recorded CLI app case."
+items = ["env:USERPROFILE"]
+
+[[waive]]
+adr = "ADR-019"
+date = "2026-12-22"
+reason = "Lifecycle lock contention is outside the recorded CLI app cases; full install and reload mutations remain outside the current CLI port boundary (ADR-014)."
+items = ['error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_acquire_lifecycle_lock:raise errors.InstallError("lifecycle mutation is already in ', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_acquire_lifecycle_lock:raise errors.InstallError("lifecycle mutation lock is unavai']
+
+[[waive]]
+adr = "ADR-020"
+date = "2026-12-22"
+reason = "Cyclopts validates these typed arguments before dispatch; these Python defensive type guards are not reachable through a recorded CLI command line."
+items = ['error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_path_argument:raise TypeError(f"{name} must be a path")', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_port_argument:raise TypeError("port must be an integer")', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_progress_argument:raise TypeError("progress must be a boolean")', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_purge_argument:raise TypeError("purge must be a boolean")', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#_timeout_argument:raise TypeError("timeout_seconds must be numeric")', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#dispatch:raise TypeError("to_release must be a string")']
+
+[[waive]]
+adr = "ADR-021"
+date = "2026-12-22"
+reason = "All seven declared public commands dispatch in the Rust CLI; the original raises this only for an undeclared command rejected by Cyclopts before dispatch."
+items = ['error:reference/openai-responses-proxy/src/openai_responses_proxy/cli/application.py#dispatch:raise ValueError(f"{command} is not implemented")']
+
+[[waive]]
+adr = "ADR-022"
+date = "2026-12-22"
+reason = "Runtime configuration validation errors are not exercised by recorded CLI app cases; the Rust config loader is covered by workspace unit tests."
+items = ['error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min~2', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_integer:raise ConfigurationError(f"{name} must be an integer in {min~3', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError( f"{name} must be a finite number i', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError(f"{name} must be a finite number in', 'error:reference/openai-responses-proxy/src/openai_responses_proxy/runtime/config.py#_number:raise ConfigurationError(f"{name} must be a finite number in~2']
+
+[[waive]]
+adr = "ADR-023"
+date = "2026-12-22"
+reason = "HTTP handler failures are not in the CLI app-case registry; the server handler boundary is covered by workspace loopback integration tests and the isolated server HTTP recording."
+items = ["error:reference/openai-responses-proxy/src/openai_responses_proxy/serving/server.py#Handler.handle_one_request:raise", "error:reference/openai-responses-proxy/src/openai_responses_proxy/serving/server.py#Handler.handle_one_request:raise~2"]
+
+[[attest]]
+adr = "ADR-024"
+date = "2026-12-22"
+family = "command"
+reason = "The seven public commands are declared in obligations-source.toml and implemented in the Rust CLI; Cyclopts dispatch sites cannot be enumerated by the detector, and each command is matched by a recorded case or explicitly bound."
+state = "partial"
+obligations = 7
+unlisted = 10
+fingerprint = "a97d4339aad8e302"
+
+[[attest]]
+adr = "ADR-025"
+date = "2026-12-22"
+family = "flag"
+reason = "All 27 flags are declared in obligations-source.toml; the detector cannot parse Cyclopts declarations, and each flag is bound to a recorded CLI case or explicitly waived."
+state = "partial"
+obligations = 27
+unlisted = 10
+fingerprint = "6b9b2528a3d5e56b"
+
+[[attest]]
+adr = "ADR-026"
+date = "2026-12-22"
+family = "route"
+reason = "The http.server route sites cannot be enumerated by the detector; the implemented routes are GET /healthz, POST /control/handoff, GET /<scheme>/<authority>/<base path>/models, and GET/POST/PUT/PATCH/DELETE /<scheme>/<authority>/<base path>/responses, covered by serving loopback tests and the isolated server HTTP recording."
+state = "unknown"
+obligations = 0
+unlisted = 4
+fingerprint = "84564c9833870e91"
+
+[[attest]]
+adr = "ADR-027"
+date = "2026-12-22"
+family = "env"
+reason = "The OS reader sees HOME and USERPROFILE; HOME is matched by recorded CLI cases and USERPROFILE is explicitly waived. The OPENAI_RESPONSES_PROXY_ prefixed names are built in runtime/config.rs and covered by workspace unit tests."
+state = "partial"
+obligations = 2
+unlisted = 8
+fingerprint = "4651e4fffa808974"
+
+[[attest]]
+adr = "ADR-028"
+date = "2026-12-22"
+family = "error-path"
+reason = "All 18 explicit raise sites are accounted for: the module entrypoint is bound to a recorded CLI case, defensive, lock-contention, runtime-config and server-handler raises are explicitly waived with reasons."
+state = "partial"
+obligations = 18
+unlisted = 0
+fingerprint = "6db202bc8b35a288"
