@@ -95,9 +95,9 @@ warnings`, and `cargo test --workspace --locked` pass (88 tests in 15 suites).
   cases, and `git ls-files` tracks no Python source (`.py`, `pyproject.toml`, or requirements).
 - Task 9.4 is done for the named gates: `rust-format`, `rust-lint`, and `rust-test` pass through
   the ETHOS host proof and direct workspace commands; `openspec validate rust-rewrite --strict`
-  passes. Repository-wide `ethos prove --execute` is blocked by
-  `openspec_active_change_ambiguous:rust-rewrite,rust-scaffold,screen-surface`; the focused host
-  proof of these gates passes.
+  passes. Repository-wide `ethos prove --execute` passes all 11 gates and issues a proof
+  attestation; the earlier active-change ambiguity is cleared now that `rust-scaffold` is
+  complete and the selected change is explicit.
 - Task 9.1 is done for the listener scope: the pure Rust binary boots `--internal-listener` from
   an isolated installed payload fixture and answers `GET /healthz` and unknown-route 404
   refusals matching the original. Server HTTP cases live under the ignored
