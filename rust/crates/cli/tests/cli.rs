@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -18,6 +18,29 @@ fn binary(arguments: &[&str]) -> std::process::Output {
         .args(arguments)
         .output()
         .expect("binary runs")
+}
+
+struct ListenerGuard(Child);
+
+impl Drop for ListenerGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn spawn_listener(binary: &Path) -> ListenerGuard {
+    ListenerGuard(
+        Command::new(binary)
+            .arg("--internal-listener")
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    )
 }
 
 #[test]
@@ -227,6 +250,7 @@ fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>
                     std::thread::sleep(Duration::from_millis(10));
                     continue;
                 }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             };
             let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
@@ -324,13 +348,8 @@ fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     let port = probe.local_addr().unwrap().port();
     drop(probe);
     let (root, _, _) = installed_fixture(&base, port);
-    let mut child = Command::new(root.join("bin/openai-responses-proxy"))
-        .arg("--internal-listener")
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .spawn()
-        .unwrap();
-    let _ = wait_for_health(port, &mut child);
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy"));
+    let _ = wait_for_health(port, &mut child.0);
     let authority = format!("127.0.0.1:{upstream_port}");
     let catalog_path = format!("/http/{authority}/v1/models");
     let catalog = parse_response(&request_raw(port, "GET", &catalog_path, &[], &[]));
@@ -384,8 +403,7 @@ fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     );
     stop_upstream.store(true, Ordering::SeqCst);
     let seen = upstream_thread.join().unwrap();
-    let _ = child.kill();
-    let _ = child.wait();
+    drop(child);
     let _ = std::fs::remove_dir_all(&base);
     assert_eq!(seen.len(), 4, "{seen:?}");
     assert_eq!(seen[0], "GET /v1/models HTTP/1.1 ");
@@ -424,16 +442,10 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let port = probe.local_addr().unwrap().port();
     drop(probe);
     let (root, _, _) = installed_fixture(&base, port);
-    let mut child = Command::new(root.join("bin/openai-responses-proxy"))
-        .arg("--internal-listener")
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .spawn()
-        .unwrap();
-    let raw = wait_for_health(port, &mut child);
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy"));
+    let raw = wait_for_health(port, &mut child.0);
     let missing = request(port, "/rust-anything-missing");
-    let _ = child.kill();
-    let _ = child.wait();
+    drop(child);
     let _ = std::fs::remove_dir_all(&base);
     assert!(raw.starts_with("HTTP/1.1 200 OK\r\n"), "{raw}");
     assert!(raw.contains("\"handoff_protocol_version\":2"), "{raw}");
