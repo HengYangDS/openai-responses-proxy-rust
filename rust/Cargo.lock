@@ -110,6 +110,7 @@ dependencies = [
  "openai-responses-proxy-runtime",
  "openai-responses-proxy-serving",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

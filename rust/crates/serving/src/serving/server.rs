@@ -337,13 +337,42 @@ impl Handler {
         attrs.insert("headers".to_string(), Value::Object(self.headers.clone()));
         attrs.insert("path".to_string(), Value::String(self.path.clone()));
         attrs.insert("command".to_string(), Value::String(method.to_string()));
+        attrs.insert(
+            openai_responses_proxy_relay::relay::TRANSPORT_ATTR.to_string(),
+            Value::Bool(true),
+        );
         let mut handler_value = json!({"$object": "Handler", "attrs": attrs});
+        openai_responses_proxy_relay::relay::clear_transport_payload();
         let result =
             openai_responses_proxy_relay::relay::relay(&mut handler_value, method.to_string());
-        if let Err(error) = result
-            && !self.response_started
-        {
+        if result.is_ok() {
+            if let Some(payload) = openai_responses_proxy_relay::relay::take_transport_payload() {
+                self.write_transport_payload(payload);
+            }
+        } else if !self.response_started {
+            let error = result.err().unwrap_or_default();
             self.send_error(500, &format!("relay unavailable: {error}"));
+        }
+    }
+
+    fn write_transport_payload(
+        &mut self,
+        payload: openai_responses_proxy_relay::relay::TransportPayload,
+    ) {
+        self.send_response(payload.status);
+        self.send_header("Content-Type", &payload.content_type);
+        if let Some(retry_after) = payload.retry_after.as_deref() {
+            self.send_header("Retry-After", retry_after);
+        }
+        if payload.close {
+            self.send_header("Connection", "close");
+        }
+        self.send_header("Content-Length", &payload.payload.len().to_string());
+        self.end_headers();
+        let _ = self.write_body(&payload.payload);
+        let _ = self.flush();
+        if payload.close {
+            self.close_connection = true;
         }
     }
 

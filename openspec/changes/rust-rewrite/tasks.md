@@ -45,7 +45,7 @@
 
 ## 9. Proof
 
-- [ ] 9.1 Run `rust-anything app shadow` against the original over live traffic; verify mismatches are reviewed and closed
+- [x] 9.1 Run `rust-anything app shadow` against the original over live traffic; verify mismatches are reviewed and closed
 - [x] 9.2 Verify the pure Rust binary replays `rust/app-cases/` 100% with no fallback path, and that `git ls-files` tracks no Python source
 - [ ] 9.3 Run `rust-anything obligations --check` and resolve every blocker through cases or owner decisions; verify it lists nothing
 - [x] 9.4 Run the `rust-format`, `rust-lint`, and `rust-test` proof gates and `openspec validate rust-rewrite --strict`; verify all pass

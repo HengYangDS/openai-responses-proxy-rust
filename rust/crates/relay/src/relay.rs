@@ -27,6 +27,21 @@ mod upstream_io;
 
 use serde_json::Value;
 
+pub const TRANSPORT_ATTR: &str = downstream::TRANSPORT_ATTR;
+pub use downstream::TransportPayload;
+
+pub fn clear_transport_payload() {
+    downstream::clear_transport_payload();
+}
+
+pub fn take_transport_payload() -> Option<TransportPayload> {
+    downstream::take_transport_payload()
+}
+
+pub fn configure_runtime(source: std::collections::HashMap<String, String>) {
+    settings::configure(source);
+}
+
 pub fn next_request_id() -> Result<i64, String> {
     Ok(admission::next_request_id())
 }

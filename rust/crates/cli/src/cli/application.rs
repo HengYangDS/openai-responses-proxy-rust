@@ -2,8 +2,9 @@
 
 use serde_json::{Value, json};
 
+use openai_responses_proxy_lifecycle::lifecycle::runtime_spec;
 use openai_responses_proxy_runtime::{config, identity};
-use openai_responses_proxy_serving::serving::roles;
+use openai_responses_proxy_serving::serving::{entrypoint, roles};
 
 use super::commands::{self, CommandError};
 use super::help;
@@ -250,6 +251,15 @@ fn execute(
     }
 }
 
+fn internal_failure(error: &str) -> (i32, Option<String>, Option<String>) {
+    let message = error
+        .strip_prefix("openai_responses_proxy.errors.InstallError: ")
+        .unwrap_or(error);
+    let failure = Failure::new("lifecycle_error", message, command_line(&["doctor"]));
+    let (stdout, stderr) = failure_text(&failure, false);
+    (failure.exit_code, stdout, stderr)
+}
+
 fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     if arguments.len() != 1 {
         return error_result(
@@ -262,24 +272,42 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     if mode == roles::PREWARM_MODE {
         return (0, None, None);
     }
-    if [
-        roles::LISTENER_MODE,
-        roles::HANDOFF_CHILD_MODE,
-        roles::WATCHDOG_MODE,
-    ]
-    .contains(&mode)
-    {
-        return error_result(
-            "internal service mode is not available",
+    let executable = match roles::current_executable() {
+        Ok(executable) => executable,
+        Err(error) => return internal_failure(&error),
+    };
+    let carrier = match runtime_spec::from_executable(&Value::String(
+        executable.to_string_lossy().into_owned(),
+    )) {
+        Ok(carrier) => carrier,
+        Err(error) => return internal_failure(&error),
+    };
+    let environment = match runtime_spec::environment(&carrier) {
+        Ok(environment) => environment,
+        Err(error) => return internal_failure(&error),
+    };
+    let Value::Object(environment) = environment else {
+        return internal_failure("runtime configuration environment is invalid");
+    };
+    let source: std::collections::HashMap<String, String> = environment
+        .into_iter()
+        .filter_map(|(name, value)| value.as_str().map(|text| (name, text.to_string())))
+        .collect();
+    entrypoint::configure(source);
+    match mode {
+        roles::LISTENER_MODE => (entrypoint::run(false), None, None),
+        roles::HANDOFF_CHILD_MODE => (entrypoint::run(true), None, None),
+        roles::WATCHDOG_MODE => error_result(
+            "internal watchdog mode is not available",
             false,
             &command_line(&["doctor"]),
-        );
+        ),
+        _ => error_result(
+            "unknown internal service mode",
+            false,
+            &command_line(&["doctor"]),
+        ),
     }
-    error_result(
-        "unknown internal service mode",
-        false,
-        &command_line(&["doctor"]),
-    )
 }
 
 pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {

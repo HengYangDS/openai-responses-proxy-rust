@@ -1,5 +1,6 @@
 //! Private listener composition, ported from `serving/entrypoint.py`.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -23,6 +24,24 @@ pub struct Bootstrap {
 }
 
 static PROCESS: LazyLock<Mutex<Option<Bootstrap>>> = LazyLock::new(|| Mutex::new(None));
+static CONFIGURED_SOURCE: LazyLock<Mutex<Option<HashMap<String, String>>>> =
+    LazyLock::new(|| Mutex::new(None));
+
+/// Install the validated native runtime environment at the composition boundary.
+pub fn configure(source: HashMap<String, String>) {
+    relay_api::configure_runtime(source.clone());
+    if let Ok(mut configured) = CONFIGURED_SOURCE.lock() {
+        *configured = Some(source);
+    }
+}
+
+fn environment_source() -> HashMap<String, String> {
+    CONFIGURED_SOURCE
+        .lock()
+        .ok()
+        .and_then(|configured| configured.clone())
+        .unwrap_or_else(|| std::env::vars().collect())
+}
 
 fn log_line(line: &str) {
     use std::io::Write;
@@ -72,17 +91,11 @@ fn selected_committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity
 }
 
 fn state_dir() -> PathBuf {
-    std::env::var_os("OPENAI_RESPONSES_PROXY_STATE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
+    PathBuf::from(runtime_config::state_dir(&environment_source()))
 }
 
-fn listener_port() -> i64 {
-    std::env::var("OPENAI_RESPONSES_PROXY_PORT")
-        .ok()
-        .and_then(|value| value.trim().parse::<i64>().ok())
-        .filter(|port| (1..=65535).contains(port))
-        .unwrap_or(8792)
+fn listener_port(source: &HashMap<String, String>) -> Result<i64, String> {
+    runtime_config::listener_port(source)
 }
 
 fn handoff_context() -> handoff::Context {
@@ -162,8 +175,14 @@ pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
 
 /// Port of `create_server` (`serving/entrypoint.py:140`).
 pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxyServer, String> {
-    let address =
-        address.unwrap_or_else(|| (runtime_config::listener_host().to_string(), listener_port()));
+    let address = match address {
+        Some(address) => address,
+        None => (
+            runtime_config::listener_host().to_string(),
+            listener_port(&environment_source())
+                .map_err(|error| format!("ConfigurationError: {error}"))?,
+        ),
+    };
     ResilientProxyServer::new(address, server_bindings(), true)
 }
 
@@ -186,7 +205,14 @@ pub fn run(handoff_child: bool) -> i32 {
         }
     }
     let host = runtime_config::listener_host();
-    let port = listener_port();
+    let source = environment_source();
+    let port = match listener_port(&source) {
+        Ok(port) => port,
+        Err(_) => {
+            log_line("event=configuration_error exception=ConfigurationError");
+            return 2;
+        }
+    };
     if handoff_child {
         return handoff::run_child(&handoff_context());
     }

@@ -294,3 +294,41 @@ for 951 Python lines); `rust-anything app replay` passes 34/34 app cases. Full l
 mutations, installed-state service/listener status, and internal service modes remain
 incomplete and are explicit boundaries. The local `cli-rs` harness was bridged from a temporary
 source copy with the three `dispatch` overloads renamed and uses the project venv on PATH.
+
+## ADR-015: Server listener composition and transport boundary
+
+Status: accepted (2026-12-22)
+
+Context: Task 9.1 needs `rust-anything app shadow` against the original, but the pure Rust
+binary had bounded internal service modes and the design keeps `rust/app-cases/` as the CLI
+recording. Both the original and the Rust listener refuse to start outside an installed payload
+layout: the executable must resolve under `<root>/bin/openai-responses-proxy`, and the root must
+hold `payload-manifest.json` and `runtime-config.json`. The original's `runtime_spec.activate`
+reads its carrier into the process environment, while Rust 2024 makes `std::env::set_var`
+unsafe and the workspace forbids unsafe code. Relay's ported `downstream.send_payload` also
+still called Python-style handler methods and could not write a response to the Rust server's
+socket.
+
+Decision: Wire `--internal-listener` and `--internal-handoff-child` in the CLI composition
+layer: read and validate the installed runtime carrier through `lifecycle::runtime_spec`, pass
+its projected environment into `serving::entrypoint::configure`, and let the serving entrypoint
+read listener port and state root from that configured source instead of mutating process
+environment; the same source configures relay's proxy log path. Keep `--internal-watchdog` bounded because supervision is still kept in the
+lifecycle harness. Give relay's `send_payload` an explicit Rust transport mode, marked by an
+attribute on the handler value, which records the status, headers and payload on the request
+thread; the serving handler writes that response after relay returns, while the bridge-compatible
+non-marked path keeps its recorded behavior. Keep `rust/app-cases/` as the CLI recording
+(34/34 replay) and put the server HTTP recording under the ignored
+`build/evidence/server-app/`; local staging wrappers under
+`build/evidence/server-staging/` create isolated installed payload fixtures for the original
+(active installed generation copy) and the Rust debug binary, assigning each start its own
+`PORT`. The server recording normalizes only release, 64-hex digests, pid and uptime.
+
+Consequences: The Rust listener boots from an installed fixture, answers `GET /healthz` and
+unknown-route 404 refusals matching the original, replays the server HTTP recording 2/2, and
+passes a loopback integration test in `rust/crates/cli/tests/cli.rs`. `rust-anything app shadow`
+against the isolated original copy matched 2/2 live requests (healthz and an unknown route) with
+0 mismatches; the earlier unknown-route 404→500 mismatch was closed by the transport change.
+Relay's upstream HTTP/TLS transport, streamed response writing, watchdog supervision and
+inherited listener-fd adoption remain outside this proof; data routes still fail before
+upstream. The live original on `127.0.0.1:8792` was never started, stopped or modified.

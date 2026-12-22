@@ -1,5 +1,7 @@
 //! Downstream HTTP framing helpers, ported from `relay/downstream.py`.
 
+use std::cell::RefCell;
+
 use serde_json::{Value, json};
 
 use super::exchange;
@@ -24,6 +26,30 @@ const BODILESS_STATUSES: [i64; 2] = [204, 304];
 pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
 pub const DOWNSTREAM_DEADLINE: &str =
     "openai_responses_proxy.relay.downstream.DownstreamDeadlineError";
+pub const TRANSPORT_ATTR: &str = "$rust_transport";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TransportPayload {
+    pub status: i64,
+    pub payload: Vec<u8>,
+    pub content_type: String,
+    pub retry_after: Option<String>,
+    pub close: bool,
+}
+
+thread_local! {
+    static TRANSPORT_PAYLOAD: RefCell<Option<TransportPayload>> = const { RefCell::new(None) };
+}
+
+pub fn clear_transport_payload() {
+    TRANSPORT_PAYLOAD.with(|slot| {
+        *slot.borrow_mut() = None;
+    });
+}
+
+pub fn take_transport_payload() -> Option<TransportPayload> {
+    TRANSPORT_PAYLOAD.with(|slot| slot.borrow_mut().take())
+}
 
 pub fn call_method_value(object: &Value, name: &str) -> Result<Value, String> {
     let attr = pyobj::get_attr(object, name)?;
@@ -100,7 +126,18 @@ pub fn send_payload(
     retry_after: Option<&str>,
     close: bool,
 ) -> Result<(), String> {
-    let _ = status;
+    if pyobj::has_attr(handler, TRANSPORT_ATTR) {
+        TRANSPORT_PAYLOAD.with(|slot| {
+            *slot.borrow_mut() = Some(TransportPayload {
+                status,
+                payload: payload.to_vec(),
+                content_type: content_type.to_string(),
+                retry_after: retry_after.map(str::to_string),
+                close,
+            });
+        });
+        return Ok(());
+    }
     call_method(handler, "send_response")?;
     handler_send_header(handler, "Content-Type", content_type)?;
     if let Some(retry_after) = retry_after {

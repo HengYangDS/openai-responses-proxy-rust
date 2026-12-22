@@ -1,5 +1,8 @@
 //! Process-local settings owned by the relay, matching the original's defaults.
 
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+
 pub const UPSTREAM_TIMEOUT: f64 = 900.0;
 pub const UPSTREAM_READ_TIMEOUT: f64 = 240.0;
 pub const REQUEST_BODY_MAX_BYTES: i64 = 64 * 1024 * 1024;
@@ -14,8 +17,23 @@ pub const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
 pub const PROXY_LOG_MAX_BYTES: i64 = 4 * 1024 * 1024;
 pub const PROXY_LOG_BACKUP_COUNT: i64 = 3;
 
+static CONFIGURED_SOURCE: LazyLock<Mutex<Option<HashMap<String, String>>>> =
+    LazyLock::new(|| Mutex::new(None));
+
+pub fn configure(source: HashMap<String, String>) {
+    if let Ok(mut configured) = CONFIGURED_SOURCE.lock() {
+        *configured = Some(source);
+    }
+}
+
 fn env_value(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|value| !value.is_empty())
+    let configured = CONFIGURED_SOURCE
+        .lock()
+        .ok()
+        .and_then(|source| source.as_ref().and_then(|map| map.get(name).cloned()));
+    configured
+        .filter(|value| !value.is_empty())
+        .or_else(|| std::env::var(name).ok().filter(|value| !value.is_empty()))
 }
 
 /// The proxy log path, from the product's environment override or its state directory.

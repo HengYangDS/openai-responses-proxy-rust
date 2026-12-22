@@ -12,7 +12,7 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
   repository tracks no Python source. The `rust-anything` harnesses moved to the ignored
   `build/evidence/rust-anything/`, with `sync.sh` regenerating them from the tracked sources.
   The workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D
-warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
+warnings`, and `cargo test --workspace --locked` pass (87 tests in 15 suites).
 - Wave 0 is done: root modules (`rust/crates/runtime`, 192/192 cases), `protocol`
   (`rust/crates/protocol/src/protocol.rs`, 842/842), `protocol/replay`
   (`rust/crates/protocol/src/replay.rs`, 1288/1288). Every gate passed.
@@ -38,11 +38,12 @@ warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
   `serving/`, 345/345 cases, 248 fresh and 150 perturbed held-out inputs, gate passed, 9 Rust
   unit tests). Notes: `spawn_child` delegates process launch to an injected `SpawnProcess`
   capability and the entrypoint leaves it unset until the binary composition layer supplies it
-  (ADR-012); inherited listener fds cannot be adopted without `unsafe`; the entrypoint reads
-  `OPENAI_RESPONSES_PROXY_STATE_HOME` / `OPENAI_RESPONSES_PROXY_PORT` with local fallbacks until
-  runtime configuration is ported; the Rust HTTP server dispatches relay requests to the relay
-  crate's Value-based handler, whose transport writing is not wired yet, so real relayed requests
-  return 500 until that binding is connected; `probe_health` performs a direct loopback HTTP
+  (ADR-012); inherited listener fds cannot be adopted without `unsafe`; the entrypoint now
+  accepts the runtime source configured by the CLI composition layer, with environment
+  fallbacks for direct callers; the Rust HTTP server dispatches relay requests to the relay
+  crate's Value-based handler, and non-stream payloads produced by `send_payload` (route
+  refusals and other bounded errors) now write through the server transport; relayed upstream
+  responses and streaming remain unwired and return 500; `probe_health` performs a direct loopback HTTP
   read; `HandoffChild` checks its process handle instead of psutil process creation time. The
   local `serving-rs` harness was bridged from a temporary copy with `server.Bindings` renamed to
   pass the bridge duplicate-name check, and its recording used the psutil-enabled project venv
@@ -60,8 +61,9 @@ warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
   and input-error paths; full install/reload/rollback/recover/uninstall mutations depend on the
   lifecycle kept modules (artifact, supervision, apply, transaction recovery) and return bounded
   errors beyond the recorded paths, installed status reports an unknown service until native
-  supervision/listener/HTTP are ported, and internal listener/handoff/watchdog modes are not
-  wired (ADR-014). The local `cli-rs` harness was bridged from a temporary copy with the three
+  supervision/listener/HTTP are ported, internal listener and handoff-child modes are now wired
+  through the installed payload carrier (ADR-015), and watchdog mode remains bounded (ADR-014).
+  The local `cli-rs` harness was bridged from a temporary copy with the three
   `dispatch` overloads renamed, and its recording uses the project venv on PATH.
 - Wave 4, tasks 7.1 and 7.2 are done: `lifecycle` sits in `rust/crates/lifecycle/src/lifecycle.rs`
   and `lifecycle/` (24 bridged exports covering `command`, `context`, `deployment/handoff` and
@@ -95,19 +97,23 @@ warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
   passes. Repository-wide `ethos prove --execute` is blocked by
   `openspec_active_change_ambiguous:rust-rewrite,rust-scaffold,screen-surface`; the focused host
   proof of these gates passes.
-- Task 9.1 is blocked: `rust-anything app shadow` refuses the current recording with
-  "the recording in .../rust/app-cases is a CLI's: `app shadow` covers servers only". No HTTP
-  app recording exists, and the pure Rust binary has no wired server mode (internal listener,
-  handoff-child, and watchdog modes return bounded errors). The live original on
-  `127.0.0.1:8792` was left untouched.
+- Task 9.1 is done for the listener scope: the pure Rust binary boots `--internal-listener` from
+  an isolated installed payload fixture and answers `GET /healthz` and unknown-route 404
+  refusals matching the original. Server HTTP cases live under the ignored
+  `build/evidence/server-app/` (2/2 replay); `rust/app-cases/` remains the CLI recording
+  (34/34 replay). `rust-anything app shadow` against an isolated original payload copy over
+  live healthz and unknown-route requests matched 2/2 with 0 mismatches. The earlier
+  unknown-route mismatch (404→500) was closed by wiring relay `send_payload` into the Rust
+  handler transport. The live original on `127.0.0.1:8792` was left untouched. Relay upstream
+  data responses, streaming, watchdog, and inherited-fd handoff remain outside this proof
+  (ADR-015).
 - Task 9.3 is blocked on owner decisions: `rust-anything obligations . --check` lists 49
   uncovered obligations plus 5 incomplete families (`command`, `flag`, `route`, `env`,
   `error-path`). No bindings, attestations, or waivers were written.
 
 ## Next
 
-- Resolve task 9.1 prerequisites (wire the pure Rust server mode and record HTTP app cases
-  before shadow) and task 9.3 owner decisions (bind, attest, or waive the listed obligations).
+- Resolve task 9.3 owner decisions (bind, attest, or waive the listed obligations).
 - Clear the active OpenSpec change ambiguity before running repository-wide
   `ethos prove --execute`.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
@@ -120,5 +126,9 @@ warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
   `build/evidence/rust-anything/` are local and not derived in CI.
 - `runtime` carries the configuration parsing and loading helpers (`home_dir`, `data_dir`,
   `load`, etc.) in `rust/crates/runtime/src/config.rs`; `lifecycle` and the `cli` composition
-  layer use them for runtime contexts. The `serving` entrypoint still has local fallbacks until
-  the composition layer wires one configuration owner; see ADR-012, ADR-013 and ADR-014.
+  layer use them for runtime contexts. The `serving` entrypoint reads a CLI-configured runtime
+  source or falls back to process environment; see ADR-012, ADR-013, ADR-014 and ADR-015.
+- Server recording/shadow fixtures and wrappers live under the ignored
+  `build/evidence/server-app/` and `build/evidence/server-staging/`; they copy the active
+  installed original generation and stage the Rust debug binary into an isolated installed
+  payload layout. They are local evidence, not CI inputs.

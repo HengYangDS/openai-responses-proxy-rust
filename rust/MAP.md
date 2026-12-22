@@ -25,6 +25,7 @@ no runtime dependency on the original, and no fallback path remain in this repos
 - ADR-012: Serving side effects stay at the composition boundary
 - ADR-013: Lifecycle port boundary and recording adjustments
 - ADR-014: CLI port boundary, version alignment, and command owners
+- ADR-015: Server listener composition and transport boundary
 
 ## Units
 
