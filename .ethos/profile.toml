@@ -78,3 +78,6 @@ trust_bearing = true
 tool_adapter = "repository-native"
 network_policy = "offline"
 writes_files = true
+
+[screen]
+modules = ["rust/crates/cli/src/presentation.rs"]

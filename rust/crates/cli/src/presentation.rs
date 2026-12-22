@@ -1,9 +1,8 @@
 //! Presentation module: the one place the CLI writes its screen streams.
 //!
-//! The pinned ETHOS 0.2.0-beta.17 rejects `[screen]` in `.ethos/profile.toml`, so naming this
-//! module there waits for the 0.2.0-beta.18 rebind. Writes use `std::io::Write` instead of the
-//! `println!` and `eprintln!` macros so the repository paradigm's screen check reads them as
-//! writes of a presentation module, not raw writes outside one.
+//! `.ethos/profile.toml` declares this module under `[screen].modules`. Writes use
+//! `std::io::Write` instead of `println!` and `eprintln!` so the repository paradigm's screen
+//! check reads them as writes of a presentation module, not raw writes outside one.
 
 use std::io::{self, Write};
 
