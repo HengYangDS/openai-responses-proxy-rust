@@ -15,7 +15,7 @@ fn binary(arguments: &[&str]) -> std::process::Output {
 fn version_reports_product_identity_and_version_file() {
     let output = binary(&["--version"]);
     assert!(output.status.success());
-    let expected = format!("openai-responses-proxy {}\n", VERSION.trim());
+    let expected = format!("{}\n", VERSION.trim());
     assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
 }
 
@@ -26,7 +26,7 @@ fn help_lists_every_public_command() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     for command in PUBLIC_COMMANDS {
         assert!(
-            stdout.lines().any(|line| line.trim() == command),
+            stdout.contains(&format!("│ {command}")),
             "help is missing {command}"
         );
     }
@@ -36,5 +36,9 @@ fn help_lists_every_public_command() {
 fn unknown_arguments_fail_with_usage() {
     let output = binary(&["--unknown"]);
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8(output.stderr).unwrap().contains("usage:"));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("Unknown option: --unknown.")
+    );
 }

@@ -24,6 +24,7 @@ no runtime dependency on the original, and no fallback path remain in this repos
 - ADR-011: Recovery unit size allowance
 - ADR-012: Serving side effects stay at the composition boundary
 - ADR-013: Lifecycle port boundary and recording adjustments
+- ADR-014: CLI port boundary, version alignment, and command owners
 
 ## Units
 
@@ -41,7 +42,7 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
 | 2    | Relay               | `src/openai_responses_proxy/relay/`                                                                    | 2956  | done: `rust/crates/relay/src/relay.rs` and `relay/`, gate passed, 660/660 cases                                           |
 | 3    | Serving and handoff | `src/openai_responses_proxy/serving/` and `serving/handoff/` (one piece)                               | 1548  | done: `rust/crates/serving/src/serving.rs` and `serving/`, gate passed, 345/345 cases                                     |
 | 4    | Lifecycle           | `src/openai_responses_proxy/lifecycle/` with `deployment/`, `supervision/`, `transaction/` (one piece) | 6411  | done: `rust/crates/lifecycle/src/lifecycle.rs` and `lifecycle/`, gate passed, 902/902 cases; kept items listed in ADR-013 |
-| 5    | CLI                 | `src/openai_responses_proxy/cli/`                                                                      | 951   | open; target `rust/crates/cli/`                                                                                           |
+| 5    | CLI                 | `src/openai_responses_proxy/cli/`                                                                      | 951   | done: `rust/crates/cli/src/cli.rs` and `cli/`, gate passed, 187/187 cases; app replay 34/34; boundary in ADR-014          |
 
 ## Harness notes
 
@@ -49,7 +50,7 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
   harness under `build/evidence/rust-anything/`; each harness crate's `rust-anything.json`
   `root` points to `reference/openai-responses-proxy` for `record` and `diff`.
 - `build/evidence/rust-anything/sync.sh` regenerates each harness crate's `src/port.rs` and
-  `src/port/` from the tracked `rust/crates/{runtime,protocol,relay,serving,lifecycle}` sources,
+  `src/port/` from the tracked `rust/crates/{runtime,protocol,relay,serving,lifecycle,cli}` sources,
   and copies `rust/DECISIONS.md` and `rust/obligations-decisions.toml` to the reference root the
   harness reads size decisions from. Edit the tracked sources, not the harness copies. The local
   `serving-rs` harness was bridged from a temporary copy of the reference where
@@ -60,7 +61,9 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
   `linux.*`, `macos.*`, `transaction.recover`) to pass the same check; the tracked unit and
   recording root are unchanged. The lifecycle recording fixtures live under
   `/tmp/lifecycle-rec-fixture` with `inputs.jsonl`; its renames and input adjustments are in
-  ADR-013.
+  ADR-013. The local `cli-rs` harness was bridged from a temporary copy where the three
+  `dispatch` overloads were renamed `dispatch_overload1`..`dispatch_overload3`; its 187 recorded
+  cases and app-replay boundary are in ADR-014.
 - Records are taken with `OPENAI_RESPONSES_PROXY_STATE_HOME=/tmp/relay-rec-state` and
   `OPENAI_RESPONSES_PROXY_HOME=/tmp/relay-rec-data` so the live service is untouched. After the
   `reference/` snapshot changes, a harness crate whose `recorded-from.json` hashes no longer

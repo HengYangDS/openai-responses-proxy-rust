@@ -104,16 +104,17 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "openai-responses-proxy-cli"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "openai-responses-proxy-lifecycle",
  "openai-responses-proxy-runtime",
  "openai-responses-proxy-serving",
+ "serde_json",
 ]
 
 [[package]]
 name = "openai-responses-proxy-lifecycle"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "openai-responses-proxy-runtime",
  "openai-responses-proxy-serving",
@@ -123,7 +124,7 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-protocol"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "serde_json",
  "sha2",
@@ -132,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-relay"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "openai-responses-proxy-protocol",
  "openai-responses-proxy-runtime",
@@ -141,14 +142,14 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-runtime"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "openai-responses-proxy-serving"
-version = "0.1.0-alpha.0"
+version = "8.0.11"
 dependencies = [
  "openai-responses-proxy-relay",
  "openai-responses-proxy-runtime",

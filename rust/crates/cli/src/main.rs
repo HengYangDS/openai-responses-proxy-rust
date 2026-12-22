@@ -5,19 +5,13 @@ use std::process::ExitCode;
 mod presentation;
 
 fn main() -> ExitCode {
-    let mut arguments = std::env::args().skip(1);
-    match arguments.next().as_deref() {
-        Some("--version" | "-V") if arguments.next().is_none() => {
-            presentation::version();
-            ExitCode::SUCCESS
-        }
-        Some("--help" | "-h") if arguments.next().is_none() => {
-            presentation::help();
-            ExitCode::SUCCESS
-        }
-        _ => {
-            presentation::usage_refusal();
-            ExitCode::from(2)
-        }
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let (code, stdout, stderr) = openai_responses_proxy_cli::cli::application::run(&arguments);
+    if let Some(text) = stdout {
+        presentation::stdout(&text);
     }
+    if let Some(text) = stderr {
+        presentation::stderr(&text);
+    }
+    ExitCode::from(code as u8)
 }

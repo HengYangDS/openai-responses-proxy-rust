@@ -40,8 +40,8 @@
 
 ## 8. Wave 5: CLI
 
-- [ ] 8.1 Port `cli` into `rust/crates/cli` using the local harness (`record`, `diff`, and `gate`); verify gate passes
-- [ ] 8.2 Verify the wave 5 port: the workspace checks pass, the harness gate passes, and `rust-anything app replay` against the pure Rust binary passes 100% of `rust/app-cases/`
+- [x] 8.1 Port `cli` into `rust/crates/cli` using the local harness (`record`, `diff`, and `gate`); verify gate passes
+- [x] 8.2 Verify the wave 5 port: the workspace checks pass, the harness gate passes, and `rust-anything app replay` against the pure Rust binary passes 100% of `rust/app-cases/`
 
 ## 9. Proof
 

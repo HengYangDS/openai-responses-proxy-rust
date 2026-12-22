@@ -265,3 +265,32 @@ local `lifecycle-rs` harness was bridged from a temporary copy with duplicate to
 renamed, and its fixtures live under `/tmp/lifecycle-rec-fixture` with the project venv on
 `PATH`. The recording adjustment trades one recorded success case for staying under the tool's
 literal-exemption cap and is recorded here rather than hidden.
+
+## ADR-014: CLI port boundary, version alignment, and command owners
+
+Status: accepted (2026-12-22)
+
+Context: The CLI unit is 951 lines across six Python files. The bridge exported four plain-data
+functions (`next_action`, `render`, `pending_handoff_wait`, `error`) and kept `dispatch`, `main`,
+`admit`, and the outcome dataclasses because of `**kwargs`, `sys.argv`, and class results. The
+recorded app cases expect `--version` to print the bare original release version `8.0.11`, while
+the scaffold used `0.1.0-alpha.0` and prefixed the command name. Full lifecycle mutations depend
+on lifecycle bridge-kept modules (artifact admission, native supervision, deployment apply, and
+transaction recovery).
+
+Decision: Implement the CLI grammar, help frames, outcome admission, human/JSON rendering,
+`status`/`doctor` not-installed evidence, and input-error paths in `rust/crates/cli` with the
+four bridged exports plus tracked `dispatch`, `main`, and `admit`. Align `VERSION` and the
+workspace package version to `8.0.11` and make `--version` print the bare version, superseding
+the scaffold presentation requirement; update the CLI tests to the recorded app contract. Keep
+full install/reload/rollback/recover/uninstall mutations and internal listener/handoff/watchdog
+modes bounded until the lifecycle kept modules are ported, and report `unknown` service state
+for installed status until native supervision, listener discovery, and loopback health are
+connected.
+
+Consequences: The CLI harness gate passes with 187/187 recorded cases, 139 fresh and 168
+perturbed held-out inputs, 2 unit tests and 12 assertions, and 2.1x size (2,027 lines in 9 files
+for 951 Python lines); `rust-anything app replay` passes 34/34 app cases. Full lifecycle
+mutations, installed-state service/listener status, and internal service modes remain
+incomplete and are explicit boundaries. The local `cli-rs` harness was bridged from a temporary
+source copy with the three `dispatch` overloads renamed and uses the project venv on PATH.

@@ -8,11 +8,11 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
 
 - Pure Rust conversion: the bridge crates (`rust/openai-responses-proxy-rs`, `rust/protocol-rs`,
   `rust/replay-rs`, `rust/recovery-rs`, `rust/runtime-rs`) and the `rust/app` front door are
-  removed. All ported code lives in `rust/crates/{runtime,protocol,relay,serving,lifecycle}`; the
+  removed. All ported code lives in `rust/crates/{runtime,protocol,relay,serving,lifecycle,cli}`; the
   repository tracks no Python source. The `rust-anything` harnesses moved to the ignored
   `build/evidence/rust-anything/`, with `sync.sh` regenerating them from the tracked sources.
   The workspace `cargo fmt --check`, `cargo clippy --workspace --all-targets --locked -D
-warnings`, and `cargo test --workspace --locked` pass (84 tests in 15 suites).
+warnings`, and `cargo test --workspace --locked` pass (86 tests in 15 suites).
 - Wave 0 is done: root modules (`rust/crates/runtime`, 192/192 cases), `protocol`
   (`rust/crates/protocol/src/protocol.rs`, 842/842), `protocol/replay`
   (`rust/crates/protocol/src/replay.rs`, 1288/1288). Every gate passed.
@@ -48,10 +48,21 @@ warnings`, and `cargo test --workspace --locked` pass (84 tests in 15 suites).
   pass the bridge duplicate-name check, and its recording used the psutil-enabled project venv
   (`/Users/yheng/projects/openai-responses-proxy/.venv/bin`) on PATH with fixtures under
   `/tmp/serving-rec-fixture` (`inputs.jsonl`).
-- CLI: `rust/crates/cli/src/main.rs` is still the scaffold; it renders `--version`, `--help`,
-  and a usage refusal only. `rust/app-cases/` (34 cases) was recorded against the original and
-  still carries the last report from the removed front door
-  (`rust/app-cases/replay-report.md`); replay against the pure Rust binary awaits wave 5.
+- Wave 5, tasks 8.1 and 8.2 are done: `cli` sits in `rust/crates/cli/src/cli.rs` and `cli/`
+  (`application`, `commands`, `commands/status`, `commands/doctor`, `help`, `json`, `outcome`,
+  `presentation`). The 4 bridged exports (`next_action`, `render`, `pending_handoff_wait`,
+  `error`) pass the local gate with 187/187 recorded cases, 139 fresh and 168 perturbed held-out
+  inputs, 2 Rust unit tests and 12 assertions, and 2.1x size (2,027 Rust lines in 9 files for
+  951 Python lines). `rust-anything app replay` against the pure Rust binary passes 34/34 app
+  cases. `--version` now prints the bare release version `8.0.11`; `VERSION` and the workspace
+  package version were aligned to `8.0.11` (ADR-014). Boundary: the tracked CLI implements the
+  command grammar, help frames, outcome admission, human/JSON rendering, and the not-installed
+  and input-error paths; full install/reload/rollback/recover/uninstall mutations depend on the
+  lifecycle kept modules (artifact, supervision, apply, transaction recovery) and return bounded
+  errors beyond the recorded paths, installed status reports an unknown service until native
+  supervision/listener/HTTP are ported, and internal listener/handoff/watchdog modes are not
+  wired (ADR-014). The local `cli-rs` harness was bridged from a temporary copy with the three
+  `dispatch` overloads renamed, and its recording uses the project venv on PATH.
 - Wave 4, tasks 7.1 and 7.2 are done: `lifecycle` sits in `rust/crates/lifecycle/src/lifecycle.rs`
   and `lifecycle/` (24 bridged exports covering `command`, `context`, `deployment/handoff` and
   `strategy` pure parts, `generation`, `owned_files`, `projection`, `records`, `runtime_spec`,
@@ -77,8 +88,9 @@ warnings`, and `cargo test --workspace --locked` pass (84 tests in 15 suites).
 
 ## Next
 
-- Wave 5, task 8.1: port `cli` into `rust/crates/cli` using `record`, `diff`, and `gate`; then
-  task 8.2 (workspace checks, gate result, `rust-anything app replay` 100%).
+- Wave 5 is complete; the remaining proof tasks are 9.1-9.4: live `app shadow`, 100%
+  `app-cases` replay with no Python tracked, `obligations --check`, and the `rust-format`,
+  `rust-lint`, `rust-test` and `openspec validate --strict` gates.
 - Load the `rust-anything` skill (whole-app workflow) before starting a unit.
 
 ## Known limits
@@ -87,7 +99,7 @@ warnings`, and `cargo test --workspace --locked` pass (84 tests in 15 suites).
   gitignored; `rust/PORT_MAP.md` is not generated yet.
 - `reference/` holds the Python original as a local, gitignored copy; the harnesses under
   `build/evidence/rust-anything/` are local and not derived in CI.
-- `runtime` now carries the configuration parsing and loading helpers (`home_dir`, `data_dir`,
-  `load`, etc.) in `rust/crates/runtime/src/config.rs`; `lifecycle` uses them for runtime
-  contexts. The `cli` composition layer and `serving` entrypoint still have local fallbacks
-  until wave 5 wires one configuration owner; see ADR-012 and ADR-013.
+- `runtime` carries the configuration parsing and loading helpers (`home_dir`, `data_dir`,
+  `load`, etc.) in `rust/crates/runtime/src/config.rs`; `lifecycle` and the `cli` composition
+  layer use them for runtime contexts. The `serving` entrypoint still has local fallbacks until
+  the composition layer wires one configuration owner; see ADR-012, ADR-013 and ADR-014.
