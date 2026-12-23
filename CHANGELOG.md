@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 ### Changed
 
 - Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
+- Recorded the archived OpenSpec Changes `product-release-identity`, `rust-rewrite`, `rust-scaffold`, `screen-surface`, and `rebind-ethos-0-2-0`.
 
 ## [0.1.0] - 2026-12-23
 
