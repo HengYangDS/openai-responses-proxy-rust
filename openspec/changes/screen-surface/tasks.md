@@ -28,4 +28,4 @@ rust/app/target/debug/openai-responses-proxy`; done when it passes 34/34 with fa
 
 ## 4. Closeout
 
-- [ ] 4.1 Archive the Change and land on `dev`.
+- [x] 4.1 Archive the Change and land on `dev`.
