@@ -1,0 +1,178 @@
+use super::*;
+
+#[test]
+fn archive_names_require_product_version_and_platform() {
+    assert_eq!(
+        parse_archive_name("openai-responses-proxy-rust-0.1.0-macos-arm64.tar.gz").unwrap(),
+        ("0.1.0".to_string(), "macos-arm64".to_string())
+    );
+    for bad in [
+        "openai-responses-proxy-0.1.0-macos-arm64.tar.gz",
+        "openai-responses-proxy-rust-0.1-macos-arm64.tar.gz",
+        "openai-responses-proxy-rust-0.1.0.tar.gz",
+    ] {
+        assert!(parse_archive_name(bad).is_none(), "{bad}");
+    }
+}
+
+fn tar_header(name: &str, size: usize, mode: u32, typeflag: u8) -> Vec<u8> {
+    let mut header = vec![0u8; 512];
+    header[..name.len()].copy_from_slice(name.as_bytes());
+    header[100..108].copy_from_slice(format!("{mode:07o}\0").as_bytes());
+    header[124..136].copy_from_slice(format!("{size:011o}\0").as_bytes());
+    header[156] = typeflag;
+    header[257..262].copy_from_slice(b"ustar");
+    header[262] = 0;
+    header[263..265].copy_from_slice(b"00");
+    header[148..156].fill(b' ');
+    let sum: u64 = header.iter().map(|byte| u64::from(*byte)).sum();
+    header[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+    header
+}
+
+fn tar_entry(name: &str, content: &[u8], mode: u32, typeflag: u8) -> Vec<u8> {
+    let mut out = tar_header(name, content.len(), mode, typeflag);
+    out.extend_from_slice(content);
+    out.extend(std::iter::repeat_n(0u8, (512 - content.len() % 512) % 512));
+    out
+}
+
+fn gzip_tar(tar: &[u8]) -> Vec<u8> {
+    let gzip = system_tools::posix_tool("gzip").unwrap();
+    system_tools::run_bounded(
+        &gzip,
+        &["-c"],
+        Some(tar),
+        Duration::from_secs(10),
+        "test gzip",
+    )
+    .unwrap()
+    .stdout
+}
+
+fn archive_document(content: &[u8]) -> (Map<String, Value>, String) {
+    let path = inventory::executable();
+    let digest = sha256_bytes(content);
+    let mut files = Map::new();
+    files.insert(path.clone(), Value::String(digest));
+    let mut document = Map::new();
+    document.insert("files".to_string(), Value::Object(files));
+    (document, path)
+}
+
+fn member_name(relative: &str) -> String {
+    format!("{}-0.1.0-macos-arm64/{relative}", identity::PRODUCT_SLUG)
+}
+
+#[test]
+fn archive_files_refuses_traversal_duplicates_and_digest_mismatch() {
+    let content = b"#!/bin/sh\nexit 0\n";
+    let (document, path) = archive_document(content);
+    let prefix = member_name("");
+    let prefix = prefix.strip_suffix('/').unwrap().to_string();
+    let mut tar = Vec::new();
+    tar.extend(tar_entry(
+        &format!("{prefix}/../evil"),
+        content,
+        0o755,
+        b'0',
+    ));
+    tar.extend(vec![0u8; 1024]);
+    assert_eq!(
+        archive_files(&gzip_tar(&tar), &document, "0.1.0", "macos-arm64").unwrap_err(),
+        "release archive contains an invalid member"
+    );
+    let mut duplicate = Vec::new();
+    duplicate.extend(tar_entry(&member_name(&path), content, 0o755, b'0'));
+    duplicate.extend(tar_entry(&member_name(&path), content, 0o755, b'0'));
+    duplicate.extend(vec![0u8; 1024]);
+    assert_eq!(
+        archive_files(&gzip_tar(&duplicate), &document, "0.1.0", "macos-arm64").unwrap_err(),
+        "release archive contains an invalid member"
+    );
+    let mut mismatch = Vec::new();
+    mismatch.extend(tar_entry(&member_name(&path), b"other", 0o755, b'0'));
+    mismatch.extend(vec![0u8; 1024]);
+    assert_eq!(
+        archive_files(&gzip_tar(&mismatch), &document, "0.1.0", "macos-arm64").unwrap_err(),
+        "release archive member digest mismatch"
+    );
+}
+
+#[test]
+fn admit_refuses_foreign_platform_and_invalid_signature() {
+    let directory = std::env::temp_dir().join(format!("orpr-admit-{}", py::uuid_hex32()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let other = if host_platform().unwrap() == "macos-arm64" {
+        "linux-x86_64"
+    } else {
+        "macos-arm64"
+    };
+    let foreign = directory.join(format!("{}-0.1.0-{other}.tar.gz", identity::PRODUCT_SLUG));
+    std::fs::write(&foreign, b"archive").unwrap();
+    assert_eq!(
+        admit(&foreign, &directory.join("anchor")).unwrap_err(),
+        "release platform does not match this host"
+    );
+    let platform = host_platform().unwrap();
+    let archive = directory.join(format!(
+        "{}-0.1.0-{platform}.tar.gz",
+        identity::PRODUCT_SLUG
+    ));
+    std::fs::write(&archive, b"archive").unwrap();
+    let anchor = directory.join("anchor");
+    std::fs::write(&anchor, b"ssh-ed25519 AAAA test").unwrap();
+    std::fs::write(
+        directory.join(format!(
+            "{}-{platform}.manifest.json",
+            identity::PRODUCT_SLUG
+        )),
+        b"{}",
+    )
+    .unwrap();
+    std::fs::write(directory.join("SHA256SUMS"), b"").unwrap();
+    assert!(
+        admit(&archive, &anchor)
+            .unwrap_err()
+            .contains("checksum signature is unavailable")
+    );
+    std::fs::write(directory.join("SHA256SUMS.sig"), b"not a signature").unwrap();
+    let error = admit(&archive, &anchor).unwrap_err();
+    assert!(error.contains("signature"), "{error}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
+#[test]
+fn manifest_document_rejects_inconsistent_fields() {
+    let archive = format!("{}-0.1.0-macos-arm64.tar.gz", identity::PRODUCT_SLUG);
+    let bytes = b"archive";
+    let digest = sha256_bytes(bytes);
+    let manifest = json!({
+        "schema_version": 1,
+        "product": identity::PRODUCT_SLUG,
+        "version": "0.1.0",
+        "platform": "macos-arm64",
+        "archive": archive,
+        "archive_sha256": digest,
+        "files": {inventory::executable(): "a".repeat(64)},
+    });
+    let encoded = serde_json::to_vec(&manifest).unwrap();
+    assert!(manifest_document(&encoded, &archive, bytes, "0.1.0", "macos-arm64").is_ok());
+    assert_eq!(
+        manifest_document(&encoded, &archive, bytes, "0.1.1", "macos-arm64").unwrap_err(),
+        "release platform manifest is inconsistent"
+    );
+}
+
+#[test]
+fn checksum_manifest_rejects_unknown_lines() {
+    let good = format!("{}  a.tar.gz\n", "a".repeat(64));
+    assert_eq!(parse_checksums(good.as_bytes()).unwrap().len(), 1);
+    for bad in [
+        "not-a-digest  a.tar.gz".to_string(),
+        format!("{}  nested/a.tar.gz", "a".repeat(64)),
+        format!("{}  a.tar.gz\n{}  a.tar.gz", "a".repeat(64), "b".repeat(64)),
+    ] {
+        assert!(parse_checksums(bad.as_bytes()).is_err(), "{bad}");
+    }
+}

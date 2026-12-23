@@ -171,13 +171,15 @@ pub(super) fn status_evidence(
             Err(error) => (false, error_detail(&error)),
         },
     };
-    let control_ctx = generation::control_context(ctx).unwrap_or_else(|_| active.clone());
+    let control_ctx = active.clone();
     let service = observe_service(ctx, active.as_ref());
     let observed_runtime = active.as_ref().and_then(|active_ctx| {
         payload_identity::committed_payload(Path::new(&active_ctx.executable)).and_then(
             |identity| {
-                deployment::read_runtime(ctx)
-                    .filter(|runtime| runtime_identity_matches(runtime, &identity))
+                deployment::read_runtime(ctx).filter(|runtime| {
+                    runtime_identity_matches(runtime, &identity)
+                        && deployment::runtime_process_matches(runtime, &active_ctx.executable)
+                })
             },
         )
     });
@@ -247,6 +249,17 @@ pub(super) fn status_evidence(
                 .and_then(Value::as_str)
                 .unwrap_or("selected rollback predecessor is invalid")
                 .to_string(),
+        )
+    } else if let Some(value) = &payload_transaction {
+        (
+            "recovery_required",
+            format!(
+                "payload transaction is {}",
+                value
+                    .get("state")
+                    .and_then(Value::as_str)
+                    .unwrap_or("pending")
+            ),
         )
     } else if absent {
         integrity_detail = "not installed".to_string();

@@ -92,22 +92,36 @@ pub fn run() -> i32 {
     };
     let child_environment =
         candidate::native_environment(Path::new(&install_dir), Path::new(&state_home));
+    run_loop(&settings, &executable, &child_environment, None)
+}
+
+fn run_loop(
+    settings: &config::Settings,
+    executable: &Path,
+    child_environment: &[(String, String)],
+    limit: Option<usize>,
+) -> i32 {
     let interval = settings.watchdog_interval;
     let maximum = settings.watchdog_max_backoff.max(interval);
     let mut backoff = interval;
+    let mut iterations = 0usize;
     loop {
+        if limit.is_some_and(|maximum| iterations >= maximum) {
+            return 0;
+        }
+        iterations += 1;
         if port_answers(settings.port) {
             sleep(interval);
             continue;
         }
         log_line(
-            &settings,
+            settings,
             &format!(
                 "event=listener_starting listener=127.0.0.1:{}",
                 settings.port
             ),
         );
-        let mut child = match Command::new(&executable)
+        let mut child = match Command::new(executable)
             .arg(roles::LISTENER_MODE)
             .env_clear()
             .envs(child_environment.iter().map(|(k, v)| (k, v)))
@@ -118,7 +132,7 @@ pub fn run() -> i32 {
         {
             Ok(child) => child,
             Err(_) => {
-                log_line(&settings, "event=listener_spawn_failed");
+                log_line(settings, "event=listener_spawn_failed");
                 sleep(backoff);
                 backoff = (backoff * 2.0).min(maximum);
                 continue;
@@ -133,7 +147,7 @@ pub fn run() -> i32 {
             }
         };
         let code = status.and_then(|status| status.code()).unwrap_or(-1);
-        log_line(&settings, &format!("event=listener_exited status={code}"));
+        log_line(settings, &format!("event=listener_exited status={code}"));
         if started.elapsed() >= Duration::from_secs_f64(maximum) {
             backoff = interval;
         } else {
@@ -147,9 +161,89 @@ pub fn run() -> i32 {
 mod tests {
     use super::*;
 
+    fn settings(port: i64, root: &Path) -> config::Settings {
+        config::Settings {
+            host: "127.0.0.1".to_string(),
+            port,
+            proxy_log: config::LogRetention {
+                path: root.join("proxy.log").to_string_lossy().into_owned(),
+                max_bytes: 4096,
+                backup_count: 1,
+            },
+            watchdog_log: config::LogRetention {
+                path: root.join("watchdog.log").to_string_lossy().into_owned(),
+                max_bytes: 4096,
+                backup_count: 1,
+            },
+            upstream_timeout: 1.0,
+            upstream_read_timeout: 1.0,
+            request_body_max_bytes: 4096,
+            request_body_timeout: 1.0,
+            sse_buffer_max_bytes: 4096,
+            catalog_timeout: 1.0,
+            catalog_max_bytes: 4096,
+            watchdog_interval: 0.05,
+            watchdog_max_backoff: 0.05,
+            response_failed_compaction_budget: 4096,
+            response_failed_max_stages: 1,
+        }
+    }
+
+    fn temp_root() -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "orpr-watchdog-{}",
+            crate::lifecycle::py::uuid_hex32()
+        ));
+        std::fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn script(root: &Path, marker: &Path) -> std::path::PathBuf {
+        let path = root.join("child.sh");
+        std::fs::write(
+            &path,
+            format!("#!/bin/sh\necho run >> '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        path
+    }
+
     #[test]
     fn an_unused_port_does_not_answer() {
         // Port zero never accepts a TCP connection.
         assert!(!port_answers(0));
+    }
+
+    #[test]
+    fn an_answered_port_spawns_no_listener() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port() as i64;
+        let root = temp_root();
+        let marker = root.join("marker");
+        let child = script(&root, &marker);
+        let settings = settings(port, &root);
+        assert_eq!(run_loop(&settings, &child, &[], Some(1)), 0);
+        assert!(!marker.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_exited_listener_is_restarted() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port() as i64;
+        drop(listener);
+        let root = temp_root();
+        let marker = root.join("marker");
+        let child = script(&root, &marker);
+        let settings = settings(port, &root);
+        assert_eq!(run_loop(&settings, &child, &[], Some(2)), 0);
+        let logged = std::fs::read_to_string(&marker).unwrap();
+        assert_eq!(logged.lines().count(), 2);
+        let watchdog = std::fs::read_to_string(&settings.watchdog_log.path).unwrap();
+        assert_eq!(watchdog.matches("event=listener_starting").count(), 2);
+        assert_eq!(watchdog.matches("event=listener_exited").count(), 2);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -134,3 +134,236 @@ fn transaction_accessors_expose_the_committed_identity() {
     assert!(tx.fresh());
     let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
 }
+
+#[test]
+fn upgrade_rollback_restores_the_active_generation_context() {
+    let ctx = temp_context();
+    let mut first = begin(&ctx, artifact("0.1.0")).unwrap();
+    let first_id = first.transaction_id().to_string();
+    first.commit_projection().unwrap();
+    first.activate().unwrap();
+    first
+        .finalize(&json!({"pid": 7, "release": "0.1.0"}))
+        .unwrap();
+
+    let mut second = begin(&ctx, artifact("0.1.1")).unwrap();
+    second.commit_projection().unwrap();
+    second.activate().unwrap();
+    second.rollback().unwrap();
+    let selected = generation::selected_context(&ctx).unwrap().unwrap();
+    assert_eq!(
+        selected.executable,
+        generation::context(&ctx, &first_id).unwrap().executable
+    );
+    assert_eq!(
+        records::require_version(&records::read_installed(&ctx).unwrap().unwrap()).unwrap(),
+        "0.1.0"
+    );
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}
+
+#[test]
+fn recover_restores_installed_state_after_activated_record_write() {
+    let ctx = temp_context();
+    let mut first = begin(&ctx, artifact("0.1.0")).unwrap();
+    first.commit_projection().unwrap();
+    first.activate().unwrap();
+    first
+        .finalize(&json!({"pid": 7, "release": "0.1.0"}))
+        .unwrap();
+
+    let mut second = begin(&ctx, artifact("0.1.1")).unwrap();
+    second.commit_projection().unwrap();
+    second.activate().unwrap();
+    let installed = json!({
+        "schema_version": records::INSTALLED_RELEASE_STATE_SCHEMA,
+        "version": "0.1.1",
+        "receipt_sha256": second.receipt_sha256(),
+        "transaction_id": second.transaction_id(),
+        "command": ctx.command,
+        "runtime": {"pid": 8, "release": "0.1.1"},
+    });
+    let encoded = serving_digest::canonical_json(installed).unwrap();
+    owned_files::write_bytes(&records::installed_path(&ctx), &encoded, 0o600, None).unwrap();
+    completion::recover(&ctx).unwrap();
+    assert_eq!(
+        records::require_version(&records::read_installed(&ctx).unwrap().unwrap()).unwrap(),
+        "0.1.0"
+    );
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}
+
+#[test]
+fn recover_cleans_a_partial_prepared_generation() {
+    let ctx = temp_context();
+    let art = artifact("0.1.0");
+    let content = art.files[0].content.clone();
+    let tx = begin(&ctx, art).unwrap();
+    let candidate = tx.context().unwrap();
+    std::fs::create_dir_all(
+        std::path::Path::new(&candidate.executable)
+            .parent()
+            .unwrap(),
+    )
+    .unwrap();
+    std::fs::write(&candidate.executable, content).unwrap();
+    completion::recover(&ctx).unwrap();
+    assert!(
+        std::fs::symlink_metadata(py::fs_path(
+            &std::path::Path::new(&ctx.install_dir)
+                .join("generations")
+                .join(tx.transaction_id())
+        ))
+        .is_err()
+    );
+    assert!(records::status(&ctx).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}
+
+fn rewrite_journal(
+    ctx: &InstallationContext,
+    state: &str,
+    files: Option<Map<String, Value>>,
+    snapshot_sha256: Option<String>,
+) {
+    let journal = records::read_journal(ctx).unwrap();
+    let text = |key: &str| journal.get(key).and_then(Value::as_str).map(str::to_string);
+    records::write_journal(
+        ctx,
+        records::JournalWrite {
+            transaction_id: text("transaction_id").unwrap(),
+            version: text("version").unwrap(),
+            receipt_sha256: text("receipt_sha256").unwrap(),
+            state: state.to_string(),
+            fresh: journal.get("fresh").and_then(Value::as_bool).unwrap(),
+            previous_generation: text("previous_generation"),
+            previous_predecessor: text("previous_predecessor"),
+            phase: None,
+            reason: None,
+            files,
+            snapshot_sha256,
+        },
+    )
+    .unwrap();
+}
+
+#[test]
+fn upgrade_finalize_keeps_one_active_and_one_retained_predecessor() {
+    let ctx = temp_context();
+    let mut first = begin(&ctx, artifact("0.1.0")).unwrap();
+    let first_id = first.transaction_id().to_string();
+    first.commit_projection().unwrap();
+    first.activate().unwrap();
+    first
+        .finalize(&json!({"pid": 7, "release": "0.1.0"}))
+        .unwrap();
+    let mut second = begin(&ctx, artifact("0.1.1")).unwrap();
+    let second_id = second.transaction_id().to_string();
+    second.commit_projection().unwrap();
+    second.activate().unwrap();
+    second
+        .finalize(&json!({"pid": 8, "release": "0.1.1"}))
+        .unwrap();
+    let selection = generation::read(&ctx).unwrap().unwrap();
+    assert_eq!(selection.active, second_id);
+    assert_eq!(selection.predecessor.as_deref(), Some(first_id.as_str()));
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}
+
+#[test]
+fn recover_resolves_materialized_activated_required_and_terminal_states() {
+    let ctx = temp_context();
+    let mut first = begin(&ctx, artifact("0.1.0")).unwrap();
+    let first_id = first.transaction_id().to_string();
+    first.commit_projection().unwrap();
+    first.activate().unwrap();
+    first
+        .finalize(&json!({"pid": 7, "release": "0.1.0"}))
+        .unwrap();
+    let mut second = begin(&ctx, artifact("0.1.1")).unwrap();
+    second.commit_projection().unwrap();
+    completion::recover(&ctx).unwrap();
+    assert_eq!(generation::read(&ctx).unwrap().unwrap().active, first_id);
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+
+    let ctx = temp_context();
+    let mut tx = begin(&ctx, artifact("0.1.0")).unwrap();
+    tx.commit_projection().unwrap();
+    tx.activate().unwrap();
+    tx.preserve_for_recovery("test").unwrap();
+    completion::recover(&ctx).unwrap();
+    assert!(generation::read(&ctx).unwrap().is_none());
+    assert!(records::read_installed(&ctx).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+
+    let ctx = temp_context();
+    let mut tx = begin(&ctx, artifact("0.1.0")).unwrap();
+    let tx_id = tx.transaction_id().to_string();
+    tx.commit_projection().unwrap();
+    tx.activate().unwrap();
+    let snapshot = records::read_journal(&ctx)
+        .unwrap()
+        .get("snapshot_sha256")
+        .cloned();
+    let text = snapshot.and_then(|value| value.as_str().map(str::to_string));
+    rewrite_journal(&ctx, "finalized", None, text);
+    completion::recover(&ctx).unwrap();
+    assert_eq!(generation::read(&ctx).unwrap().unwrap().active, tx_id);
+    assert!(records::status(&ctx).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+
+    let ctx = temp_context();
+    let tx = begin(&ctx, artifact("0.1.0")).unwrap();
+    let tx_id = tx.transaction_id().to_string();
+    let files = records::read_journal(&ctx)
+        .unwrap()
+        .get("files")
+        .and_then(Value::as_object)
+        .cloned();
+    rewrite_journal(&ctx, "rolled_back", files, None);
+    completion::recover(&ctx).unwrap();
+    assert!(records::status(&ctx).unwrap().is_none());
+    let _ = tx_id;
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+
+    let ctx = temp_context();
+    let _tx = begin(&ctx, artifact("0.1.0")).unwrap();
+    rewrite_journal(&ctx, "closed", None, None);
+    completion::recover(&ctx).unwrap();
+    assert!(records::status(&ctx).unwrap().is_none());
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+
+    let ctx = temp_context();
+    std::fs::create_dir_all(&ctx.install_dir).unwrap();
+    let state_path =
+        std::path::Path::new(&ctx.install_dir).join(inventory::INSTALLED_RELEASE_STATE_FILENAME);
+    std::fs::write(&state_path, b"x").unwrap();
+    let digest = serving_digest::sha256_file(&state_path).unwrap();
+    let mut files = Map::new();
+    files.insert(
+        inventory::INSTALLED_RELEASE_STATE_FILENAME.to_string(),
+        Value::String(digest),
+    );
+    records::write_journal(
+        &ctx,
+        records::JournalWrite {
+            transaction_id: py::uuid_hex32(),
+            version: "0.1.0".to_string(),
+            receipt_sha256: "a".repeat(64),
+            state: "purged".to_string(),
+            fresh: false,
+            previous_generation: None,
+            previous_predecessor: None,
+            phase: None,
+            reason: None,
+            files: Some(files),
+            snapshot_sha256: None,
+        },
+    )
+    .unwrap();
+    completion::recover(&ctx).unwrap();
+    assert!(
+        std::fs::symlink_metadata(py::fs_path(std::path::Path::new(&ctx.install_dir))).is_err()
+    );
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}

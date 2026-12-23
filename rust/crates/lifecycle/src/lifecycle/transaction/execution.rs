@@ -202,7 +202,7 @@ impl PayloadTransaction {
                 }
             }
             let candidate_ctx = self.context()?;
-            let owner = generation::control_context(&self.ctx)?.unwrap_or(candidate_ctx.clone());
+            let owner = generation::selected_context(&self.ctx)?.unwrap_or(candidate_ctx.clone());
             let snapshot =
                 command::snapshot(Path::new(&self.ctx.command), Path::new(&owner.executable))?;
             let snapshot_sha256 = sha256_bytes(&command::snapshot_bytes(&snapshot)?);
@@ -213,6 +213,7 @@ impl PayloadTransaction {
             );
             records::store_journal(&self.ctx, &Value::Object(journal_map))?;
             command::write_snapshot(&rollback, &snapshot)?;
+            completion::backup_installed_state(&self.ctx)?;
             match &self.source {
                 Source::Retained { .. } => {
                     candidate::prewarm(&candidate_ctx)?;
@@ -268,7 +269,7 @@ impl PayloadTransaction {
             .as_ref()
             .map(|selection| selection.active.clone());
         generation::select(&self.ctx, &self.transaction_id, predecessor.as_deref())?;
-        let control = generation::require_control_context(&self.ctx)?;
+        let control = generation::require_selected_context(&self.ctx)?;
         command::project(
             Path::new(&self.ctx.command),
             Path::new(&control.executable),
@@ -314,7 +315,7 @@ impl PayloadTransaction {
         }
         if !matches!(
             self.state.as_str(),
-            "prepared" | "materialized" | "activated"
+            "prepared" | "materialized" | "activated" | "recovery_required"
         ) {
             return Err(install_error(format!(
                 "payload transaction in {} state cannot be rolled back",
@@ -334,6 +335,12 @@ impl PayloadTransaction {
                 &journal,
                 self.previous_selection.as_ref(),
             )?;
+        }
+        let phase = journal.get("phase").and_then(Value::as_str);
+        if matches!(state, "activated")
+            || (state == "recovery_required" && phase == Some("activated"))
+        {
+            completion::restore_installed_state(&self.ctx)?;
         }
         completion::complete_transaction(&self.ctx, &journal, "rolled_back")?;
         self.state = "rolled_back".to_string();
@@ -395,7 +402,7 @@ pub fn begin(
         ));
     }
     if previous.is_some() || current_selection.is_some() {
-        let control = generation::require_control_context(ctx)?;
+        let control = generation::require_selected_context(ctx)?;
         let control_identity = payload_identity::committed_payload(Path::new(&control.executable))
             .ok_or_else(|| install_error("installed control-plane identity is invalid"))?;
         let comparison = records::compare_versions(&artifact.version, &control_identity.release)?;

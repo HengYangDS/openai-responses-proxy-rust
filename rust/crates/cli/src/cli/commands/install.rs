@@ -50,7 +50,7 @@ pub(super) fn install_command(
         let installed_version =
             records::require_version(installed_value).map_err(lifecycle_failure)?;
         if installed_version == artifact.version {
-            let control = generation::control_context(ctx)
+            let control = generation::selected_context(ctx)
                 .map_err(lifecycle_failure)?
                 .ok_or_else(|| {
                     CommandError::lifecycle(
@@ -108,7 +108,7 @@ pub(super) fn install_command(
             ));
         }
     }
-    let previous_control = generation::control_context(ctx).map_err(lifecycle_failure)?;
+    let previous_control = generation::selected_context(ctx).map_err(lifecycle_failure)?;
     let previous_expected = previous_control
         .as_ref()
         .and_then(|control| payload_identity::committed_payload(Path::new(&control.executable)))

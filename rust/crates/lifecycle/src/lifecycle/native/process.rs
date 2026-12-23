@@ -75,8 +75,13 @@ pub fn processes() -> Result<Vec<ProcessRow>, String> {
 }
 
 fn row_matches(row: &ProcessRow, uid: &str, executable: &str, roles: &[&str]) -> bool {
+    let executable_prefix = row.command == executable
+        || row
+            .command
+            .strip_prefix(executable)
+            .is_some_and(|rest| rest.starts_with(char::is_whitespace));
     row.uid == uid
-        && row.command.contains(executable)
+        && executable_prefix
         && (roles.is_empty()
             || row
                 .command
@@ -113,54 +118,54 @@ pub fn pid_matches(pid: i64, executable: &str, roles: &[&str]) -> Result<bool, S
         .any(|row| row.pid == pid && row_matches(&row, &uid, executable, roles)))
 }
 
-fn alive(pid: i64) -> bool {
-    processes()
-        .map(|rows| rows.into_iter().any(|row| row.pid == pid))
-        .unwrap_or(false)
-}
-
-fn signal(argument: &str, pids: &[i64]) -> Result<(), String> {
-    if pids.is_empty() {
-        return Ok(());
-    }
+fn signal(argument: &str, pids: &[i64], executable: &str, roles: &[&str]) -> Result<(), String> {
     let kill = kill_tool()?;
-    let mut args = vec![argument.to_string()];
-    args.extend(pids.iter().map(|pid| pid.to_string()));
-    let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output = system_tools::run_bounded(
-        &kill,
-        &borrowed,
-        None,
-        Duration::from_secs(5),
-        "native process termination",
-    )?;
-    if output.code != 0 {
-        return Err("native process termination failed".to_string());
+    for pid in pids {
+        if !pid_matches(*pid, executable, roles)? {
+            continue;
+        }
+        let output = system_tools::run_bounded(
+            &kill,
+            &[argument, &pid.to_string()],
+            None,
+            Duration::from_secs(5),
+            "native process termination",
+        )?;
+        if output.code != 0 && pid_matches(*pid, executable, roles)? {
+            return Err("native process termination failed".to_string());
+        }
     }
     Ok(())
 }
 
-/// Terminate the given processes and prove they exit within the deadline.
-pub fn terminate(pids: &[i64], timeout: Duration) -> Result<usize, String> {
+/// Terminate the given verified processes and prove they exit within the deadline.
+pub fn terminate(
+    pids: &[i64],
+    executable: &str,
+    roles: &[&str],
+    timeout: Duration,
+) -> Result<usize, String> {
+    let owned = |pid: i64| pid_matches(pid, executable, roles).unwrap_or(false);
+    let pids: Vec<i64> = pids.iter().copied().filter(|pid| owned(*pid)).collect();
     if pids.is_empty() {
         return Ok(0);
     }
-    signal("-TERM", pids)?;
+    signal("-TERM", &pids, executable, roles)?;
     let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
-        if !pids.iter().any(|pid| alive(*pid)) {
+        if !pids.iter().any(|pid| owned(*pid)) {
             return Ok(pids.len());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    let remaining: Vec<i64> = pids.iter().copied().filter(|pid| alive(*pid)).collect();
+    let remaining: Vec<i64> = pids.iter().copied().filter(|pid| owned(*pid)).collect();
     if !remaining.is_empty() {
-        signal("-KILL", &remaining)?;
+        signal("-KILL", &remaining, executable, roles)?;
         let kill_deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < kill_deadline && remaining.iter().any(|pid| alive(*pid)) {
+        while Instant::now() < kill_deadline && remaining.iter().any(|pid| owned(*pid)) {
             std::thread::sleep(Duration::from_millis(100));
         }
-        if remaining.iter().any(|pid| alive(*pid)) {
+        if remaining.iter().any(|pid| owned(*pid)) {
             return Err("native runtime process did not exit".to_string());
         }
     }
@@ -175,7 +180,7 @@ pub fn terminate_runtime(
 ) -> Result<usize, String> {
     let executable = executable.to_string_lossy().into_owned();
     let pids = pids_for(&executable, roles)?;
-    terminate(&pids, timeout)
+    terminate(&pids, &executable, roles, timeout)
 }
 
 #[cfg(test)]
@@ -201,6 +206,19 @@ mod tests {
             "/opt/product/bin/openai-responses-proxy-rust",
             &["--internal-listener"]
         ));
+    }
+
+    #[test]
+    fn pid_proof_rejects_a_pid_with_a_foreign_executable() {
+        let pid = std::process::id() as i64;
+        assert!(
+            !pid_matches(
+                pid,
+                "/nonexistent/openai-responses-proxy-rust",
+                &["--internal-listener"]
+            )
+            .unwrap()
+        );
     }
 
     #[test]

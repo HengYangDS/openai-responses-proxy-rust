@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use openai_responses_proxy_rust_serving::serving::roles;
 
-use super::super::{context, system_tools};
+use super::super::{context, owned_files, system_tools};
 use super::{ServiceAdapter, ServiceError, process};
 
 const SERVICE_ABSENT: i32 = 113;
@@ -259,10 +259,8 @@ impl ServiceAdapter for LaunchdAdapter {
             std::fs::create_dir_all(parent)
                 .map_err(|_| failed("macOS launch-agent carrier is unavailable"))?;
         }
-        std::fs::write(&target, content.as_bytes())
+        owned_files::write_bytes(&target, content.as_bytes(), 0o600, target.parent())
             .map_err(|_| failed("macOS launch-agent carrier could not be written"))?;
-        let _ =
-            std::fs::set_permissions(&target, std::os::unix::fs::PermissionsExt::from_mode(0o600));
         let result = (|| -> Result<(), ServiceError> {
             configured(ctx)?;
             for domain in &available {

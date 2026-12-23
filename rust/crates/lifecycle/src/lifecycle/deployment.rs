@@ -78,13 +78,24 @@ fn runtime_matches(runtime: &Value, expected: &Value) -> bool {
         && runtime.get("draining") != Some(&Value::Bool(true))
 }
 
-/// Wait for one accepting listener with the exact release identity and process ownership.
-pub fn wait_for_serving_runtime(
+/// Prove that the runtime's reported pid belongs to this installed executable.
+pub fn runtime_process_matches(runtime: &Value, executable: &str) -> bool {
+    runtime
+        .get("pid")
+        .and_then(Value::as_i64)
+        .filter(|pid| *pid > 0)
+        .is_some_and(|pid| {
+            process::pid_matches(pid, executable, &roles::LISTENER_ROLES).unwrap_or(false)
+        })
+}
+
+fn wait_for_serving(
     ctx: &InstallationContext,
     candidate: &RuntimeContext,
     expected: &Value,
     reader: &RuntimeReader,
     timeout: Duration,
+    excluded_pid: Option<i64>,
 ) -> Result<Value, String> {
     let executable = candidate.executable.clone();
     let deadline = Instant::now() + timeout;
@@ -94,7 +105,9 @@ pub fn wait_for_serving_runtime(
             let pid = runtime.get("pid").and_then(Value::as_i64);
             let identity_ok = runtime_matches(&runtime, expected);
             let process_ok = pid.filter(|pid| *pid > 0).is_some_and(|pid| {
-                process::pid_matches(pid, &executable, &roles::LISTENER_ROLES).unwrap_or(false)
+                Some(pid) != excluded_pid
+                    && process::pid_matches(pid, &executable, &roles::LISTENER_ROLES)
+                        .unwrap_or(false)
             });
             last = format!(
                 "pid={} identity={} process={} accepting={} draining={} command={}",
@@ -125,6 +138,36 @@ pub fn wait_for_serving_runtime(
     Err(format!(
         "released successor did not prove SERVING identity ({last})"
     ))
+}
+
+/// Wait for one accepting listener with the exact release identity and process ownership.
+pub fn wait_for_serving_runtime(
+    ctx: &InstallationContext,
+    candidate: &RuntimeContext,
+    expected: &Value,
+    reader: &RuntimeReader,
+    timeout: Duration,
+) -> Result<Value, String> {
+    wait_for_serving(ctx, candidate, expected, reader, timeout, None)
+}
+
+/// Wait for a reloaded serving listener, excluding the listener that was running before.
+pub fn wait_for_serving_replacement(
+    ctx: &InstallationContext,
+    candidate: &RuntimeContext,
+    expected: &Value,
+    reader: &RuntimeReader,
+    timeout: Duration,
+    previous_pid: i64,
+) -> Result<Value, String> {
+    wait_for_serving(
+        ctx,
+        candidate,
+        expected,
+        reader,
+        timeout,
+        Some(previous_pid),
+    )
 }
 
 fn message(error: super::native::ServiceError) -> String {
@@ -181,15 +224,14 @@ pub fn install(
             stop_previous(adapter, previous, timeout)?;
         }
         tx.activate()?;
-        adapter.install(&candidate).map_err(message)?;
         service_touched = true;
-        wait_for_serving_runtime(ctx, &candidate, &expected, reader, timeout)
+        adapter.install(&candidate).map_err(message)?;
+        let runtime = wait_for_serving_runtime(ctx, &candidate, &expected, reader, timeout)?;
+        tx.finalize(&runtime)?;
+        Ok(runtime)
     })();
     match result {
-        Ok(runtime) => {
-            tx.finalize(&runtime)?;
-            Ok(runtime)
-        }
+        Ok(runtime) => Ok(runtime),
         Err(error) => {
             if service_touched {
                 let _ = adapter.uninstall(ctx, std::slice::from_ref(&candidate.executable));
@@ -217,62 +259,4 @@ pub fn install(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn health_reader_rejects_a_non_http_response() {
-        assert!(
-            read_runtime(&InstallationContext {
-                install_dir: "/opt/install".into(),
-                command: "/bin/cmd".into(),
-                log_dir: "/var/log".into(),
-                user_home: "/home/alice".into(),
-                port: 1,
-                proxy_log_max_bytes: 1,
-                proxy_log_backup_count: 0,
-                watchdog_log_max_bytes: 1,
-                watchdog_log_backup_count: 0,
-                upstream_timeout: 1.0,
-                upstream_read_timeout: 1.0,
-                request_body_max_bytes: 1,
-                request_body_timeout: 1.0,
-                sse_buffer_max_bytes: 1,
-                catalog_timeout: 1.0,
-                catalog_max_bytes: 1,
-                watchdog_interval: 1.0,
-                watchdog_max_backoff: 1.0,
-                response_failed_compaction_budget: 1,
-                response_failed_max_stages: 1,
-            })
-            .is_none()
-        );
-    }
-
-    #[test]
-    fn serving_requires_acceptance_and_matching_identity() {
-        let expected = serde_json::json!({
-            "release": "1.2.3",
-            "serving_payload_sha256": "a".repeat(64),
-            "release_receipt_sha256": "b".repeat(64),
-            "manifest_sha256": "c".repeat(64),
-        });
-        let runtime = serde_json::json!({
-            "release": "1.2.3",
-            "serving_payload_sha256": "a".repeat(64),
-            "release_receipt_sha256": "b".repeat(64),
-            "payload_manifest_sha256": "c".repeat(64),
-            "accepting": true,
-            "draining": false,
-        });
-        assert!(runtime_matches(&runtime, &expected));
-        let mut draining = runtime.clone();
-        draining["draining"] = Value::Bool(true);
-        assert!(!runtime_matches(&draining, &expected));
-    }
-
-    #[test]
-    fn executable_paths_are_used_verbatim_for_process_proof() {
-        assert!(std::path::Path::new("/opt/install/bin/openai-responses-proxy-rust").is_absolute());
-    }
-}
+mod tests;

@@ -438,34 +438,4 @@ pub fn admit(asset: &Path, trust_anchor: &Path) -> Result<AdmittedArtifact, Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn archive_names_require_product_version_and_platform() {
-        assert_eq!(
-            parse_archive_name("openai-responses-proxy-rust-0.1.0-macos-arm64.tar.gz").unwrap(),
-            ("0.1.0".to_string(), "macos-arm64".to_string())
-        );
-        for bad in [
-            "openai-responses-proxy-0.1.0-macos-arm64.tar.gz",
-            "openai-responses-proxy-rust-0.1-macos-arm64.tar.gz",
-            "openai-responses-proxy-rust-0.1.0.tar.gz",
-        ] {
-            assert!(parse_archive_name(bad).is_none(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn checksum_manifest_rejects_unknown_lines() {
-        let good = format!("{}  a.tar.gz\n", "a".repeat(64));
-        assert_eq!(parse_checksums(good.as_bytes()).unwrap().len(), 1);
-        for bad in [
-            "not-a-digest  a.tar.gz".to_string(),
-            format!("{}  nested/a.tar.gz", "a".repeat(64)),
-            format!("{}  a.tar.gz\n{}  a.tar.gz", "a".repeat(64), "b".repeat(64)),
-        ] {
-            assert!(parse_checksums(bad.as_bytes()).is_err(), "{bad}");
-        }
-    }
-}
+mod tests;

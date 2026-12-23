@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use openai_responses_proxy_rust_serving::serving::roles;
+use openai_responses_proxy_rust_serving::serving::{identity, roles};
 
-use super::super::{context, system_tools};
+use super::super::{context, owned_files, system_tools};
 use super::{ServiceAdapter, ServiceError, process};
 
 pub struct SystemdAdapter;
@@ -39,7 +39,10 @@ fn user(arguments: &[&str], step: &str) -> Result<system_tools::ToolOutput, Serv
 }
 
 fn available() -> Result<(), ServiceError> {
-    let output = user(&["show", "SystemState"], "systemd user manager lookup")?;
+    let output = user(
+        &["show", "--property=SystemState", "--value"],
+        "systemd user manager lookup",
+    )?;
     if output.code != 0
         || !(output.stdout_text().contains("SystemState=running")
             || output.stdout_text().trim() == "running")
@@ -81,6 +84,15 @@ WantedBy=default.target\n",
 
 fn configured(ctx: &context::InstallationContext) -> Result<Option<String>, ServiceError> {
     let path = unit_path(ctx);
+    match std::fs::symlink_metadata(&path) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_file() {
+                return Err(failed("systemd user unit is invalid"));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(failed("systemd user unit is unavailable")),
+    }
     let content = match std::fs::read_to_string(&path) {
         Ok(content) => content,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -103,10 +115,24 @@ fn configured(ctx: &context::InstallationContext) -> Result<Option<String>, Serv
         return Err(failed("systemd user unit ownership is unproved"));
     }
     let path = Path::new(executable);
-    let expected = Path::new(&ctx.install_dir)
-        .join("bin")
-        .join(openai_responses_proxy_rust_runtime::identity::COMMAND_NAME);
-    if !path.is_absolute() || path != expected {
+    let generations = Path::new(&ctx.install_dir).join("generations");
+    let valid = path.is_absolute()
+        && path
+            .strip_prefix(&generations)
+            .ok()
+            .map(|relative| {
+                relative
+                    .components()
+                    .map(|component| component.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<String>>()
+            })
+            .is_some_and(|parts| {
+                parts.len() == 3
+                    && identity::is_payload_generation_name_text(&parts[0])
+                    && parts[1] == "bin"
+                    && parts[2] == openai_responses_proxy_rust_runtime::identity::COMMAND_NAME
+            });
+    if !valid {
         return Err(failed("systemd user unit ownership is unproved"));
     }
     Ok(Some(executable.to_string()))
@@ -120,10 +146,8 @@ impl ServiceAdapter for SystemdAdapter {
             std::fs::create_dir_all(parent)
                 .map_err(|_| failed("systemd user unit directory is unavailable"))?;
         }
-        std::fs::write(&target, render_unit(ctx).as_bytes())
+        owned_files::write_bytes(&target, render_unit(ctx).as_bytes(), 0o644, target.parent())
             .map_err(|_| failed("systemd user unit could not be written"))?;
-        let _ =
-            std::fs::set_permissions(&target, std::os::unix::fs::PermissionsExt::from_mode(0o644));
         let service = ctx.service_id();
         let result = (|| -> Result<(), ServiceError> {
             configured(ctx)?;
@@ -230,18 +254,45 @@ mod tests {
             response_failed_compaction_budget: 524288,
             response_failed_max_stages: 3,
         };
-        context.for_executable("/opt/install/bin/openai-responses-proxy-rust".to_string())
+        context.for_executable(
+            "/opt/install/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bin/openai-responses-proxy-rust"
+                .to_string(),
+        )
     }
 
     #[test]
     fn unit_runs_the_watchdog_and_kills_the_control_group() {
         let text = render_unit(&runtime());
         assert!(text.contains(
-            "ExecStart=\"/opt/install/bin/openai-responses-proxy-rust\" --internal-watchdog"
+            "ExecStart=\"/opt/install/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bin/openai-responses-proxy-rust\" --internal-watchdog"
         ));
         assert!(text.contains("KillMode=control-group"));
         assert!(text.contains("Restart=always"));
         assert!(text.contains("WantedBy=default.target"));
+    }
+
+    #[test]
+    fn configured_executable_accepts_the_rendered_generation_unit() {
+        let directory =
+            std::env::temp_dir().join(format!("orpr-unit-{}", crate::lifecycle::py::uuid_hex32()));
+        let ctx = context::InstallationContext {
+            user_home: directory.to_string_lossy().into_owned(),
+            ..runtime().context.clone()
+        };
+        let path = unit_path(&ctx);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        owned_files::write_bytes(
+            &path,
+            render_unit(&runtime()).as_bytes(),
+            0o644,
+            path.parent(),
+        )
+        .unwrap();
+        assert_eq!(
+            configured(&ctx).unwrap(),
+            Some(runtime().executable.clone())
+        );
+        std::fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]

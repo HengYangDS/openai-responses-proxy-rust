@@ -11,7 +11,6 @@ use super::context::{InstallationContext, RuntimeContext};
 use super::owned_files;
 use super::projection;
 use super::py;
-use super::records;
 
 pub const SELECTOR_FILENAME: &str = identity::PAYLOAD_SELECTOR_FILENAME;
 pub const SELECTOR_SCHEMA: i64 = identity::PAYLOAD_SELECTOR_SCHEMA;
@@ -115,54 +114,8 @@ pub fn selected_context(ctx: &InstallationContext) -> Result<Option<RuntimeConte
     }
 }
 
-/// Port of `control_context` (`generation.py:82`).
-pub fn control_context(ctx: &InstallationContext) -> Result<Option<RuntimeContext>, String> {
-    let Some(selection) = read(ctx)? else {
-        return Ok(None);
-    };
-    let mut identified: Vec<(RuntimeContext, String)> = Vec::new();
-    for generation_id in [
-        Some(selection.active.as_str()),
-        selection.predecessor.as_deref(),
-    ] {
-        let Some(generation_id) = generation_id else {
-            continue;
-        };
-        let candidate = context(ctx, generation_id)?;
-        let executable = Path::new(&candidate.executable);
-        let payload = identity::committed_payload(executable);
-        if payload.is_none() && identity::is_earlier_payload_shape(executable) {
-            return Err(py::install_error(
-                "installed payload was written by an earlier release with another payload shape; remove it with that release's uninstall --purge, then install this release",
-            ));
-        }
-        let Some(payload) = payload else {
-            return Err(py::install_error(
-                "selected control-plane generation identity is invalid",
-            ));
-        };
-        records::version_key(&payload.release)?;
-        identified.push((candidate, payload.release));
-    }
-    let mut best: Option<(RuntimeContext, String)> = None;
-    for item in identified {
-        best = match best {
-            None => Some(item),
-            Some(current) => {
-                if records::compare_versions(&item.1, &current.1)? > 0 {
-                    Some(item)
-                } else {
-                    Some(current)
-                }
-            }
-        };
-    }
-    Ok(best.map(|(context, _)| context))
-}
-
-/// Port of `require_control_context` (`generation.py:110`).
-pub fn require_control_context(ctx: &InstallationContext) -> Result<RuntimeContext, String> {
-    control_context(ctx)?.ok_or_else(|| py::install_error(NO_SELECTION))
+pub fn require_selected_context(ctx: &InstallationContext) -> Result<RuntimeContext, String> {
+    selected_context(ctx)?.ok_or_else(|| py::install_error(NO_SELECTION))
 }
 
 /// Port of `owned_contexts` (`generation.py:123`).

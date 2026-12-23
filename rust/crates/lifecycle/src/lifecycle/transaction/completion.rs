@@ -4,6 +4,8 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_serving::serving::{digest, inventory};
+
 use super::super::{
     command, context::InstallationContext, generation, owned_files, projection, py, records,
 };
@@ -104,11 +106,20 @@ fn remove_transaction_root(
     }
     require_real_directory(&root)?;
     let relative = format!("rollback/{}", command::SNAPSHOT_FILENAME);
+    let installed_relative = format!("rollback/{}", inventory::INSTALLED_RELEASE_STATE_FILENAME);
     let mut files = Map::new();
     if let Some(snapshot) = snapshot_sha256 {
         files.insert(relative.clone(), Value::String(snapshot.to_string()));
     }
-    owned_files::remove_empty_owned_directories(&root, &[relative])?;
+    let installed_backup = root.join(&installed_relative);
+    if exists_or_symlink(&installed_backup) {
+        let file = owned_files::regular_file(&root, &installed_relative, "installed state backup")?;
+        files.insert(
+            installed_relative.clone(),
+            Value::String(digest::sha256_file(&file)?),
+        );
+    }
+    owned_files::remove_empty_owned_directories(&root, &[relative, installed_relative])?;
     let remaining = projection::purge_owned_files(&root, &Value::Object(files))?;
     let remaining = remaining_after_purge(&remaining)?;
     if !remaining.is_empty() {
@@ -233,6 +244,42 @@ fn remove_candidate_generation(ctx: &InstallationContext, journal: &Value) -> Re
     generation::remove(ctx, &candidate, &Value::Object(relative))
 }
 
+fn installed_backup_path(ctx: &InstallationContext) -> std::path::PathBuf {
+    records::transaction_root(ctx)
+        .join("rollback")
+        .join(inventory::INSTALLED_RELEASE_STATE_FILENAME)
+}
+
+/// Preserve the prior installed release record before an activated candidate can write one.
+pub fn backup_installed_state(ctx: &InstallationContext) -> Result<(), String> {
+    let installed = records::installed_path(ctx);
+    if !exists_or_symlink(&installed) {
+        return Ok(());
+    }
+    let bytes = owned_files::read_bytes(
+        &installed,
+        Path::new(&ctx.install_dir),
+        "installed release state",
+    )?;
+    owned_files::write_bytes(&installed_backup_path(ctx), &bytes, 0o600, None)
+}
+
+/// Restore the installed release record after an activated candidate did not finalize.
+pub fn restore_installed_state(ctx: &InstallationContext) -> Result<(), String> {
+    let root = records::transaction_root(ctx);
+    let backup = installed_backup_path(ctx);
+    let target = records::installed_path(ctx);
+    if exists_or_symlink(&backup) {
+        let bytes = owned_files::read_bytes(&backup, &root, "installed state backup")?;
+        return owned_files::write_bytes(&target, &bytes, 0o600, Some(Path::new(&ctx.install_dir)));
+    }
+    match std::fs::remove_file(py::fs_path(&target)) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => Err(py::install_error("installed release state rollback failed")),
+    }
+}
+
 /// Restore the exact prior selector and command before disposal continues.
 pub fn restore_prior_projection(
     ctx: &InstallationContext,
@@ -255,6 +302,9 @@ pub fn restore_prior_projection(
         &records::transaction_root(ctx).join("rollback"),
         journal_snapshot_sha(journal)?.as_deref(),
     )?;
+    let restore_ctx = previous
+        .map(|previous| generation::context(ctx, &previous.active))
+        .transpose()?;
     if !matches_previous {
         command::require_detachable(
             Path::new(&ctx.command),
@@ -266,7 +316,7 @@ pub fn restore_prior_projection(
     } else {
         command::require_restorable(
             Path::new(&ctx.command),
-            Path::new(&generation::require_control_context(ctx)?.executable),
+            Path::new(&restore_ctx.as_ref().unwrap().executable),
             &snapshot,
         )?;
     }
@@ -287,7 +337,7 @@ pub fn restore_prior_projection(
         None => command::require_absent(Path::new(&ctx.command)),
         Some(_) => command::restore(
             Path::new(&ctx.command),
-            Path::new(&generation::require_control_context(ctx)?.executable),
+            Path::new(&restore_ctx.as_ref().unwrap().executable),
             &snapshot,
         ),
     }
@@ -382,12 +432,17 @@ pub fn recover(ctx: &InstallationContext) -> Result<Value, String> {
     let journal = records::read_journal(ctx)?;
     let state = journal_state(&journal)?;
     match state.as_str() {
-        "prepared" => complete_transaction(ctx, &journal, "closed"),
-        "materialized" | "activated" | "recovery_required" => {
+        "prepared" | "materialized" | "activated" | "recovery_required" => {
             let previous = previous_pair(&journal)?;
             let rollback = records::transaction_root(ctx).join("rollback");
-            if exists_or_symlink(&rollback) {
+            if journal_snapshot_sha(&journal)?.is_some() && exists_or_symlink(&rollback) {
                 restore_prior_projection(ctx, &journal, previous.as_ref())?;
+            }
+            if state == "activated"
+                || (state == "recovery_required"
+                    && journal_optional_text(&journal, "phase")?.as_deref() == Some("activated"))
+            {
+                restore_installed_state(ctx)?;
             }
             complete_transaction(ctx, &journal, "rolled_back")
         }

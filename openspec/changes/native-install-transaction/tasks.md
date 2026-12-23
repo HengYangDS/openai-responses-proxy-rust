@@ -39,4 +39,4 @@
 ## 7. Repository acceptance
 
 - [x] 7.1 Run workspace formatting, lint, tests and the repository gates; verify every gate passes on the final head
-- [x] 7.2 Run full repository Proof and record the result with the Change; verify proof pass on head de3547d (attestation c175ea6734cd515e4f1d61af3dfc35a3a49bff6e327eced58470ca2d61ed0491)
+- [ ] 7.2 Run full repository Proof and record the result with the Change

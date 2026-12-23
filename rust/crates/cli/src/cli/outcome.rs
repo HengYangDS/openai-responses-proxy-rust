@@ -352,14 +352,23 @@ fn validate_recover(evidence: &Map<String, Value>) -> Result<String, String> {
     }
     if matches!(state, "closed" | "rolled_back" | "finalized" | "purged") {
         let rest = rest_keys(evidence, &["state", "transaction_id", "version"]);
+        let has_pair = rest.contains("stopped") && rest.contains("command_removed");
+        let has_restored = rest.contains("service_restored");
         let rest_ok = rest.is_empty()
-            || (rest.len() == 2
-                && rest.contains("stopped")
-                && rest.contains("command_removed")
-                && evidence.get("stopped").is_some_and(is_nonnegative_int)
+            || (rest.iter().all(|key| {
+                matches!(
+                    key.as_str(),
+                    "stopped" | "command_removed" | "service_restored"
+                )
+            }) && (has_pair || has_restored)
+                && rest.contains("stopped") == rest.contains("command_removed")
+                && evidence.get("stopped").is_none_or(is_nonnegative_int)
                 && evidence
                     .get("command_removed")
-                    .is_some_and(Value::is_boolean));
+                    .is_none_or(Value::is_boolean)
+                && evidence
+                    .get("service_restored")
+                    .is_none_or(Value::is_boolean));
         if rest_ok
             && evidence.get("transaction_id").is_some_and(Value::is_string)
             && evidence.get("version").is_some_and(Value::is_string)
@@ -431,4 +440,58 @@ pub fn admit(command: &str, raw: Option<&Value>) -> Result<Success, String> {
         exit_code,
         next_command,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recover_accepts_service_restored_and_refuses_bad_shape() {
+        let good = json!({
+            "state": "rolled_back",
+            "transaction_id": "a".repeat(32),
+            "version": "0.1.0",
+            "service_restored": true,
+        });
+        let evidence = json::object(&good).unwrap();
+        assert_eq!(validate_recover(evidence).unwrap(), "rolled_back");
+        let value = json!({
+            "state": "rolled_back",
+            "transaction_id": "a".repeat(32),
+            "version": "0.1.0",
+            "service_restored": "yes",
+        });
+        let bad = json::object(&value).unwrap();
+        assert!(validate_recover(bad).is_err());
+    }
+
+    #[test]
+    fn public_command_shapes_are_admitted() {
+        let install = json!({"state": "unchanged", "release": "0.1.0"});
+        assert_eq!(
+            validate_install(json::object(&install).unwrap()).unwrap(),
+            "unchanged"
+        );
+        let reload = json!({"state": "reloaded", "old_pid": 7, "new_pid": 8});
+        assert_eq!(
+            validate_reload(json::object(&reload).unwrap()).unwrap(),
+            "reloaded"
+        );
+        let rollback = json!({
+            "state": "rolled_back",
+            "from_release": "0.1.1",
+            "to_release": "0.1.0",
+            "runtime": {"pid": 7, "release": "0.1.0"},
+        });
+        assert_eq!(
+            validate_rollback(json::object(&rollback).unwrap()).unwrap(),
+            "rolled_back"
+        );
+        let uninstall = json!({"state": "purged", "stopped": 0, "command_removed": true});
+        assert_eq!(
+            validate_uninstall(json::object(&uninstall).unwrap()).unwrap(),
+            "purged"
+        );
+    }
 }

@@ -58,22 +58,34 @@ pub(super) fn reload_command(
             "complete payload recovery before reloading",
         ));
     }
-    let control = generation::require_control_context(ctx).map_err(lifecycle_failure)?;
+    let control = generation::require_selected_context(ctx).map_err(lifecycle_failure)?;
     let committed = payload_identity::committed_payload(Path::new(&control.executable))
         .ok_or_else(|| CommandError::lifecycle("installed control-plane identity is invalid"))?;
     let before = deployment::read_runtime(ctx)
         .and_then(|runtime| runtime.get("pid").and_then(Value::as_i64))
         .filter(|pid| *pid > 0);
-    native::adapter()
-        .install(&control)
-        .map_err(service_failure)?;
-    let runtime = deployment::wait_for_serving_runtime(
-        ctx,
-        &control,
-        &expected_identity(&committed),
-        &deployment::read_runtime,
-        Duration::from_secs_f64(options.timeout_seconds),
-    )
+    let adapter = native::adapter();
+    if let Err(error) = adapter.install(&control) {
+        let _ = adapter.install(&control);
+        return Err(service_failure(error));
+    }
+    let runtime = match before {
+        Some(old_pid) => deployment::wait_for_serving_replacement(
+            ctx,
+            &control,
+            &expected_identity(&committed),
+            &deployment::read_runtime,
+            Duration::from_secs_f64(options.timeout_seconds),
+            old_pid,
+        ),
+        None => deployment::wait_for_serving_runtime(
+            ctx,
+            &control,
+            &expected_identity(&committed),
+            &deployment::read_runtime,
+            Duration::from_secs_f64(options.timeout_seconds),
+        ),
+    }
     .map_err(CommandError::lifecycle)?;
     let new_pid = runtime
         .get("pid")
@@ -110,8 +122,30 @@ pub(super) fn recover_command(
         }
         _ => 0,
     };
+    let previous_generation = journal
+        .get("previous_generation")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let result = transaction_completion::recover(ctx).map_err(lifecycle_failure)?;
     let mut evidence = result.as_object().cloned().unwrap_or_default();
+    if result.get("state").and_then(Value::as_str) == Some("rolled_back")
+        && let Some(previous_generation) = previous_generation
+    {
+        let restored = generation::context(ctx, &previous_generation).map_err(lifecycle_failure)?;
+        let identity = payload_identity::committed_payload(Path::new(&restored.executable))
+            .ok_or_else(|| CommandError::lifecycle("restored generation identity is invalid"))?;
+        let adapter = native::adapter();
+        adapter.install(&restored).map_err(service_failure)?;
+        deployment::wait_for_serving_runtime(
+            ctx,
+            &restored,
+            &expected_identity(&identity),
+            &deployment::read_runtime,
+            Duration::from_secs_f64(options.timeout_seconds),
+        )
+        .map_err(CommandError::lifecycle)?;
+        evidence.insert("service_restored".into(), Value::Bool(true));
+    }
     if stopped > 0 {
         evidence.insert("stopped".into(), json!(stopped));
         evidence.insert("command_removed".into(), Value::Bool(false));
@@ -152,7 +186,7 @@ pub(super) fn rollback_command(
             "requested release {to_release} is not the verified predecessor"
         )));
     }
-    let successor = generation::require_control_context(ctx).map_err(lifecycle_failure)?;
+    let successor = generation::require_selected_context(ctx).map_err(lifecycle_failure)?;
     let successor_identity = payload_identity::committed_payload(Path::new(&successor.executable))
         .ok_or_else(|| {
             CommandError::rollback_state("retained rollback successor identity is invalid")
@@ -160,7 +194,9 @@ pub(super) fn rollback_command(
     let observed = deployment::read_runtime(ctx).ok_or_else(|| {
         CommandError::rollback_state("rollback requires a verified running successor")
     })?;
-    if !runtime_matches_identity(Some(&observed), &successor_identity) {
+    if !runtime_matches_identity(Some(&observed), &successor_identity)
+        || !deployment::runtime_process_matches(&observed, &successor.executable)
+    {
         return Err(CommandError::rollback_state(
             "rollback requires a verified running successor",
         ));
@@ -209,7 +245,7 @@ pub(super) fn uninstall_command(
     }
     let installed = records::read_installed(ctx).map_err(lifecycle_failure)?;
     let command_path = command_path_for(ctx, installed.as_ref())?;
-    let control_ctx = generation::control_context(ctx).map_err(lifecycle_failure)?;
+    let control_ctx = generation::selected_context(ctx).map_err(lifecycle_failure)?;
     let command_state = if let Some(control) = &control_ctx {
         lifecycle_command::status(&command_path, Path::new(&control.executable))
             .map_err(lifecycle_failure)?
