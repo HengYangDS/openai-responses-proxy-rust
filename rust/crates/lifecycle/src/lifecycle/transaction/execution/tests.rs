@@ -367,3 +367,14 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     );
     let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
 }
+
+#[test]
+fn recover_preserves_invalid_journal_evidence() {
+    let ctx = temp_context();
+    let _tx = begin(&ctx, artifact("0.1.0")).unwrap();
+    let path = records::journal_path(&ctx);
+    std::fs::write(&path, b"not a journal").unwrap();
+    assert!(completion::recover(&ctx).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), b"not a journal");
+    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+}

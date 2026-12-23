@@ -11,7 +11,7 @@
 
 - [x] 2.1 Implement forward transaction begin/commit/activate/finalize with journal states, command snapshot and owned disposal inventory; verify fresh and upgrade tests leave one active generation and a retained predecessor
 - [x] 2.2 Implement rollback, retained-generation reverse transitions and completion cleanup; verify a failed transaction restores the prior selector and command and removes the candidate
-- [x] 2.3 Implement `recover` policy for every journal state; verify each state resolves without replaying completed effects and preserves invalid evidence
+- [x] 2.3 Implement `recover` policy for every journal state; verify each state resolves without replaying completed effects and preserves invalid evidence; invalid journal bytes are preserved
 
 ## 3. Supervision
 
@@ -26,15 +26,15 @@
 
 ## 5. CLI lifecycle
 
-- [x] 5.1 Implement `install` for fresh, upgrade, unchanged and refused input, returning only admitted outcome shapes; verify app-level cases for invalid paths remain and new cases cover unchanged and refusal
+- [x] 5.1 Implement `install` for fresh, upgrade, unchanged and refused input, returning only admitted outcome shapes; verify app-level cases for invalid paths remain and new cases cover unchanged and refusal; isolated acceptance covers unchanged and refusal
 - [x] 5.2 Implement `reload`, `rollback`, `uninstall` and `recover` commands and map failures to their existing codes; verify outcome validation accepts each reported shape
-- [x] 5.3 Project service state, runtime identity and listener pids into `status` and `doctor`; verify a healthy installed state reports `running` and an absent state stays `not_installed`
+- [x] 5.3 Project service state, runtime identity and listener pids into `status` and `doctor`; verify a healthy installed state reports `running` and an absent state stays `not_installed`; isolated acceptance covers running and the empty-home test covers not_installed
 
 ## 6. Evidence and documentation
 
 - [x] 6.1 Record the stop/start upgrade decision and the systemd control-group choice in `rust/DECISIONS.md`; verify the ADR names the replaced boundary
 - [x] 6.2 Update `docs/guides/install.md`, `docs/reference/cli.md`, `docs/reference/artifacts.md` and `CHANGELOG.md`; verify docs registry and formatting gates pass
-- [x] 6.3 Qualify one isolated real macOS install from a locally signed package with a temporary home, install root and port, then uninstall and verify no service, command or process remains
+- [x] 6.3 Qualify one isolated real macOS install from a locally signed package with a temporary home, install root and port, then uninstall and verify no service, command or process remains; evidence build/evidence/native-install-live/final-20261223-2325
 
 ## 7. Repository acceptance
 
