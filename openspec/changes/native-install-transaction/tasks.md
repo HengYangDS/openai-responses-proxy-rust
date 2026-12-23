@@ -38,5 +38,5 @@
 
 ## 7. Repository acceptance
 
-- [ ] 7.1 Run workspace formatting, lint, tests and the repository gates; verify every gate passes on the final head
+- [x] 7.1 Run workspace formatting, lint, tests and the repository gates; verify every gate passes on the final head
 - [ ] 7.2 Run full repository Proof and record the result with the Change
