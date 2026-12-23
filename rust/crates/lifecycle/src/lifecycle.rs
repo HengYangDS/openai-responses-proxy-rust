@@ -2,16 +2,22 @@
 
 #![forbid(unsafe_code)]
 
+pub mod artifact;
+pub mod candidate;
 pub mod command;
 pub mod context;
+pub mod deployment;
 pub mod generation;
 pub mod handoff;
+pub mod native;
 pub mod owned_files;
 pub mod projection;
 pub mod py;
 pub mod records;
 pub mod runtime_spec;
+pub mod system_tools;
 pub mod transaction;
+pub mod watchdog;
 
 use std::path::PathBuf;
 

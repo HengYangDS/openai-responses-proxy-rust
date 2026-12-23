@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use openai_responses_proxy_rust_lifecycle::lifecycle::runtime_spec;
+use openai_responses_proxy_rust_lifecycle::lifecycle::{runtime_spec, watchdog};
 use openai_responses_proxy_rust_runtime::{config, identity};
 use openai_responses_proxy_rust_serving::serving::{entrypoint, roles};
 
@@ -27,6 +27,7 @@ pub const MAXIMUM_DEADLINE_SECONDS: f64 = 3600.0;
 pub struct Options {
     pub json: bool,
     pub port: i64,
+    pub port_explicit: bool,
     pub timeout_seconds: f64,
     pub purge: bool,
     pub asset: Option<String>,
@@ -39,6 +40,7 @@ impl Default for Options {
         Self {
             json: false,
             port: config::DEFAULT_PORT,
+            port_explicit: false,
             timeout_seconds: 30.0,
             purge: false,
             asset: None,
@@ -142,6 +144,7 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             "--port" => {
                 let value = take_value(&mut index, name)?;
                 options.port = parse_port(&value)?;
+                options.port_explicit = true;
             }
             "--timeout-seconds" => {
                 let value = take_value(&mut index, name)?;
@@ -297,11 +300,7 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     match mode {
         roles::LISTENER_MODE => (entrypoint::run(false), None, None),
         roles::HANDOFF_CHILD_MODE => (entrypoint::run(true), None, None),
-        roles::WATCHDOG_MODE => error_result(
-            "internal watchdog mode is not available",
-            false,
-            &command_line(&["doctor"]),
-        ),
+        roles::WATCHDOG_MODE => (watchdog::run(), None, None),
         _ => error_result(
             "unknown internal service mode",
             false,

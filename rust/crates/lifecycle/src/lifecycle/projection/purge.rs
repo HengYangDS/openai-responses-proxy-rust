@@ -131,6 +131,11 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
         right_depth.cmp(&left_depth).then_with(|| left.cmp(right))
     });
     for relative in order {
+        let present =
+            std::fs::symlink_metadata(py::fs_path(&owned_files::path(root, relative))).is_ok();
+        if !present {
+            continue;
+        }
         let identity = captured
             .iter()
             .find(|(name, _)| name == relative)

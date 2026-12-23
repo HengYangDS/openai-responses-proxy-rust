@@ -4,10 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Added
+
+- Native installation and lifecycle: signed release admission, immutable payload generations, a transactional journal with rollback and recovery, launchd and systemd user supervision with the product watchdog, serving-identity proof, `reload`, `rollback`, and `uninstall --purge`.
+
 ### Changed
 
+- Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in ADR-030.
 - Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
 - Recorded the archived OpenSpec Changes `product-release-identity`, `rust-rewrite`, `rust-scaffold`, `screen-surface`, and `rebind-ethos-0-2-0`.
+
+### Fixed
+
+- Payload purge can resume after an interrupted deletion instead of refusing a declared file that is already gone.
+- Native process inspection reads the full command line after the pid and uid fields rather than treating the user id as part of the command.
 
 ## [0.1.0] - 2026-12-23
 

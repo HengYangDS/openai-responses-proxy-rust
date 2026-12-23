@@ -8,44 +8,92 @@ relations:
 
 # Install and Verify
 
-The `v0.1.0` release provides `macos-arm64` and `linux-x86_64` binary packages. The verified installation path is a manual download, checksum and signature verification, archive extraction, and adding the binary to `PATH`. The native service installer command is still a bounded implementation boundary and is not required for this verification.
+The canonical installation path is the signed release asset:
 
-## Download
+```sh
+openai-responses-proxy-rust install \
+  --asset openai-responses-proxy-rust-X.Y.Z-<platform>.tar.gz \
+  --trust-anchor allowed-signers
+```
 
-Download all assets for the platform from the release page:
+Keep the archive beside its platform manifest, `SHA256SUMS`, `SHA256SUMS.sig`, and the
+`allowed-signers` trust anchor. Supported platforms are `macos-arm64` and `linux-x86_64`; the
+command refuses any other host or archive platform.
 
-- `openai-responses-proxy-rust-0.1.0-<platform>.tar.gz`
-- `openai-responses-proxy-rust-<platform>.manifest.json`
-- `SHA256SUMS`, `SHA256SUMS.sig`, `allowed-signers`
+## What the command verifies
 
-Replace `<platform>` with `macos-arm64` or `linux-x86_64`.
+- `SHA256SUMS` carries one authorized principal in the
+  `openai-responses-proxy-rust-release` namespace, and the signature verifies against the trust
+  anchor.
+- The signed checksums match the archive and the platform manifest bytes.
+- The platform manifest agrees on product, version, platform, archive name, and archive digest.
+- Every archive member is a declared regular file under the single release root. The executable
+  is `bin/openai-responses-proxy-rust` with mode `0755`; other payload files are mode `0644`;
+  every digest matches the manifest. Links and other member types are refused.
 
-## Verify
+Admission completes before the command writes anything under the installation root.
 
-Keep `SHA256SUMS`, `SHA256SUMS.sig`, and `allowed-signers` in the same directory as the downloaded archive and manifest, then verify the signature and the checksums:
+## What it installs
+
+- One immutable payload generation under
+  `~/Library/Application Support/openai-responses-proxy-rust/generations/` on macOS, or the
+  equivalent XDG data path on Linux, with its manifest, release receipt, and runtime
+  configuration.
+- A native user service that runs the product watchdog:
+  - macOS: `~/Library/LaunchAgents/openai-responses-proxy-rust.watchdog*.plist`, loaded in the
+    user's GUI or Background session, keeping the watchdog alive with a five-second throttle.
+  - Linux: `~/.config/systemd/user/openai-responses-proxy-rust.watchdog*.service`, `Restart=always`,
+    and `KillMode=control-group` so stopping the unit also stops the listener.
+- A command symlink in `~/.local/bin/openai-responses-proxy-rust` and an installed release record.
+
+The command records success only after `/healthz` reports the installed release, serving payload,
+receipt, and manifest identities, `accepting: true`, not draining, from a listener process that
+belongs to the installed generation. A failed installation removes the candidate payload and
+service and restores the prior selector and command.
+
+Logs live beside the installation state under the product state directory (`watchdog.log` and
+`watchdog.stderr.log` on macOS; the same names under the XDG state path on Linux).
+
+## Upgrade, rollback, and reload
+
+- `install --asset ...` with a newer release upgrades in place. The installed listener port is
+  preserved; pass `--port` only when a first installation should use a non-default port. An
+  upgrade stops the running service, activates the new generation, starts the supervisor again,
+  and proves the new identity. The interruption is bounded by the command's
+  `--timeout-seconds`.
+- `status` reports `running`, `stopped`, `degraded`, `invalid`, or `not_installed`, with service
+  state, listener pids, payload integrity, retained rollback pair, and runtime identity.
+- `rollback --to-release X.Y.Z` returns to the verified retained predecessor through the same
+  transaction and health proof. `rollback` reports `unavailable` when no predecessor is retained.
+- `reload` restarts the supervised runtime and reports the new listener pid.
+- `recover` resolves an interrupted transaction from its journal. `materialized`, `activated`, and
+  `recovery_required` states roll back to the prior projection; `finalized` completes retention and
+  pruning; `closed`, `rolled_back`, and `purged` resume exact disposal.
+
+## Uninstall
+
+```sh
+openai-responses-proxy-rust uninstall          # remove service, runtime, and command link
+openai-responses-proxy-rust uninstall --purge  # also remove owned payload generations and state
+```
+
+Without `--purge` the payload generations, selector, and installed record remain, so the same
+release can be installed again without downloading it. `--purge` removes only files named by the
+verified inventory and is repeatable after an interruption.
+
+## Manual verification
+
+The same assets can be verified without installing:
 
 ```sh
 ssh-keygen -Y verify -f allowed-signers -I openai-responses-proxy-rust-release \
   -n openai-responses-proxy-rust-release -s SHA256SUMS.sig < SHA256SUMS
 shasum -a 256 -c SHA256SUMS
-```
-
-The manifest must name the same archive, platform, version, and file digests as the archive itself.
-
-## Extract and run
-
-```sh
-tar -xzf openai-responses-proxy-rust-0.1.0-<platform>.tar.gz
-./openai-responses-proxy-rust-0.1.0-<platform>/bin/openai-responses-proxy-rust --version
-./openai-responses-proxy-rust-0.1.0-<platform>/bin/openai-responses-proxy-rust --help
-```
-
-The version must be `0.1.0`. To put the binary on `PATH`, move or copy it to a directory such as `~/.local/bin`:
-
-```sh
-install -m 0755 openai-responses-proxy-rust-0.1.0-<platform>/bin/openai-responses-proxy-rust ~/.local/bin/openai-responses-proxy-rust
+tar -xzf openai-responses-proxy-rust-X.Y.Z-<platform>.tar.gz
+./openai-responses-proxy-rust-X.Y.Z-<platform>/bin/openai-responses-proxy-rust --version
 ```
 
 ## Boundary
 
-The current release verifies artifact integrity and the extracted binary. The command `openai-responses-proxy-rust install --asset ... --trust-anchor ...` validates its input paths but does not yet perform the native launchd/systemd installation transaction; do not expect that command to install a service in `0.1.0`.
+Windows is not supported. Upgrade and rollback use bounded stop/start supervision rather than a
+zero-downtime listener handoff; the decision is recorded in ADR-030.

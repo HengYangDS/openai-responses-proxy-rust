@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_lifecycle::lifecycle::{
-    command as lifecycle_command, context, generation, projection, py, records,
+    command as lifecycle_command, context, deployment, generation,
+    native::{self, process},
+    projection, py, records,
 };
 use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
@@ -18,10 +20,33 @@ pub(super) fn observe_service(
     active: Option<&context::RuntimeContext>,
 ) -> String {
     let root = Path::new(&ctx.install_dir);
+    let adapter = native::adapter();
     if active.is_none() && !lexists(root) {
-        return "absent".to_string();
+        return match adapter.status(ctx) {
+            Ok(state) if matches!(state.as_str(), "running" | "installed") => state,
+            _ => "absent".to_string(),
+        };
     }
-    "unknown".to_string()
+    adapter
+        .status(ctx)
+        .unwrap_or_else(|_| "unknown".to_string())
+}
+
+fn runtime_identity_matches(
+    runtime: &serde_json::Value,
+    identity: &payload_identity::LoadedPayloadIdentity,
+) -> bool {
+    payload_identity::runtime_payload_matches(
+        runtime,
+        &serde_json::Value::Object(identity.handoff()),
+    )
+    .unwrap_or(false)
+        && runtime.get("accepting") == Some(&serde_json::Value::Bool(true))
+        && runtime.get("draining") != Some(&serde_json::Value::Bool(true))
+}
+
+fn roles_listener() -> Vec<&'static str> {
+    openai_responses_proxy_rust_serving::serving::roles::LISTENER_ROLES.to_vec()
 }
 
 fn rollback_status(ctx: &context::InstallationContext) -> Value {
@@ -148,8 +173,22 @@ pub(super) fn status_evidence(
     };
     let control_ctx = generation::control_context(ctx).unwrap_or_else(|_| active.clone());
     let service = observe_service(ctx, active.as_ref());
-    let listeners: Vec<Value> = Vec::new();
-    let runtime = Value::Null;
+    let observed_runtime = active.as_ref().and_then(|active_ctx| {
+        payload_identity::committed_payload(Path::new(&active_ctx.executable)).and_then(
+            |identity| {
+                deployment::read_runtime(ctx)
+                    .filter(|runtime| runtime_identity_matches(runtime, &identity))
+            },
+        )
+    });
+    let listeners: Vec<Value> = active
+        .as_ref()
+        .and_then(|selected| process::pids_for(&selected.executable, &roles_listener()).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|pid| json!(pid))
+        .collect();
+    let runtime = observed_runtime.unwrap_or(Value::Null);
     let installed_command = if let Some(installed_value) = &installed {
         PathBuf::from(records::require_command(installed_value).map_err(lifecycle_failure)?)
     } else {
@@ -214,10 +253,12 @@ pub(super) fn status_evidence(
         ("not_installed", "not installed".to_string())
     } else if !integrity_ok {
         ("degraded", integrity_detail.clone())
-    } else if service != "running" {
-        ("degraded", format!("native service is {service}"))
+    } else if service == "running" && !runtime.is_null() {
+        ("running", "native service is serving".to_string())
+    } else if matches!(service.as_str(), "absent" | "stopped" | "installed") {
+        ("stopped", format!("native service is {service}"))
     } else {
-        ("degraded", "installation is degraded".to_string())
+        ("degraded", format!("native service is {service}"))
     };
     let release = match &installed {
         Some(value) => json!(records::require_version(value).map_err(lifecycle_failure)?),

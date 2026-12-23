@@ -3,17 +3,18 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use openai_responses_proxy_rust_lifecycle::lifecycle::{
-    command as lifecycle_command, context, generation, py, records,
-};
+use openai_responses_proxy_rust_lifecycle::lifecycle::{context, deployment, native, py, records};
 use openai_responses_proxy_rust_runtime::{config, identity};
+use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
 use super::application::Options;
 use super::outcome::command_line;
 
 mod doctor;
+mod install;
+mod lifecycle;
 mod status;
 
 #[derive(Clone, Debug)]
@@ -138,131 +139,44 @@ fn acquire_lock(ctx: &context::InstallationContext) -> Result<LifecycleLock, Com
     }
 }
 
-fn install_command(
+fn service_failure(error: native::ServiceError) -> CommandError {
+    CommandError::lifecycle(error.message().to_string())
+}
+
+fn expected_identity(identity: &payload_identity::LoadedPayloadIdentity) -> Value {
+    Value::Object(identity.handoff())
+}
+
+fn runtime_matches_identity(
+    runtime: Option<&Value>,
+    identity: &payload_identity::LoadedPayloadIdentity,
+) -> bool {
+    let Some(runtime) = runtime else {
+        return false;
+    };
+    let expected = expected_identity(identity);
+    payload_identity::runtime_payload_matches(runtime, &expected).unwrap_or(false)
+        && runtime.get("accepting") == Some(&Value::Bool(true))
+        && runtime.get("draining") != Some(&Value::Bool(true))
+}
+
+fn command_path_for(
     ctx: &context::InstallationContext,
-    options: &Options,
-) -> Result<Value, CommandError> {
-    let _ = ctx;
-    let asset = options.asset.as_deref().unwrap_or("");
-    if !Path::new(asset).is_file() {
-        return Err(CommandError::install_input(
-            "native release archive is unavailable",
-        ));
+    installed: Option<&Value>,
+) -> Result<PathBuf, CommandError> {
+    match installed {
+        Some(value) => Ok(PathBuf::from(
+            records::require_command(value).map_err(lifecycle_failure)?,
+        )),
+        None => Ok(PathBuf::from(&ctx.command)),
     }
-    let trust_anchor = options.trust_anchor.as_deref().unwrap_or("");
-    if !Path::new(trust_anchor).is_file() {
-        return Err(CommandError::install_input(
-            "release trust anchor is unavailable",
-        ));
-    }
-    Err(CommandError::lifecycle(
-        "native release installation is not available",
-    ))
-}
-
-fn reload_command(ctx: &context::InstallationContext) -> Result<Value, CommandError> {
-    let installed = records::read_installed(ctx).map_err(lifecycle_failure)?;
-    let install_root = Path::new(&ctx.install_dir);
-    if installed.is_none() && !lexists(install_root) {
-        return Err(CommandError::not_installed());
-    }
-    if records::status(ctx).map_err(lifecycle_failure)?.is_some() {
-        return Err(CommandError::recovery_required(
-            "complete payload recovery before reloading",
-        ));
-    }
-    Err(CommandError::lifecycle(
-        "installed runtime is not healthy enough to reload",
-    ))
-}
-
-fn recover_command(ctx: &context::InstallationContext) -> Result<Value, CommandError> {
-    if records::status(ctx).map_err(lifecycle_failure)?.is_none() {
-        records::remove_stale_journal_temporaries(ctx).map_err(lifecycle_failure)?;
-        return Ok(json!({"state": "not_required"}));
-    }
-    Err(CommandError::lifecycle(
-        "payload transaction recovery is not available",
-    ))
-}
-
-fn rollback_command(
-    ctx: &context::InstallationContext,
-    options: &Options,
-) -> Result<Value, CommandError> {
-    let to_release = options.to_release.as_deref().unwrap_or("");
-    records::version_key(to_release)
-        .map_err(|_| CommandError::rollback_state("requested rollback release is invalid"))?;
-    if records::status(ctx).map_err(lifecycle_failure)?.is_some() {
-        return Err(CommandError::recovery_required(
-            "complete payload recovery before rollback",
-        ));
-    }
-    let installed = records::read_installed(ctx)
-        .map_err(|error| CommandError::rollback_state(error_detail(&error)))?;
-    if let Some(installed) = &installed {
-        let installed_version = records::require_version(installed)
-            .map_err(|error| CommandError::rollback_state(error_detail(&error)))?;
-        if installed_version == to_release {
-            return Ok(json!({"state": "unchanged", "release": to_release}));
-        }
-    }
-    let retained = status::load_retained_or_none(ctx)
-        .map_err(|error| CommandError::rollback_state(error_detail(&error)))?;
-    let Some((_from, to)) = retained else {
-        return Ok(
-            json!({"state": "unavailable", "detail": "no verified predecessor is retained"}),
-        );
-    };
-    if to != to_release {
-        return Err(CommandError::rollback_state(format!(
-            "requested release {to_release} is not the verified predecessor"
-        )));
-    }
-    Err(CommandError::lifecycle("rollback apply is not available"))
-}
-
-fn uninstall_command(ctx: &context::InstallationContext) -> Result<Value, CommandError> {
-    let pending = records::status(ctx).map_err(lifecycle_failure)?;
-    if let Some(value) = &pending {
-        if value.get("state").and_then(Value::as_str) == Some("invalid") {
-            return Err(CommandError::recovery_state(
-                "payload transaction evidence is invalid; preserve it for diagnosis",
-            ));
-        }
-        return Err(CommandError::recovery_required(
-            "complete payload recovery before uninstalling",
-        ));
-    }
-    let installed = records::read_installed(ctx).map_err(lifecycle_failure)?;
-    let command_path = if let Some(value) = &installed {
-        PathBuf::from(records::require_command(value).map_err(lifecycle_failure)?)
-    } else {
-        PathBuf::from(&ctx.command)
-    };
-    let control_ctx = generation::control_context(ctx).map_err(lifecycle_failure)?;
-    let command_state = if let Some(control) = &control_ctx {
-        lifecycle_command::status(&command_path, Path::new(&control.executable))
-            .map_err(lifecycle_failure)?
-    } else {
-        lifecycle_command::status_without_payload(&command_path).map_err(lifecycle_failure)?
-    };
-    let service_state = status::observe_service(ctx, None);
-    let install_root = Path::new(&ctx.install_dir);
-    let absent = installed.is_none()
-        && !lexists(install_root)
-        && service_state == "absent"
-        && command_state.get("state").and_then(Value::as_str) == Some("absent");
-    if absent {
-        return Ok(json!({"state": "not_installed", "stopped": 0, "command_removed": false}));
-    }
-    Err(CommandError::lifecycle(
-        "uninstall requires the native supervision adapter",
-    ))
 }
 
 pub fn dispatch(command: &str, options: &Options) -> Result<Value, CommandError> {
-    let ctx = context_for(options.port)?;
+    let mut ctx = context_for(options.port)?;
+    if command != "install" || !options.port_explicit {
+        ctx.port = deployment::installed_port(&ctx);
+    }
     let _lock = if matches!(
         command,
         "install" | "uninstall" | "recover" | "reload" | "rollback"
@@ -274,11 +188,11 @@ pub fn dispatch(command: &str, options: &Options) -> Result<Value, CommandError>
     match command {
         "status" => status::status_evidence(&ctx, true),
         "doctor" => Ok(doctor::doctor(&status::status_evidence(&ctx, true)?)),
-        "install" => install_command(&ctx, options),
-        "uninstall" => uninstall_command(&ctx),
-        "recover" => recover_command(&ctx),
-        "reload" => reload_command(&ctx),
-        "rollback" => rollback_command(&ctx, options),
+        "install" => install::install_command(&ctx, options),
+        "uninstall" => lifecycle::uninstall_command(&ctx, options),
+        "recover" => lifecycle::recover_command(&ctx, options),
+        "reload" => lifecycle::reload_command(&ctx, options),
+        "rollback" => lifecycle::rollback_command(&ctx, options),
         _ => Err(CommandError::lifecycle(format!(
             "{command} is not implemented"
         ))),

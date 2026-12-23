@@ -27,7 +27,11 @@ Use the standalone `openai-responses-proxy-rust` product identity for the execut
 
 ## Consequences and Boundary
 
-Configuration uses `OPENAI_RESPONSES_PROXY_RUST_`; the Python original stays in `reference/` only. The native service installer command remains a bounded implementation boundary for this release; package verification covers artifact integrity, extraction, and execution.
+Configuration uses `OPENAI_RESPONSES_PROXY_RUST_`; the Python original stays in `reference/`
+only. At the time of this decision the native service installer was a bounded implementation
+boundary and package verification covered artifact integrity, extraction, and execution. ADR-030
+later implemented the signed native installation transaction; that record supersedes this
+boundary.
 
 ## Evidence and Revisit
 
