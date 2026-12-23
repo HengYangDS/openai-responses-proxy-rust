@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Changed
+
+- Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
