@@ -5,6 +5,7 @@ use std::process::ExitCode;
 mod presentation;
 
 fn main() -> ExitCode {
+    presentation::install_diagnostics();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let (code, stdout, stderr) = openai_responses_proxy_rust_cli::cli::application::run(&arguments);
     if let Some(text) = stdout {

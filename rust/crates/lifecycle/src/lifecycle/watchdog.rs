@@ -5,6 +5,7 @@ use std::io::Write;
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -13,6 +14,21 @@ use openai_responses_proxy_rust_runtime::{bounded_log, config};
 use openai_responses_proxy_rust_serving::serving::roles;
 
 use super::{candidate, runtime_spec};
+
+type DiagnosticSink = fn(&str);
+
+static DIAGNOSTIC: OnceLock<DiagnosticSink> = OnceLock::new();
+
+/// Configure the process-wide diagnostic sink once from the presentation module.
+pub fn configure_diagnostics(sink: DiagnosticSink) {
+    let _ = DIAGNOSTIC.set(sink);
+}
+
+fn diagnostic(line: String) {
+    if let Some(sink) = DIAGNOSTIC.get() {
+        sink(&line);
+    }
+}
 
 fn log_line(settings: &config::Settings, line: &str) {
     let path = Path::new(&settings.watchdog_log.path);
@@ -75,14 +91,14 @@ pub fn run() -> i32 {
     let (source, install_dir, state_home) = match environment() {
         Ok(values) => values,
         Err(error) => {
-            eprintln!("event=watchdog_configuration_error detail={error}");
+            diagnostic(format!("event=watchdog_configuration_error detail={error}"));
             return 2;
         }
     };
     let settings = match config::load(&source) {
         Ok(settings) => settings,
         Err(error) => {
-            eprintln!("event=watchdog_configuration_error detail={error}");
+            diagnostic(format!("event=watchdog_configuration_error detail={error}"));
             return 2;
         }
     };

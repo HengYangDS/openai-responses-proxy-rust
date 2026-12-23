@@ -17,3 +17,12 @@ pub fn stderr(text: &str) {
     let mut err = io::stderr().lock();
     let _ = err.write_all(text.as_bytes());
 }
+
+fn log_line(line: &str) {
+    stderr(&format!("{line}\n"));
+}
+
+/// Install the unified diagnostic sink for background product modes.
+pub fn install_diagnostics() {
+    openai_responses_proxy_rust_lifecycle::lifecycle::watchdog::configure_diagnostics(log_line);
+}
