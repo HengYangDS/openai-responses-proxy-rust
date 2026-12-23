@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_relay::protocol::protocol::pyencode::py_float_repr;
 
 pub type JsonObject = Map<String, Value>;
 
@@ -23,7 +23,7 @@ const SIGTERM: i32 = 15;
 const SIGKILL: i32 = 9;
 
 pub fn error(message: &str) -> String {
-    format!("openai_responses_proxy.serving.handoff.protocol.HandoffError: {message}")
+    format!("openai_responses_proxy_rust.serving.handoff.protocol.HandoffError: {message}")
 }
 
 pub trait ChildProcessContext {

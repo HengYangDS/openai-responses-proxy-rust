@@ -1,4 +1,4 @@
-OpenAI Responses Proxy  Status
+OpenAI Responses Proxy Rust  Status
 ----------------------------------------
 
   State        Not Installed
@@ -11,4 +11,4 @@ OpenAI Responses Proxy  Status
   Transaction  None
 
 Next
-  openai-responses-proxy install --help
+  openai-responses-proxy-rust install --help

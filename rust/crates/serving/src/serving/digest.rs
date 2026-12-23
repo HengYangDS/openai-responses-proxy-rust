@@ -7,11 +7,12 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use openai_responses_proxy_relay::protocol::protocol::pyencode::py_float_repr;
-use openai_responses_proxy_runtime::json_value::is_json_object;
+use openai_responses_proxy_rust_relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_runtime::json_value::is_json_object;
 
 pub const SHA256_HEX_LENGTH: usize = 64;
-pub const PAYLOAD_DIGEST_ERROR: &str = "openai_responses_proxy.serving.digest.PayloadDigestError";
+pub const PAYLOAD_DIGEST_ERROR: &str =
+    "openai_responses_proxy_rust.serving.digest.PayloadDigestError";
 
 pub fn payload_digest_error(message: &str) -> String {
     format!("{PAYLOAD_DIGEST_ERROR}: {message}")

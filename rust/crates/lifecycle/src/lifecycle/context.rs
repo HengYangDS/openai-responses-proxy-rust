@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use sha2::{Digest, Sha256};
 
-use openai_responses_proxy_runtime::{config, identity};
+use openai_responses_proxy_rust_runtime::{config, identity};
 
 use super::py;
 
@@ -219,7 +219,7 @@ mod tests {
         assert_eq!(validate_port(65535).unwrap(), 65535);
         assert_eq!(
             validate_port(0).unwrap_err(),
-            "openai_responses_proxy.errors.InstallError: port must be an integer in 1..65535"
+            "openai_responses_proxy_rust.errors.InstallError: port must be an integer in 1..65535"
         );
     }
 
@@ -227,7 +227,7 @@ mod tests {
     fn payload_dir_is_two_levels_above_the_executable() {
         let context = InstallationContext {
             install_dir: "/opt/control".to_string(),
-            command: "/usr/local/bin/openai-responses-proxy".to_string(),
+            command: "/usr/local/bin/openai-responses-proxy-rust".to_string(),
             log_dir: "/var/log/proxy".to_string(),
             user_home: "/home/alice".to_string(),
             port: 8792,

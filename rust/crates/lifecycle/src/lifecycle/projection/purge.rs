@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use openai_responses_proxy_serving::serving::digest;
+use openai_responses_proxy_rust_serving::serving::digest;
 
 use super::super::owned_files;
 use super::super::py;

@@ -1,1 +1,1 @@
-{"error": {"code": "usage_error", "message": "Invalid value \"0\" for --port. Must be >= 1.", "next": "openai-responses-proxy status --help"}}
+{"error": {"code": "usage_error", "message": "Invalid value \"0\" for --port. Must be >= 1.", "next": "openai-responses-proxy-rust status --help"}}

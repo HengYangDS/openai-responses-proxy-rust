@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_serving::serving::{digest, identity, inventory};
+use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::InstallationContext;
 use super::owned_files;
@@ -37,7 +37,7 @@ pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
 
 fn error_message(error: &str) -> &str {
     error
-        .strip_prefix("openai_responses_proxy.errors.InstallError: ")
+        .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
         .unwrap_or(error)
 }
 
@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn removal_files_accepts_generation_members_and_metadata() {
         let journal = json!({"state": "prepared", "files": {
-            "generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bin/openai-responses-proxy": "0".repeat(64),
+            "generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bin/openai-responses-proxy-rust": "0".repeat(64),
             "release-install-state.json": "1".repeat(64),
         }});
         let files = removal_files(&journal).unwrap();

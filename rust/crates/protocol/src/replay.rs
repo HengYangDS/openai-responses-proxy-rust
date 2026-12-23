@@ -110,7 +110,7 @@ mod tests {
         let err = reject("invalid_content".to_string()).unwrap_err();
         assert_eq!(
             err,
-            "openai_responses_proxy.protocol.replay.content.ProjectionRejectedError: invalid_content"
+            "openai_responses_proxy_rust.protocol.replay.content.ProjectionRejectedError: invalid_content"
         );
     }
 

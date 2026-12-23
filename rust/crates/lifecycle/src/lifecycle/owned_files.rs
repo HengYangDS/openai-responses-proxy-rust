@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use openai_responses_proxy_serving::serving::inventory;
+use openai_responses_proxy_rust_serving::serving::inventory;
 
 use super::py;
 
@@ -164,11 +164,11 @@ mod tests {
         assert_eq!(canonical_relative(&json!("bin/a"), "L").unwrap(), "bin/a");
         assert_eq!(
             canonical_relative(&json!("a//b"), "L").unwrap_err(),
-            "openai_responses_proxy.errors.InstallError: L path is not canonical: 'a//b'"
+            "openai_responses_proxy_rust.errors.InstallError: L path is not canonical: 'a//b'"
         );
         assert_eq!(
             canonical_relative(&json!(null), "L").unwrap_err(),
-            "openai_responses_proxy.errors.InstallError: L path must be a non-empty string"
+            "openai_responses_proxy_rust.errors.InstallError: L path must be a non-empty string"
         );
     }
 

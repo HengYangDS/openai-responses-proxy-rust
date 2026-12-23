@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_lifecycle::lifecycle::{
+use openai_responses_proxy_rust_lifecycle::lifecycle::{
     command as lifecycle_command, context, generation, projection, py, records,
 };
-use openai_responses_proxy_serving::serving::identity as payload_identity;
+use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
 use super::super::json;
 use super::{CommandError, error_detail, is_symlink, lexists, lifecycle_failure};

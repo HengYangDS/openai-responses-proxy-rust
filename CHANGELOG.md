@@ -4,12 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
-## [8.0.11] - 2026-12-23
+## [0.1.0] - 2026-12-23
 
 ### Added
 
-- First standalone pure Rust release of `openai-responses-proxy`. One native binary carries the lifecycle CLI and the loopback proxy server, keeps the Responses wire contract and Codex collaboration and tool-call behavior, and needs no Python runtime or fallback.
+- First standalone pure Rust release of `openai-responses-proxy-rust`. One native binary carries the lifecycle CLI and the loopback proxy server, keeps the Responses wire contract and Codex collaboration and tool-call behavior, and needs no Python runtime or fallback.
+- Platform release packages for `macos-arm64` and `linux-x86_64` with manifests, `SHA256SUMS`, a signed checksum inventory, and an allowed-signers trust anchor.
+- The `docs/` documentation home covering architecture, decisions, governance, installation, and reference material.
 
 ### Changed
 
-- Declare the `main` and `dev` branches and `v*` tags as protected refs, and keep the accepted head mirrored to the release branch in this strong-paradigm repository.
+- Renamed the product, executable, display name, environment prefix, service identifier, and release namespace from the inherited `openai-responses-proxy` identity to `openai-responses-proxy-rust`. Settings now use the `OPENAI_RESPONSES_PROXY_RUST_` prefix, and this is a breaking change from the first standalone release.
+- Reset the standalone product version from the inherited Python release line `8.0.11` to `0.1.0`; the initial `v8.0.11` release is withdrawn and replaced by `v0.1.0`.
+- Declared the `main` and `dev` branches and `v*` tags as protected refs, and require the documentation registry and Rust layout checks in Proof.
+
+### Fixed
+
+- Recorded CLI cases and current documentation now describe the Rust product identity and version rather than the Python original's.

@@ -12,7 +12,8 @@ use url::is_replayable_image_url;
 
 pub(super) const OPAQUE_CONTENT_MARKER: &str =
     "[opaque provider content omitted: not portable across providers]";
-const REJECTED: &str = "openai_responses_proxy.protocol.replay.content.ProjectionRejectedError";
+const REJECTED: &str =
+    "openai_responses_proxy_rust.protocol.replay.content.ProjectionRejectedError";
 
 /// The error the source raises for every rejected structure.
 pub(super) fn reject<T>(reason: &str) -> Result<T, String> {

@@ -298,12 +298,12 @@ impl Handler {
             Ok(false) => return false,
             Err(_) => return false,
         }
-        let _ = openai_responses_proxy_relay::relay::begin_handler();
+        let _ = openai_responses_proxy_rust_relay::relay::begin_handler();
         self.handler_counted = true;
         self.dispatch();
         if self.handler_counted {
             self.handler_counted = false;
-            let _ = openai_responses_proxy_relay::relay::end_handler();
+            let _ = openai_responses_proxy_rust_relay::relay::end_handler();
         }
         !self.lock_io().close_connection
     }
@@ -334,7 +334,7 @@ impl Handler {
 
     fn relay(&mut self, method: &str) {
         let transport = Arc::new(HandlerTransport::new(Arc::clone(&self.io)));
-        let transport_id = openai_responses_proxy_relay::relay::transport::register(transport);
+        let transport_id = openai_responses_proxy_rust_relay::relay::transport::register(transport);
         let mut attrs = Map::new();
         attrs.insert(
             "client_address".to_string(),
@@ -344,13 +344,13 @@ impl Handler {
         attrs.insert("path".to_string(), Value::String(self.path.clone()));
         attrs.insert("command".to_string(), Value::String(method.to_string()));
         attrs.insert(
-            openai_responses_proxy_relay::relay::transport::HANDLER_TRANSPORT_ATTR.to_string(),
+            openai_responses_proxy_rust_relay::relay::transport::HANDLER_TRANSPORT_ATTR.to_string(),
             json!(transport_id),
         );
         let mut handler_value = json!({"$object": "Handler", "attrs": attrs});
         let result =
-            openai_responses_proxy_relay::relay::relay(&mut handler_value, method.to_string());
-        openai_responses_proxy_relay::relay::transport::unregister(transport_id);
+            openai_responses_proxy_rust_relay::relay::relay(&mut handler_value, method.to_string());
+        openai_responses_proxy_rust_relay::relay::transport::unregister(transport_id);
         let response_started = self.lock_io().response_started;
         if let Err(error) = result
             && !response_started
@@ -391,7 +391,7 @@ impl Handler {
 impl Drop for Handler {
     fn drop(&mut self) {
         if self.handler_counted {
-            let _ = openai_responses_proxy_relay::relay::end_handler();
+            let _ = openai_responses_proxy_rust_relay::relay::end_handler();
         }
         self.server.forget_accepted(self.connection);
     }

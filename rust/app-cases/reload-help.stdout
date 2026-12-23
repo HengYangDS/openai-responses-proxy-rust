@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy reload [OPTIONS]
+Usage: openai-responses-proxy-rust reload [OPTIONS]
 
 Hand off the installed service, or start it when stopped.
 

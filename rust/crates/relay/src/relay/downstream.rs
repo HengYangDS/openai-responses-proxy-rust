@@ -26,7 +26,7 @@ pub const HOP_BY_HOP: [&str; 12] = [
 const BODILESS_STATUSES: [i64; 2] = [204, 304];
 pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
 pub const DOWNSTREAM_DEADLINE: &str =
-    "openai_responses_proxy.relay.downstream.DownstreamDeadlineError";
+    "openai_responses_proxy_rust.relay.downstream.DownstreamDeadlineError";
 
 fn transport_for(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {
     transport::handler_transport(handler)

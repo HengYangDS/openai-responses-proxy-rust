@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_lifecycle::lifecycle::py;
-use openai_responses_proxy_runtime::{identity, json_value};
+use openai_responses_proxy_rust_lifecycle::lifecycle::py;
+use openai_responses_proxy_rust_runtime::{identity, json_value};
 
 use super::json;
 

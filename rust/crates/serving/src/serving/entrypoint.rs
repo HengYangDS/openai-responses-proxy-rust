@@ -6,9 +6,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_relay::relay as relay_api;
-use openai_responses_proxy_runtime::config as runtime_config;
-use openai_responses_proxy_runtime::identity as product_identity;
+use openai_responses_proxy_rust_relay::relay as relay_api;
+use openai_responses_proxy_rust_runtime::config as runtime_config;
+use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::control;
 use super::handoff::protocol::Listener;

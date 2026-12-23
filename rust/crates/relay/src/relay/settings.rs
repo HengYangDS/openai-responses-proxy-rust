@@ -38,12 +38,12 @@ fn env_value(name: &str) -> Option<String> {
 
 /// The proxy log path, from the product's environment override or its state directory.
 pub fn proxy_log_path() -> std::path::PathBuf {
-    if let Some(override_path) = env_value("OPENAI_RESPONSES_PROXY_PROXY_LOG")
+    if let Some(override_path) = env_value("OPENAI_RESPONSES_PROXY_RUST_PROXY_LOG")
         && override_path.starts_with('/')
     {
         return std::path::PathBuf::from(override_path);
     }
-    let state = env_value("OPENAI_RESPONSES_PROXY_STATE_HOME").filter(|p| p.starts_with('/'));
+    let state = env_value("OPENAI_RESPONSES_PROXY_RUST_STATE_HOME").filter(|p| p.starts_with('/'));
     let root = match state {
         Some(path) => std::path::PathBuf::from(path),
         None => {
@@ -52,13 +52,13 @@ pub fn proxy_log_path() -> std::path::PathBuf {
                 std::path::PathBuf::from(home)
                     .join("Library")
                     .join("Application Support")
-                    .join("openai-responses-proxy")
+                    .join("openai-responses-proxy-rust")
                     .join("state")
             } else {
                 let xdg = env_value("XDG_STATE_HOME")
                     .filter(|p| p.starts_with('/'))
                     .unwrap_or_else(|| format!("{home}/.local/state"));
-                std::path::PathBuf::from(xdg).join("openai-responses-proxy")
+                std::path::PathBuf::from(xdg).join("openai-responses-proxy-rust")
             }
         }
     };

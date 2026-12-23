@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy status [OPTIONS]
+Usage: openai-responses-proxy-rust status [OPTIONS]
 
 Show installed state and listener health.
 

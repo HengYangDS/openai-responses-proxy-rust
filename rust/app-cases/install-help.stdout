@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy install --asset PATH --trust-anchor PATH [OPTIONS]
+Usage: openai-responses-proxy-rust install --asset PATH --trust-anchor PATH [OPTIONS]
 
 Install or upgrade the native user service.
 

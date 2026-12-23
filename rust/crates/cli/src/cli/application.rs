@@ -2,9 +2,9 @@
 
 use serde_json::{Value, json};
 
-use openai_responses_proxy_lifecycle::lifecycle::runtime_spec;
-use openai_responses_proxy_runtime::{config, identity};
-use openai_responses_proxy_serving::serving::{entrypoint, roles};
+use openai_responses_proxy_rust_lifecycle::lifecycle::runtime_spec;
+use openai_responses_proxy_rust_runtime::{config, identity};
+use openai_responses_proxy_rust_serving::serving::{entrypoint, roles};
 
 use super::commands::{self, CommandError};
 use super::help;
@@ -253,7 +253,7 @@ fn execute(
 
 fn internal_failure(error: &str) -> (i32, Option<String>, Option<String>) {
     let message = error
-        .strip_prefix("openai_responses_proxy.errors.InstallError: ")
+        .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
         .unwrap_or(error);
     let failure = Failure::new("lifecycle_error", message, command_line(&["doctor"]));
     let (stdout, stderr) = failure_text(&failure, false);

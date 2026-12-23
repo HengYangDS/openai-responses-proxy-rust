@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use openai_responses_proxy_lifecycle::lifecycle::{
+use openai_responses_proxy_rust_lifecycle::lifecycle::{
     command as lifecycle_command, context, generation, py, records,
 };
-use openai_responses_proxy_runtime::{config, identity};
+use openai_responses_proxy_rust_runtime::{config, identity};
 
 use super::application::Options;
 use super::outcome::command_line;
@@ -75,7 +75,7 @@ impl CommandError {
 
 fn error_detail(error: &str) -> String {
     error
-        .strip_prefix("openai_responses_proxy.errors.InstallError: ")
+        .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
         .unwrap_or(error)
         .to_string()
 }

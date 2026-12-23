@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy recover [OPTIONS]
+Usage: openai-responses-proxy-rust recover [OPTIONS]
 
 Resolve an interrupted installation or purge transaction.
 

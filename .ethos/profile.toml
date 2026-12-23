@@ -1,5 +1,8 @@
 profile_id = "openai-responses-proxy-rust"
 
+[roots]
+docs = "docs"
+
 [openspec]
 material_paths = [
   "**",
@@ -13,7 +16,7 @@ keys = ["workspace.metadata.rust-anything.documents"]
 values = "whole"
 
 [proof]
-code_correctness_gates = ["rust-format", "rust-lint", "rust-test"]
+code_correctness_gates = ["rust-format", "rust-lint", "rust-test", "rust-layout"]
 
 [[proof.gates]]
 id = "rust-format"
@@ -72,6 +75,29 @@ command = [
   "--locked",
 ]
 dimensions = ["behavior", "test"]
+execution_mode = "subprocess"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "repository-native"
+network_policy = "offline"
+writes_files = true
+
+[[proof.gates]]
+id = "rust-layout"
+kind = "static"
+timeout_seconds = 300
+command = [
+  "cargo",
+  "test",
+  "--manifest-path",
+  "rust/Cargo.toml",
+  "-p",
+  "openai-responses-proxy-rust-cli",
+  "--test",
+  "architecture",
+  "--locked",
+]
+dimensions = ["static-analysis"]
 execution_mode = "subprocess"
 evidence_class = "proof"
 trust_bearing = true

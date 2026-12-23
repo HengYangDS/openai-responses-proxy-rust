@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_runtime::config;
-use openai_responses_proxy_serving::serving::{digest, identity, inventory};
+use openai_responses_proxy_rust_runtime::config;
+use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::{InstallationContext, RuntimeContext};
 use super::owned_files;

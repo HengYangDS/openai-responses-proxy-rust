@@ -111,18 +111,20 @@ fn transitions_allow_only_the_protocol_graph() {
 
 #[test]
 fn inventory_rules_match_the_bundle_membership() {
-    assert!(inventory::is_runtime_file("bin/openai-responses-proxy"));
+    assert!(inventory::is_runtime_file(
+        "bin/openai-responses-proxy-rust"
+    ));
     assert!(inventory::is_runtime_file("bin/nested/tool"));
     assert!(!inventory::is_runtime_file("bin/"));
     assert!(!inventory::is_runtime_file("bin/../x"));
     assert!(!inventory::is_runtime_file("bin/a\\b"));
     assert_eq!(
         inventory::installed_executable("/opt/app"),
-        "/opt/app/bin/openai-responses-proxy"
+        "/opt/app/bin/openai-responses-proxy-rust"
     );
     assert_eq!(
         inventory::installed_executable(""),
-        "bin/openai-responses-proxy"
+        "bin/openai-responses-proxy-rust"
     );
     let missing =
         inventory::validated_serving_payload_sha256(json!({"bin/helper": "0".repeat(64)}));

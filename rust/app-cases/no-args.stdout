@@ -1,6 +1,6 @@
-Usage: openai-responses-proxy COMMAND
+Usage: openai-responses-proxy-rust COMMAND
 
-Single public command grammar for OpenAI Responses Proxy.
+Single public command grammar for OpenAI Responses Proxy Rust.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ doctor       Diagnose the installed product without mutation.                │

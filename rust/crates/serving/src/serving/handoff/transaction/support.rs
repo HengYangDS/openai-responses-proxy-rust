@@ -187,7 +187,7 @@ pub fn abort(child: &mut HandoffChild) -> Result<(), String> {
 }
 
 pub fn is_handoff_error(message: &str) -> bool {
-    message.starts_with("openai_responses_proxy.serving.handoff.")
+    message.starts_with("openai_responses_proxy_rust.serving.handoff.")
         || message.starts_with("HandoffError")
 }
 

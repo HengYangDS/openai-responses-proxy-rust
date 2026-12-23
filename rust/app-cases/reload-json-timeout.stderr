@@ -1,1 +1,1 @@
-{"error": {"code": "not_installed", "message": "OpenAI Responses Proxy is not installed", "next": "openai-responses-proxy install --help"}}
+{"error": {"code": "not_installed", "message": "OpenAI Responses Proxy Rust is not installed", "next": "openai-responses-proxy-rust install --help"}}

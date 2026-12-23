@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use openai_responses_proxy_runtime::identity as product_identity;
+use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::digest;
 

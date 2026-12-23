@@ -8,17 +8,17 @@ pub mod identity {
     //! Canonical product identity shared by runtime and release projections.
 
     /// The product slug used by packages, commands, and service identifiers.
-    pub const PRODUCT_SLUG: &str = "openai-responses-proxy";
+    pub const PRODUCT_SLUG: &str = "openai-responses-proxy-rust";
     /// The human-facing product name.
-    pub const DISPLAY_NAME: &str = "OpenAI Responses Proxy";
+    pub const DISPLAY_NAME: &str = "OpenAI Responses Proxy Rust";
     /// The public executable name.
     pub const COMMAND_NAME: &str = PRODUCT_SLUG;
     /// The prefix of every product-scoped environment variable.
-    pub const ENVIRONMENT_PREFIX: &str = "OPENAI_RESPONSES_PROXY";
+    pub const ENVIRONMENT_PREFIX: &str = "OPENAI_RESPONSES_PROXY_RUST";
     /// The service identifier of the watchdog.
-    pub const SERVICE_ID: &str = "openai-responses-proxy.watchdog";
+    pub const SERVICE_ID: &str = "openai-responses-proxy-rust.watchdog";
     /// The release namespace.
-    pub const RELEASE_NAMESPACE: &str = "openai-responses-proxy-release";
+    pub const RELEASE_NAMESPACE: &str = "openai-responses-proxy-rust-release";
     /// The principal that publishes releases.
     pub const RELEASE_PRINCIPAL: &str = RELEASE_NAMESPACE;
     /// The platforms that releases support.

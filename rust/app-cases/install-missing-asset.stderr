@@ -1,7 +1,7 @@
-OpenAI Responses Proxy  Action required
+OpenAI Responses Proxy Rust  Action required
 ----------------------------------------
 
   Problem     Command "install" parameter --asset requires an argument.
 
 Next
-  openai-responses-proxy install --help
+  openai-responses-proxy-rust install --help

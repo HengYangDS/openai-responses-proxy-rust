@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_runtime::identity;
-use openai_responses_proxy_serving::serving::digest;
+use openai_responses_proxy_rust_runtime::identity;
+use openai_responses_proxy_rust_serving::serving::digest;
 
 use super::owned_files;
 use super::py;
@@ -494,15 +494,15 @@ mod tests {
     fn path_uses_xdg_bin_home_only_when_absolute() {
         assert_eq!(
             path("/home/alice", &json!({})).unwrap(),
-            PathBuf::from("/home/alice/.local/bin/openai-responses-proxy")
+            PathBuf::from("/home/alice/.local/bin/openai-responses-proxy-rust")
         );
         assert_eq!(
             path("/home/alice", &json!({"XDG_BIN_HOME": "/opt/bin"})).unwrap(),
-            PathBuf::from("/opt/bin/openai-responses-proxy")
+            PathBuf::from("/opt/bin/openai-responses-proxy-rust")
         );
         assert_eq!(
             path("/home/alice", &json!({"XDG_BIN_HOME": "relative"})).unwrap_err(),
-            "openai_responses_proxy.errors.InstallError: XDG_BIN_HOME must be absolute"
+            "openai_responses_proxy_rust.errors.InstallError: XDG_BIN_HOME must be absolute"
         );
     }
 

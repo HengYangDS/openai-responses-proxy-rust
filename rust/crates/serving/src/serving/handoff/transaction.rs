@@ -32,12 +32,14 @@ pub fn handoff_error(message: &str) -> String {
 }
 
 pub fn conflict_error(message: &str) -> String {
-    format!("openai_responses_proxy.serving.handoff.transaction.HandoffConflictError: {message}")
+    format!(
+        "openai_responses_proxy_rust.serving.handoff.transaction.HandoffConflictError: {message}"
+    )
 }
 
 pub fn expired_error(message: &str) -> String {
     format!(
-        "openai_responses_proxy.serving.handoff.transaction.HandoffRequestExpiredError: {message}"
+        "openai_responses_proxy_rust.serving.handoff.transaction.HandoffRequestExpiredError: {message}"
     )
 }
 

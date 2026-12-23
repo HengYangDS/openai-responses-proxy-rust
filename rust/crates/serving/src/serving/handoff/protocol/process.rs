@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use openai_responses_proxy_runtime::config as runtime_config;
-use openai_responses_proxy_runtime::identity;
+use openai_responses_proxy_rust_runtime::config as runtime_config;
+use openai_responses_proxy_rust_runtime::identity;
 
 use super::super::super::identity::py_eq;
 use super::{
@@ -41,7 +41,8 @@ fn native_process_environment(
         }
     };
     environment.retain(|(name, _)| {
-        name != "OPENAI_RESPONSES_PROXY_HOME" && name != "OPENAI_RESPONSES_PROXY_STATE_HOME"
+        name != "OPENAI_RESPONSES_PROXY_RUST_HOME"
+            && name != "OPENAI_RESPONSES_PROXY_RUST_STATE_HOME"
     });
     environment.push((
         format!("{}_HOME", identity::ENVIRONMENT_PREFIX),

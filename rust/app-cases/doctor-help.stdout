@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy doctor [OPTIONS]
+Usage: openai-responses-proxy-rust doctor [OPTIONS]
 
 Diagnose the installed product without mutation.
 

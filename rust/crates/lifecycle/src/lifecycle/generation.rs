@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_serving::serving::{digest, identity, inventory};
+use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::{InstallationContext, RuntimeContext};
 use super::owned_files;
@@ -437,7 +437,7 @@ mod tests {
                 "not-a-generation"
             )
             .unwrap_err(),
-            "openai_responses_proxy.errors.InstallError: payload generation identity is invalid"
+            "openai_responses_proxy_rust.errors.InstallError: payload generation identity is invalid"
         );
     }
 }

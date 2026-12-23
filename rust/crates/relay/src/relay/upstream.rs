@@ -11,12 +11,13 @@ use serde_json::{Value, json};
 use super::clock;
 use super::pyobj;
 
-pub const EXCHANGE_DEADLINE: &str = "openai_responses_proxy.relay.upstream.ExchangeDeadlineError";
+pub const EXCHANGE_DEADLINE: &str =
+    "openai_responses_proxy_rust.relay.upstream.ExchangeDeadlineError";
 pub const UPSTREAM_OUTCOME_UNKNOWN: &str =
-    "openai_responses_proxy.relay.upstream.UpstreamOutcomeUnknownError";
-pub const RESPONSE_SIZE: &str = "openai_responses_proxy.relay.upstream.ResponseSizeError";
+    "openai_responses_proxy_rust.relay.upstream.UpstreamOutcomeUnknownError";
+pub const RESPONSE_SIZE: &str = "openai_responses_proxy_rust.relay.upstream.ResponseSizeError";
 pub const READ_TIMEOUT_UNAVAILABLE: &str =
-    "openai_responses_proxy.relay.upstream.ReadTimeoutUnavailableError";
+    "openai_responses_proxy_rust.relay.upstream.ReadTimeoutUnavailableError";
 pub const INCOMPLETE_READ: &str = "http.client.IncompleteRead";
 
 pub fn exchange_deadline(message: &str) -> String {

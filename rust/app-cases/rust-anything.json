@@ -1,6 +1,6 @@
 {
   "schema": "rust-anything/app-cases@1",
-  "name": "openai-responses-proxy",
+  "name": "openai-responses-proxy-rust",
   "run": ["reference/run-original"],
   "timeout_secs": 30,
   "recorded": [

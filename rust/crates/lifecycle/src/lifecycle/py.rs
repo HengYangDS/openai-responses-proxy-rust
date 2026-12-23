@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_serving::serving::identity;
+use openai_responses_proxy_rust_serving::serving::identity;
 
 const MARKERS: [&str; 24] = [
     "$bytes",
@@ -98,14 +98,14 @@ pub fn py_eq(left: &Value, right: &Value) -> bool {
 
 pub fn install_error(message: impl Into<String>) -> String {
     format!(
-        "openai_responses_proxy.errors.InstallError: {}",
+        "openai_responses_proxy_rust.errors.InstallError: {}",
         message.into()
     )
 }
 
 pub fn install_error_with_class(class: &str, message: impl AsRef<str>) -> String {
     format!(
-        "openai_responses_proxy.errors.{class}: {}",
+        "openai_responses_proxy_rust.errors.{class}: {}",
         message.as_ref()
     )
 }

@@ -1,5 +1,5 @@
 [package]
-name = "openai-responses-proxy-protocol"
+name = "openai-responses-proxy-rust-protocol"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_serving::relay::protocol::protocol::pyencode::py_float_repr;
-use openai_responses_proxy_serving::serving::digest;
-use openai_responses_proxy_serving::serving::inventory;
+use openai_responses_proxy_rust_serving::relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_serving::serving::digest;
+use openai_responses_proxy_rust_serving::serving::inventory;
 
 use super::context::RuntimeContext;
 use super::owned_files;
@@ -294,7 +294,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
         Ok(value) => value,
         Err(error) => {
             let message = error
-                .strip_prefix("openai_responses_proxy.errors.InstallError: ")
+                .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
                 .unwrap_or(&error);
             return Ok(json!({"$tuple": [false, message]}));
         }
@@ -468,7 +468,7 @@ mod tests {
         let error = manifest_serving_payload_sha256(&json!({})).unwrap_err();
         assert_eq!(
             error,
-            "openai_responses_proxy.errors.InstallError: serving payload files do not match the declared inventory"
+            "openai_responses_proxy_rust.errors.InstallError: serving payload files do not match the declared inventory"
         );
     }
 }

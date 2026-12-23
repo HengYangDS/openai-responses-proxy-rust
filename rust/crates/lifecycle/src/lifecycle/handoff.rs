@@ -3,8 +3,8 @@
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_serving::serving::digest;
-use openai_responses_proxy_serving::serving::handoff::transaction as handoff_transaction;
+use openai_responses_proxy_rust_serving::serving::digest;
+use openai_responses_proxy_rust_serving::serving::handoff::transaction as handoff_transaction;
 
 use super::py;
 

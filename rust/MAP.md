@@ -6,7 +6,7 @@ The plan and the claims for the whole-app rewrite. The measured state is in the 
 ## Goal
 
 A pure Rust standalone product that replaces `src/openai_responses_proxy` of the Python original
-(`~/projects/openai-responses-proxy`), which stays in place as reference only. No Python source,
+(`~/projects/openai-responses-proxy-rust`), which stays in place as reference only. No Python source,
 no runtime dependency on the original, and no fallback path remain in this repository.
 
 ## ADR index
@@ -66,8 +66,8 @@ gate results come from the local harness in `build/evidence/rust-anything/` (ADR
   ADR-013. The local `cli-rs` harness was bridged from a temporary copy where the three
   `dispatch` overloads were renamed `dispatch_overload1`..`dispatch_overload3`; its 187 recorded
   cases and app-replay boundary are in ADR-014.
-- Records are taken with `OPENAI_RESPONSES_PROXY_STATE_HOME=/tmp/relay-rec-state` and
-  `OPENAI_RESPONSES_PROXY_HOME=/tmp/relay-rec-data` so the live service is untouched. After the
+- Records are taken with `OPENAI_RESPONSES_PROXY_RUST_STATE_HOME=/tmp/relay-rec-state` and
+  `OPENAI_RESPONSES_PROXY_RUST_HOME=/tmp/relay-rec-data` so the live service is untouched. After the
   `reference/` snapshot changes, a harness crate whose `recorded-from.json` hashes no longer
   match must be re-recorded.
 - The harness `src/pyconv.rs` carries a local `$repr` conversion added for `freeze_object`'s

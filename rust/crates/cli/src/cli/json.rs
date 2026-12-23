@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_lifecycle::lifecycle::py;
+use openai_responses_proxy_rust_lifecycle::lifecycle::py;
 
 pub fn truthy(value: &Value) -> bool {
     match value {

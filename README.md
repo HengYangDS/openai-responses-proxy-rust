@@ -1,19 +1,31 @@
 # openai-responses-proxy-rust
 
-Local compatibility proxy for third-party OpenAI Responses APIs, rewritten in Rust: preserves tool calls and Codex collaboration messages, adapts streaming and replay, and owns its native service lifecycle.
+A single-binary, pure Rust local compatibility proxy for third-party OpenAI Responses APIs. It preserves tool calls and Codex collaboration messages, adapts streaming and replay, and exposes a loopback-only listener with a native lifecycle CLI.
+
+## Product
+
+`openai-responses-proxy-rust` is the independent Rust product. It has no Python source, runtime dependency, or fallback path. One executable carries both the public command grammar and the loopback proxy server; the listener is local-client-only, defaults to `127.0.0.1:8792`, and keeps product-scoped settings under the `OPENAI_RESPONSES_PROXY_RUST_` environment prefix.
+
+## Install
+
+Download the release archive and its manifest, checksums, signature, and trust anchor for your platform from the [GitHub Releases](https://github.com/HengYangDS/openai-responses-proxy-rust/releases) page. Follow [docs/guides/install.md](docs/guides/install.md) for checksum and signature verification, extraction, PATH setup, and the current native-installer boundary.
+
+## Documentation
+
+Start at [docs/README.md](docs/README.md). Architecture, decisions, governance, guides, and reference material live under `docs/`.
 
 ## Workspace
 
 The Cargo workspace lives under `rust/` and follows the source product's dependency direction:
 
-| Crate       | Path                    | Depends on                                                         |
-| ----------- | ----------------------- | ------------------------------------------------------------------ |
-| `runtime`   | `rust/crates/runtime`   | —                                                                  |
-| `protocol`  | `rust/crates/protocol`  | —                                                                  |
-| `relay`     | `rust/crates/relay`     | `runtime`, `protocol`                                              |
-| `serving`   | `rust/crates/serving`   | `runtime`, `relay`                                                 |
-| `lifecycle` | `rust/crates/lifecycle` | `runtime`, `serving`                                               |
-| `cli`       | `rust/crates/cli`       | `runtime`, `serving`, `lifecycle`; builds `openai-responses-proxy` |
+| Crate       | Path                    | Depends on                                                              |
+| ----------- | ----------------------- | ----------------------------------------------------------------------- |
+| `runtime`   | `rust/crates/runtime`   | —                                                                       |
+| `protocol`  | `rust/crates/protocol`  | —                                                                       |
+| `relay`     | `rust/crates/relay`     | `runtime`, `protocol`                                                   |
+| `serving`   | `rust/crates/serving`   | `runtime`, `relay`                                                      |
+| `lifecycle` | `rust/crates/lifecycle` | `runtime`, `serving`                                                    |
+| `cli`       | `rust/crates/cli`       | `runtime`, `serving`, `lifecycle`; builds `openai-responses-proxy-rust` |
 
 The workspace targets Rust edition 2024 with a floor of `rust-version = "1.100"`; the host's Homebrew Cargo 1.100.1 runs the checks.
 
@@ -26,6 +38,7 @@ cargo test --manifest-path rust/Cargo.toml --workspace --locked
 ethos prove --gate rust-format --json
 ethos prove --gate rust-lint --json
 ethos prove --gate rust-test --json
+ethos prove --gate rust-layout --json
 ```
 
 `mise run check` checks repository formatting through ETHOS; `mise run fix` applies it in a Work Lane. Both need the `ethos` CLI on `PATH`.

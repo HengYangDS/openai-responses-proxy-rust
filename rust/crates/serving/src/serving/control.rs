@@ -82,7 +82,7 @@ pub fn prepare_handoff(
 ) -> Result<(), String> {
     let address = handler.client_address_host();
     let headers_value = Value::Object(handler.headers.clone());
-    let local = openai_responses_proxy_relay::relay::is_local_client(address, headers_value)?;
+    let local = openai_responses_proxy_rust_relay::relay::is_local_client(address, headers_value)?;
     if !local {
         handler.send_error(
             403,

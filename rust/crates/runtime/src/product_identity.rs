@@ -39,11 +39,11 @@ mod tests {
     fn environment_names_keep_the_suffix_verbatim() {
         assert_eq!(
             environment_name("HOME".into()).unwrap(),
-            "OPENAI_RESPONSES_PROXY_HOME"
+            "OPENAI_RESPONSES_PROXY_RUST_HOME"
         );
         assert_eq!(
             environment_name("Hello World".into()).unwrap(),
-            "OPENAI_RESPONSES_PROXY_Hello World"
+            "OPENAI_RESPONSES_PROXY_RUST_Hello World"
         );
     }
 

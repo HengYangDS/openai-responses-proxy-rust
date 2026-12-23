@@ -2,5 +2,5 @@
 
 pub mod serving;
 
-pub use openai_responses_proxy_relay as relay;
-pub use openai_responses_proxy_runtime as runtime;
+pub use openai_responses_proxy_rust_relay as relay;
+pub use openai_responses_proxy_rust_runtime as runtime;

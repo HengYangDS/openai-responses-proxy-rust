@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy uninstall [OPTIONS]
+Usage: openai-responses-proxy-rust uninstall [OPTIONS]
 
 Remove the native service and optionally its owned state.
 

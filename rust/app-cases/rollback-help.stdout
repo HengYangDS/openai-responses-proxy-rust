@@ -1,4 +1,4 @@
-Usage: openai-responses-proxy rollback --to-release STR [OPTIONS]
+Usage: openai-responses-proxy-rust rollback --to-release STR [OPTIONS]
 
 Converge on one explicit installed or retained release.
 

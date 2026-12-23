@@ -527,7 +527,7 @@ mod tests {
         invalid.insert(proxy_port_env(), "70000".to_string());
         assert_eq!(
             load(&invalid).unwrap_err(),
-            "OPENAI_RESPONSES_PROXY_PROXY_PORT must be an integer in 1..65535"
+            "OPENAI_RESPONSES_PROXY_RUST_PROXY_PORT must be an integer in 1..65535"
         );
     }
 

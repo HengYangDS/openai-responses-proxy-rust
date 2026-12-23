@@ -1,1 +1,1 @@
-{"error": {"code": "rollback_state_invalid", "message": "requested rollback release is invalid", "next": "openai-responses-proxy status --json"}}
+{"error": {"code": "rollback_state_invalid", "message": "requested rollback release is invalid", "next": "openai-responses-proxy-rust status --json"}}

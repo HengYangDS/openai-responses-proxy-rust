@@ -17,8 +17,7 @@ use pyencode::encode_value;
 use pyjson::{JVal, decode_json_bytes, parse_json};
 use pyval::{as_dict, find_request_id, py_str_points};
 
-const INVALID_EVENT: &str =
-    "openai_responses_proxy.protocol.response.ResponseValidationError: invalid_responses_event";
+const INVALID_EVENT: &str = "openai_responses_proxy_rust.protocol.response.ResponseValidationError: invalid_responses_event";
 const INVALID_BODY: &str = "ValueError: invalid_responses_success_body";
 
 /// Port of `validation_reason` (`src/openai_responses_proxy/protocol/response.py:35`).

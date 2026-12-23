@@ -1,7 +1,7 @@
-OpenAI Responses Proxy  Doctor
+OpenAI Responses Proxy Rust  Doctor
 ----------------------------------------
 
   Installation  Action required
 
 Next
-  openai-responses-proxy install --help
+  openai-responses-proxy-rust install --help

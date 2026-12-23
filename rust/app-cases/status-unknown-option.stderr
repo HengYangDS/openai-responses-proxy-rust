@@ -1,7 +1,7 @@
-OpenAI Responses Proxy  Action required
+OpenAI Responses Proxy Rust  Action required
 ----------------------------------------
 
   Problem     Unknown option: --bogus.
 
 Next
-  openai-responses-proxy status --help
+  openai-responses-proxy-rust status --help

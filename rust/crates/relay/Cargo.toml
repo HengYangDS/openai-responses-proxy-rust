@@ -1,5 +1,5 @@
 [package]
-name = "openai-responses-proxy-relay"
+name = "openai-responses-proxy-rust-relay"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,8 +14,8 @@ hyper-rustls.workspace = true
 http-body-util.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
-openai-responses-proxy-runtime = { path = "../runtime" }
-openai-responses-proxy-protocol = { path = "../protocol" }
+openai-responses-proxy-rust-runtime = { path = "../runtime" }
+openai-responses-proxy-rust-protocol = { path = "../protocol" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webpki-root-certs.workspace = true

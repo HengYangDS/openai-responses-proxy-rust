@@ -1,10 +1,10 @@
 //! Exact public help frames, matching the original cyclopts/rich layout.
 
-use openai_responses_proxy_runtime::identity;
+use openai_responses_proxy_rust_runtime::identity;
 
 const ROOT: &str = r#"Usage: __COMMAND__ COMMAND
 
-Single public command grammar for OpenAI Responses Proxy.
+Single public command grammar for OpenAI Responses Proxy Rust.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ doctor       Diagnose the installed product without mutation.                │

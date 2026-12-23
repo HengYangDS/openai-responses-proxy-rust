@@ -434,29 +434,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
-name = "openai-responses-proxy-cli"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-cli"
+version = "0.1.0"
 dependencies = [
- "openai-responses-proxy-lifecycle",
- "openai-responses-proxy-runtime",
- "openai-responses-proxy-serving",
+ "openai-responses-proxy-rust-lifecycle",
+ "openai-responses-proxy-rust-runtime",
+ "openai-responses-proxy-rust-serving",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "openai-responses-proxy-lifecycle"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-lifecycle"
+version = "0.1.0"
 dependencies = [
- "openai-responses-proxy-runtime",
- "openai-responses-proxy-serving",
+ "openai-responses-proxy-rust-runtime",
+ "openai-responses-proxy-rust-serving",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "openai-responses-proxy-protocol"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-protocol"
+version = "0.1.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -464,15 +464,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "openai-responses-proxy-relay"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-relay"
+version = "0.1.0"
 dependencies = [
  "http-body-util",
  "hyper",
  "hyper-rustls",
  "hyper-util",
- "openai-responses-proxy-protocol",
- "openai-responses-proxy-runtime",
+ "openai-responses-proxy-rust-protocol",
+ "openai-responses-proxy-rust-runtime",
  "rustls",
  "rustls-platform-verifier",
  "serde_json",
@@ -481,18 +481,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "openai-responses-proxy-runtime"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-runtime"
+version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
-name = "openai-responses-proxy-serving"
-version = "8.0.11"
+name = "openai-responses-proxy-rust-serving"
+version = "0.1.0"
 dependencies = [
- "openai-responses-proxy-relay",
- "openai-responses-proxy-runtime",
+ "openai-responses-proxy-rust-relay",
+ "openai-responses-proxy-rust-runtime",
  "serde_json",
  "sha2",
 ]

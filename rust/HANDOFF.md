@@ -6,7 +6,7 @@ result of `rust-anything gate` on its local harness crate (ADR-010).
 
 ## State
 
-- Pure Rust conversion: the bridge crates (`rust/openai-responses-proxy-rs`, `rust/protocol-rs`,
+- Pure Rust conversion: the bridge crates (`rust/openai-responses-proxy-rust-rs`, `rust/protocol-rs`,
   `rust/replay-rs`, `rust/recovery-rs`, `rust/runtime-rs`) and the `rust/app` front door are
   removed. All ported code lives in `rust/crates/{runtime,protocol,relay,serving,lifecycle,cli}`; the
   repository tracks no Python source. The `rust-anything` harnesses moved to the ignored
@@ -48,7 +48,7 @@ warnings`, and `cargo test --workspace --locked` pass (88 tests in 15 suites).
   read; `HandoffChild` checks its process handle instead of psutil process creation time. The
   local `serving-rs` harness was bridged from a temporary copy with `server.Bindings` renamed to
   pass the bridge duplicate-name check, and its recording used the psutil-enabled project venv
-  (`/Users/yheng/projects/openai-responses-proxy/.venv/bin`) on PATH with fixtures under
+  (`/Users/yheng/projects/openai-responses-proxy-rust/.venv/bin`) on PATH with fixtures under
   `/tmp/serving-rec-fixture` (`inputs.jsonl`).
 - Wave 5, tasks 8.1 and 8.2 are done: `cli` sits in `rust/crates/cli/src/cli.rs` and `cli/`
   (`application`, `commands`, `commands/status`, `commands/doctor`, `help`, `json`, `outcome`,

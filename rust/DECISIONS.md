@@ -451,3 +451,13 @@ Status: accepted (2026-12-22)
 Context: the ledger cannot prove this family complete (`error-path`: partial, 18 listed, 0 not listed)
 Decision: attested by a person, because All 18 explicit raise sites are accounted for: the module entrypoint is bound to a recorded CLI case, defensive, lock-contention, runtime-config and server-handler raises are explicitly waived with reasons.
 Consequences: `app lift` accepts the family as it is listed today; the attestation stops holding as soon as the ledger of the family changes, and a new one is then needed
+
+## ADR-029: Standalone product identity, version, docs, and release packages
+
+Status: accepted (2026-12-23)
+
+Context: ADR-014 aligned the port's version and product identity with the Python original so recorded app cases would match. That inherited `openai-responses-proxy` naming and `8.0.11` version made the standalone product indistinguishable from the Python service and duplicated the Python release line. The repository also passed ETHOS gates with no `docs/` home and no Rust physical-layout gate.
+
+Decision: Use `openai-responses-proxy-rust` as the product slug, executable name, display name, environment prefix, service identifier, and release namespace; start the standalone product at `0.1.0`. Record the identity and version change as **BREAKING** for recorded CLI cases and configuration. Add the `docs/` documentation home with ETHOS metadata and a `rust-layout` proof gate over the closed workspace crate set, root entry files, and required docs. Withdraw the initial `v8.0.11` release and publish `v0.1.0` with two-platform binary packages.
+
+Consequences: Recorded app cases, environment names, service identifiers, and current documentation now belong to the standalone Rust product; the Python original remains reference only in `reference/`. The native service installer command remains bounded and is not claimed by this release; package verification covers archive integrity, signature verification, extraction, and execution of the extracted binary.

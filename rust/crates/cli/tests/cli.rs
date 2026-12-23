@@ -7,14 +7,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use openai_responses_proxy_cli::PUBLIC_COMMANDS;
+use openai_responses_proxy_rust_cli::PUBLIC_COMMANDS;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 const VERSION: &str = include_str!("../../../../VERSION");
 
 fn binary(arguments: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy"))
+    Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy-rust"))
         .args(arguments)
         .output()
         .expect("binary runs")
@@ -115,11 +115,15 @@ fn installed_fixture(
     let root = install.join("generations").join("a".repeat(32));
     std::fs::create_dir_all(root.join("bin")).unwrap();
     std::fs::create_dir_all(&log_dir).unwrap();
-    let executable = root.join("bin/openai-responses-proxy");
-    std::fs::copy(env!("CARGO_BIN_EXE_openai-responses-proxy"), &executable).unwrap();
+    let executable = root.join("bin/openai-responses-proxy-rust");
+    std::fs::copy(
+        env!("CARGO_BIN_EXE_openai-responses-proxy-rust"),
+        &executable,
+    )
+    .unwrap();
     let bytes = std::fs::read(&executable).unwrap();
     let digest: [u8; 32] = Sha256::digest(&bytes).into();
-    let path = "bin/openai-responses-proxy";
+    let path = "bin/openai-responses-proxy-rust";
     let mut aggregate = Sha256::new();
     aggregate.update((path.len() as u64).to_be_bytes());
     aggregate.update(path.as_bytes());
@@ -337,7 +341,7 @@ fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>
 #[test]
 fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     let base = std::env::temp_dir().join(format!(
-        "openai-responses-proxy-relay-test-{}",
+        "openai-responses-proxy-rust-relay-test-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&base);
@@ -348,7 +352,7 @@ fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     let port = probe.local_addr().unwrap().port();
     drop(probe);
     let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy"));
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
     let _ = wait_for_health(port, &mut child.0);
     let authority = format!("127.0.0.1:{upstream_port}");
     let catalog_path = format!("/http/{authority}/v1/models");
@@ -432,7 +436,7 @@ fn wait_for_health(port: u16, child: &mut Child) -> String {
 #[test]
 fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let base = std::env::temp_dir().join(format!(
-        "openai-responses-proxy-listener-test-{}",
+        "openai-responses-proxy-rust-listener-test-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&base);
@@ -442,7 +446,7 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let port = probe.local_addr().unwrap().port();
     drop(probe);
     let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy"));
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
     let raw = wait_for_health(port, &mut child.0);
     let missing = request(port, "/rust-anything-missing");
     drop(child);

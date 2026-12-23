@@ -1,5 +1,5 @@
 [package]
-name = "openai-responses-proxy-runtime"
+name = "openai-responses-proxy-rust-runtime"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -5,7 +5,7 @@ use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use openai_responses_proxy_relay::relay::transport::DownstreamTransport;
+use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 
 pub struct ConnectionIo {
     pub stream: TcpStream,
@@ -99,7 +99,7 @@ impl ConnectionIo {
             {
                 Err(format!(
                     "{}: downstream write deadline expired",
-                    openai_responses_proxy_relay::relay::DOWNSTREAM_DEADLINE
+                    openai_responses_proxy_rust_relay::relay::DOWNSTREAM_DEADLINE
                 ))
             }
             Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {

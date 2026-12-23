@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use openai_responses_proxy_runtime::json_value;
-use openai_responses_proxy_serving::serving::digest;
+use openai_responses_proxy_rust_runtime::json_value;
+use openai_responses_proxy_rust_serving::serving::digest;
 
 use super::super::py;
 use super::canonical_relative;

@@ -16,3 +16,171 @@ run = "ethos lane format --check --json"
 [tasks.fix]
 description = "Apply the formatting in a Work Lane; pass --expect-head with the lane head"
 run = "ethos lane format --apply --authorize --json"
+
+[tasks.release-package]
+description = "Build, package, hash, and sign the two supported release platforms"
+timeout = "30m"
+run = '''
+set -eu
+ROOT=$(cd "{{config_root}}" && pwd)
+PRODUCT=openai-responses-proxy-rust
+PRINCIPAL=openai-responses-proxy-rust-release
+NAMESPACE=openai-responses-proxy-rust-release
+VERSION=$(tr -d '\r\n' < "$ROOT/VERSION")
+PLATFORM=${PLATFORM:-all}
+OUTPUT=${RELEASE_OUTPUT:-}
+SIGNING_KEY=${OPENAI_RESPONSES_PROXY_RUST_RELEASE_KEY:-}
+PUBLIC_KEY=${OPENAI_RESPONSES_PROXY_RUST_PUBLIC_KEY:-}
+NO_SIGN=${NO_SIGN:-0}
+
+case "$PLATFORM" in
+  all) PLATFORMS="macos-arm64 linux-x86_64" ;;
+  macos-arm64|linux-x86_64) PLATFORMS="$PLATFORM" ;;
+  *) echo "unsupported platform: $PLATFORM" >&2; exit 2 ;;
+esac
+
+host_platform() {
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) echo macos-arm64 ;;
+    Linux-x86_64) echo linux-x86_64 ;;
+    *) echo "unsupported host: $(uname -s)-$(uname -m)" >&2; exit 2 ;;
+  esac
+}
+
+if [ -z "$OUTPUT" ]; then
+  SHORT=$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo local)
+  OUTPUT="$ROOT/build/artifacts/$VERSION-$SHORT"
+fi
+mkdir -p "$OUTPUT"
+OUTPUT=$(cd "$OUTPUT" && pwd)
+
+sha256_file() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  elif command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    echo "sha256 tool is unavailable" >&2
+    exit 2
+  fi
+}
+
+sha256_manifest() {
+  local path="$1" name="$2"
+  if command -v shasum >/dev/null 2>&1; then
+    (cd "$(dirname "$path")" && shasum -a 256 "$(basename "$path")" | awk -v n="$name" '{print $1 "  " n}')
+  else
+    (cd "$(dirname "$path")" && sha256sum "$(basename "$path")" | awk -v n="$name" '{print $1 "  " n}')
+  fi
+}
+
+build_binary() {
+  local platform="$1" destination="$2"
+  local host
+  host=$(host_platform)
+  if [ "$platform" = "$host" ]; then
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" cargo build --manifest-path "$ROOT/rust/Cargo.toml" \
+      --release --locked -p openai-responses-proxy-rust-cli --bin "$PRODUCT"
+    cp "$ROOT/rust/target/release/$PRODUCT" "$destination"
+    return
+  fi
+  if [ "$platform" = "linux-x86_64" ]; then
+    local stage
+    stage=$(mktemp -d)
+    docker run --rm --platform linux/amd64 \
+      -v "$ROOT:/source:ro" -v "$stage:/out" -w /source \
+      rust:1.100.1-bookworm \
+      sh -eu -c "CARGO_TARGET_DIR=/tmp/target cargo build --manifest-path rust/Cargo.toml --release --locked -p openai-responses-proxy-rust-cli --bin $PRODUCT && cp /tmp/target/release/$PRODUCT /out/$PRODUCT"
+    cp "$stage/$PRODUCT" "$destination"
+    rm -rf "$stage"
+    return
+  fi
+  echo "no builder for $platform on $host" >&2
+  exit 2
+}
+
+package_platform() {
+  local platform="$1" work top root archive_name archive manifest archive_sha lic_sha bin_sha
+  work=$(mktemp -d)
+  build_binary "$platform" "$work/$PRODUCT"
+  chmod 0755 "$work/$PRODUCT"
+  top="$PRODUCT-$VERSION-$platform"
+  root="$work/$top"
+  mkdir -p "$root/bin"
+  cp "$work/$PRODUCT" "$root/bin/$PRODUCT"
+  chmod 0755 "$root/bin/$PRODUCT"
+  cp "$ROOT/LICENSE" "$root/LICENSE"
+  chmod 0644 "$root/LICENSE"
+  find "$work/$top" -exec touch -t 202601010000.00 {} +
+  archive_name="$PRODUCT-$VERSION-$platform.tar.gz"
+  archive="$OUTPUT/$archive_name"
+  (
+    cd "$work"
+    find "$top" -print | LC_ALL=C sort | COPYFILE_DISABLE=1 tar --format ustar -cf - -T - | gzip -n > "$archive"
+  )
+  manifest="$OUTPUT/$PRODUCT-$platform.manifest.json"
+  archive_sha=$(sha256_file "$archive")
+  lic_sha=$(sha256_file "$root/LICENSE")
+  bin_sha=$(sha256_file "$root/bin/$PRODUCT")
+  cat > "$manifest" <<JSON
+{
+  "archive": "$archive_name",
+  "archive_sha256": "$archive_sha",
+  "files": {
+    "LICENSE": "$lic_sha",
+    "bin/$PRODUCT": "$bin_sha"
+  },
+  "platform": "$platform",
+  "product": "$PRODUCT",
+  "schema_version": 1,
+  "version": "$VERSION"
+}
+JSON
+  echo "packaged $archive_name"
+  rm -rf "$work"
+}
+
+for platform in $PLATFORMS; do
+  package_platform "$platform"
+done
+
+CHECKSUMS="$OUTPUT/SHA256SUMS"
+LIST=$(mktemp)
+: > "$CHECKSUMS"
+(
+  cd "$OUTPUT"
+  find . -maxdepth 1 -type f \( -name "$PRODUCT-*.tar.gz" -o -name "$PRODUCT-*.manifest.json" \) -exec basename {} \;
+) | LC_ALL=C sort > "$LIST"
+while IFS= read -r name; do
+  sha256_manifest "$OUTPUT/$name" "$name" >> "$CHECKSUMS"
+done < "$LIST"
+rm -f "$LIST"
+
+if [ "$NO_SIGN" -eq 0 ]; then
+  if [ -z "$SIGNING_KEY" ] || [ ! -f "$SIGNING_KEY" ]; then
+    echo "release signing key is required (OPENAI_RESPONSES_PROXY_RUST_RELEASE_KEY)" >&2
+    exit 2
+  fi
+  if [ -z "$PUBLIC_KEY" ] && [ -f "$SIGNING_KEY.pub" ]; then
+    PUBLIC_KEY="$SIGNING_KEY.pub"
+  fi
+  if [ -n "$PUBLIC_KEY" ] && [ -f "$PUBLIC_KEY" ]; then
+    pub=$(awk '{print $1 " " $2}' "$PUBLIC_KEY")
+    printf '%s namespaces="%s" %s\n' "$PRINCIPAL" "$NAMESPACE" "$pub" > "$OUTPUT/allowed-signers"
+  elif [ ! -f "$OUTPUT/allowed-signers" ]; then
+    echo "public key or existing allowed-signers is required to verify the signature" >&2
+    exit 2
+  fi
+  rm -f "$OUTPUT/SHA256SUMS.sig"
+  (cd "$OUTPUT" && ssh-keygen -Y sign -q -f "$SIGNING_KEY" -n "$NAMESPACE" SHA256SUMS)
+  (cd "$OUTPUT" && ssh-keygen -Y verify -f allowed-signers -I "$PRINCIPAL" -n "$NAMESPACE" -s SHA256SUMS.sig < SHA256SUMS)
+  if command -v shasum >/dev/null 2>&1; then
+    (cd "$OUTPUT" && shasum -a 256 -c SHA256SUMS)
+  else
+    (cd "$OUTPUT" && sha256sum -c SHA256SUMS)
+  fi
+fi
+
+echo "release artifacts: $OUTPUT"
+find "$OUTPUT" -maxdepth 1 -type f -print | LC_ALL=C sort
+'''
