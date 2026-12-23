@@ -8,6 +8,6 @@
 ## 2. Record and verify
 
 - [x] 2.1 Add the `Unreleased` pin-move entry to `CHANGELOG.md` and verify `ethos lane format --check --json` passes
-- [ ] 2.2 Run full repository Proof on the lane head and verify all gates pass
+- [x] 2.2 Run full repository Proof on the lane head and verify all gates pass
 
 Workflow follow-up: land the Change, publish the landing, and retire the Work Lane.
