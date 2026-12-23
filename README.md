@@ -29,3 +29,7 @@ ethos prove --gate rust-test --json
 ```
 
 `mise run check` checks repository formatting through ETHOS; `mise run fix` applies it in a Work Lane. Both need the `ethos` CLI on `PATH`.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

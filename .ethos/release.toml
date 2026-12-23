@@ -1,3 +1,7 @@
+[protected_refs]
+branches = ["main", "dev"]
+tags = ["v*"]
+
 [publication]
 
 [[publication.peers]]
@@ -9,3 +13,4 @@ capabilities = ["repository", "publication"]
 
 [release]
 mirror = "accepted_ff"
+license = "MIT"
