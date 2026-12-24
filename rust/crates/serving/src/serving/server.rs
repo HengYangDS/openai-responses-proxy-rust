@@ -1,9 +1,7 @@
 //! Loopback HTTP server and route dispatch.
 
-use std::collections::HashMap;
 use std::io::BufReader;
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -11,7 +9,6 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 
 use super::control;
-use super::handoff::transaction::monotonic;
 use super::transport::{ConnectionIo, HandlerTransport};
 
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
@@ -25,9 +22,6 @@ pub struct Bindings {
 pub struct ResilientProxyServer {
     pub bindings: Bindings,
     listener: TcpListener,
-    accepted: Mutex<HashMap<u64, f64>>,
-    server_name: String,
-    server_port: i64,
     stop: AtomicBool,
 }
 
@@ -45,49 +39,17 @@ impl ResilientProxyServer {
         Self::build(listener, bindings)
     }
 
-    pub fn from_listener(listener: TcpListener, bindings: Bindings) -> Result<Self, String> {
-        Self::build(listener, bindings)
-    }
-
     fn build(listener: TcpListener, bindings: Bindings) -> Result<Self, String> {
-        let local = listener.local_addr().map_err(|error| error.to_string())?;
+        listener.local_addr().map_err(|error| error.to_string())?;
         let _ = listener.set_nonblocking(true);
         Ok(Self {
             bindings,
             listener,
-            accepted: Mutex::new(HashMap::new()),
-            server_name: local.ip().to_string(),
-            server_port: i64::from(local.port()),
             stop: AtomicBool::new(false),
         })
     }
 
-    pub fn listener(&self) -> Option<&TcpListener> {
-        Some(&self.listener)
-    }
-
-    pub fn server_address(&self) -> (String, i64) {
-        (self.server_name.clone(), self.server_port)
-    }
-
-    pub fn accepted_at(&self, connection: u64) -> Option<f64> {
-        self.accepted
-            .lock()
-            .ok()
-            .and_then(|map| map.get(&connection).copied())
-    }
-
-    fn forget_accepted(&self, connection: u64) {
-        if let Ok(mut map) = self.accepted.lock() {
-            map.remove(&connection);
-        }
-    }
-
     pub fn service_actions(&self) {}
-
-    pub fn shutdown(&self) {
-        self.stop.store(true, Ordering::SeqCst);
-    }
 
     pub fn server_close(&self) {
         self.stop.store(true, Ordering::SeqCst);
@@ -97,11 +59,6 @@ impl ResilientProxyServer {
         while !self.stop.load(Ordering::SeqCst) {
             match self.listener.accept() {
                 Ok((stream, address)) => {
-                    let stamp = monotonic();
-                    let connection = stream.as_raw_fd() as u64;
-                    if let Ok(mut map) = self.accepted.lock() {
-                        map.insert(connection, stamp);
-                    }
                     let _ = stream.set_nodelay(true);
                     let _ = stream.set_read_timeout(Some(Duration::from_secs_f64(
                         IDLE_KEEPALIVE_TIMEOUT_SECONDS,
@@ -110,9 +67,7 @@ impl ResilientProxyServer {
                     let _ = std::thread::Builder::new()
                         .name("responses-proxy-connection".to_string())
                         .spawn(move || {
-                            if let Ok(mut handler) =
-                                Handler::new(server, stream, address, connection, Some(stamp))
-                            {
+                            if let Ok(mut handler) = Handler::new(server, stream, address) {
                                 handler.handle_connection();
                             }
                         });
@@ -142,8 +97,6 @@ pub struct Handler {
     pub command: String,
     raw_requestline: Vec<u8>,
     handler_counted: bool,
-    connection: u64,
-    accepted: Option<f64>,
 }
 
 impl Handler {
@@ -151,8 +104,6 @@ impl Handler {
         server: Arc<ResilientProxyServer>,
         stream: TcpStream,
         address: SocketAddr,
-        connection: u64,
-        accepted: Option<f64>,
     ) -> Result<Self, String> {
         let reader_stream = stream.try_clone().map_err(|error| error.to_string())?;
         let server_version = server.bindings.server_version.clone();
@@ -171,8 +122,6 @@ impl Handler {
             command: String::new(),
             raw_requestline: Vec::new(),
             handler_counted: false,
-            connection,
-            accepted,
         })
     }
 
@@ -180,24 +129,6 @@ impl Handler {
         self.io
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    pub fn client_address_host(&self) -> String {
-        self.client_host.clone()
-    }
-
-    pub fn header(&self, name: &str) -> Option<String> {
-        self.headers.iter().find_map(|(key, value)| {
-            if key.eq_ignore_ascii_case(name) {
-                value.as_str().map(str::to_string)
-            } else {
-                None
-            }
-        })
-    }
-
-    pub fn version_string(&self) -> String {
-        self.server.bindings.server_version.clone()
     }
 
     fn read_request_line(&mut self) -> Result<Vec<u8>, String> {
@@ -316,11 +247,6 @@ impl Handler {
         let method = self.command.clone();
         let path = self.path.clone();
         match (method.as_str(), path.as_str()) {
-            ("POST", "/control/handoff") => {
-                let bindings = self.server.bindings.control.clone();
-                let accepted = self.accepted;
-                let _ = control::prepare_handoff(self, &bindings, accepted);
-            }
             ("GET", "/healthz") => {
                 let bindings = self.server.bindings.control.clone();
                 let _ = control::send_status(self, &bindings);
@@ -375,16 +301,8 @@ impl Handler {
         self.lock_io().write(data)
     }
 
-    pub fn flush(&mut self) -> Result<(), String> {
-        self.lock_io().flush()
-    }
-
     pub fn send_error(&mut self, status: i64, message: &str) {
         self.lock_io().send_error(status, message);
-    }
-
-    pub fn read_body(&mut self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
-        self.lock_io().read_request_body(length, timeout)
     }
 }
 
@@ -393,6 +311,5 @@ impl Drop for Handler {
         if self.handler_counted {
             let _ = openai_responses_proxy_rust_relay::relay::end_handler();
         }
-        self.server.forget_accepted(self.connection);
     }
 }

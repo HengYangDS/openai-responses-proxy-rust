@@ -298,8 +298,7 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
         .collect();
     entrypoint::configure(source);
     match mode {
-        roles::LISTENER_MODE => (entrypoint::run(false), None, None),
-        roles::HANDOFF_CHILD_MODE => (entrypoint::run(true), None, None),
+        roles::LISTENER_MODE => (entrypoint::run(), None, None),
         roles::WATCHDOG_MODE => (watchdog::run(), None, None),
         _ => error_result(
             "unknown internal service mode",

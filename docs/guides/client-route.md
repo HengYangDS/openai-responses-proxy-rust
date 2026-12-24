@@ -36,7 +36,7 @@ dependency on any client and does not edit client settings.
   catalog reads. Any other resource is refused.
 - Every segment in the upstream path must be URL-safe; empty, `.`, and `..` segments are refused.
 - The query string is preserved. The proxy serves `GET /healthz` for installed-state checks;
-  `/control/handoff` belongs to the lifecycle controller, not to clients.
+  every other path is routed to an upstream.
 
 ## Request projection
 

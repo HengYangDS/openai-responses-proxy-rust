@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in DR-0002.
 - Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
 - Recorded the archived OpenSpec Changes `product-release-identity`, `rust-rewrite`, `rust-scaffold`, `screen-surface`, and `rebind-ethos-0-2-0`.
+- Removed the unreachable protocol-v2 serving handoff: the `/control/handoff` route, the handoff child role, the handoff session and transaction modules, and the unused `pending_handoff_wait` CLI helper. `/healthz` now reports the runtime identity without handoff fields. The decision is recorded in DR-0004.
 
 ### Fixed
 

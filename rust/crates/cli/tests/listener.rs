@@ -422,10 +422,25 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
     let raw = wait_for_health(port, &mut child.0);
     let missing = request(port, "/rust-anything-missing");
+    let handoff = String::from_utf8_lossy(&request_raw(
+        port,
+        "POST",
+        "/control/handoff",
+        &[("Content-Type", "application/json")],
+        b"{}",
+    ))
+    .into_owned();
     drop(child);
     let _ = std::fs::remove_dir_all(&base);
     assert!(raw.starts_with("HTTP/1.1 200 OK\r\n"), "{raw}");
-    assert!(raw.contains("\"handoff_protocol_version\":2"), "{raw}");
+    assert!(raw.contains("\"accepting\":true"), "{raw}");
+    assert!(!raw.contains("handoff_"), "{raw}");
+    assert!(!raw.contains("active_handlers"), "{raw}");
+    assert!(
+        handoff.starts_with("HTTP/1.1 404 Not Found\r\n"),
+        "{handoff}"
+    );
+    assert!(handoff.contains("upstream_route_invalid"), "{handoff}");
     assert!(
         raw.contains(&format!("\"release\":\"{}\"", VERSION.trim())),
         "{raw}"

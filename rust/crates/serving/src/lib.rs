@@ -1,4 +1,4 @@
-//! Local HTTP serving, routes, and handoff for the proxy.
+//! Local HTTP serving, routes, and runtime identity for the proxy.
 
 pub mod serving;
 

@@ -1,7 +1,7 @@
 //! Private listener composition.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use serde_json::{Map, Value};
@@ -11,8 +11,6 @@ use openai_responses_proxy_rust_runtime::config as runtime_config;
 use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::control;
-use super::handoff::protocol::Listener;
-use super::handoff::transaction as handoff;
 use super::identity::{self, LoadedPayloadIdentity};
 use super::roles;
 use super::server::{self, ResilientProxyServer};
@@ -75,68 +73,32 @@ fn server_bindings() -> server::Bindings {
     server::Bindings {
         control: control::Bindings {
             runtime_status: Arc::new(runtime_status),
-            handoff_context: Arc::new(handoff_context),
         },
         server_version: format!("{}/{}", product_identity::PRODUCT_SLUG, release_version()),
     }
-}
-
-fn selected_committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
-    let selected = identity::selected_payload_executable(executable).ok()?;
-    identity::committed_payload(&selected)
-}
-
-fn state_dir() -> PathBuf {
-    PathBuf::from(runtime_config::state_dir(&environment_source()))
 }
 
 fn listener_port(source: &HashMap<String, String>) -> Result<i64, String> {
     runtime_config::listener_port(source)
 }
 
-fn handoff_context() -> handoff::Context {
-    let executable = PROCESS
-        .lock()
-        .ok()
-        .and_then(|process| {
-            process
-                .as_ref()
-                .map(|bootstrap| bootstrap.executable.clone())
-        })
-        .unwrap_or_else(|| roles::current_executable().unwrap_or_default());
-    let successor_executable = executable.clone();
-    let committed_executable = executable.clone();
-    handoff::Context {
-        executable: executable.clone(),
-        state_root: state_dir(),
-        successor_executable: Arc::new(move || {
-            identity::selected_payload_executable(&successor_executable)
-                .map_err(|error| error.to_string())
-        }),
-        release_version: Arc::new(release_version),
-        serving_payload_sha256: Arc::new(loaded_serving_payload_sha256),
-        release_receipt_sha256: Arc::new(release_receipt_sha256),
-        payload_manifest_sha256: Arc::new(payload_manifest_sha256),
-        committed_payload: Arc::new(move || selected_committed_payload(&committed_executable)),
-        response_gate_lock: Arc::new(Mutex::new(())),
-        active_responses: Arc::new(|| relay_api::active_responses().unwrap_or(0)),
-        active_handlers: Arc::new(|| relay_api::active_handlers().unwrap_or(0)),
-        log: Arc::new(log_line),
-        spawn_process: None,
-        server_factory: Arc::new(|listener| match listener {
-            Listener::Bound(listener) => {
-                ResilientProxyServer::from_listener(listener, server_bindings())
-            }
-            Listener::Inherited { .. } => Err(handoff::handoff_error(
-                "inherited listener fd cannot be adopted without unsafe code",
-            )),
-        }),
-    }
+fn runtime_identity() -> Map<String, Value> {
+    let mut out = Map::new();
+    out.insert("pid".to_string(), Value::from(std::process::id()));
+    out.insert("accepting".to_string(), Value::Bool(true));
+    out.insert("draining".to_string(), Value::Bool(false));
+    out.insert(
+        "payload_manifest_sha256".to_string(),
+        payload_manifest_sha256()
+            .map(Value::String)
+            .unwrap_or(Value::Null),
+    );
+    out
 }
 
 pub fn runtime_status() -> Map<String, Value> {
     let admission = relay_api::snapshot().unwrap_or(Value::Null);
-    let runtime_identity = Value::Object(handoff::runtime_identity(&handoff_context()));
+    let runtime_identity = Value::Object(runtime_identity());
     let resolver = relay_api::resolver_status().unwrap_or(Value::Null);
     match relay_api::status(
         release_version(),
@@ -179,7 +141,7 @@ pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxySer
     ResilientProxyServer::new(address, server_bindings(), true)
 }
 
-pub fn run(handoff_child: bool) -> i32 {
+pub fn run() -> i32 {
     match bootstrap(None) {
         Ok(bootstrap) => {
             if let Ok(mut process) = PROCESS.lock() {
@@ -205,9 +167,6 @@ pub fn run(handoff_child: bool) -> i32 {
             return 2;
         }
     };
-    if handoff_child {
-        return handoff::run_child(&handoff_context());
-    }
     log_line(&format!("event=listener_starting listener={host}:{port}"));
     let server = match create_server(None) {
         Ok(server) => Arc::new(server),
@@ -222,7 +181,7 @@ pub fn run(handoff_child: bool) -> i32 {
             return 2;
         }
     };
-    handoff::serve_with_resume(&server, &handoff_context(), None);
+    server.serve_forever();
     server.server_close();
     0
 }

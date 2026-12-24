@@ -38,7 +38,7 @@ fn runtime_identity_matches(
 ) -> bool {
     payload_identity::runtime_payload_matches(
         runtime,
-        &serde_json::Value::Object(identity.handoff()),
+        &serde_json::Value::Object(identity.identity_fields()),
     )
     .unwrap_or(false)
         && runtime.get("accepting") == Some(&serde_json::Value::Bool(true))

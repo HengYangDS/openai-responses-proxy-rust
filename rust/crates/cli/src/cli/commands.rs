@@ -146,7 +146,7 @@ fn service_failure(error: native::ServiceError) -> CommandError {
 }
 
 fn expected_identity(identity: &payload_identity::LoadedPayloadIdentity) -> Value {
-    Value::Object(identity.handoff())
+    Value::Object(identity.identity_fields())
 }
 
 fn runtime_matches_identity(

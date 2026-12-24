@@ -75,41 +75,6 @@ fn truthy_or(value: &Value, fallback: &str) -> String {
     }
 }
 
-fn format_general(value: f64) -> String {
-    if value.is_nan() {
-        return "nan".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "inf" } else { "-inf" }.to_string();
-    }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0" } else { "0" }.to_string();
-    }
-    let negative = value.is_sign_negative();
-    let absolute = value.abs();
-    let scientific = format!("{absolute:.5e}");
-    let (mantissa, exponent_text) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent_text.parse().unwrap_or(0);
-    let trimmed = mantissa.trim_end_matches('0').trim_end_matches('.');
-    let sign = if negative { "-" } else { "" };
-    if !(-4..6).contains(&exponent) {
-        let exponent_sign = if exponent < 0 { "-" } else { "+" };
-        format!("{sign}{trimmed}e{exponent_sign}{:02}", exponent.abs())
-    } else {
-        let decimals = (5 - exponent).max(0) as usize;
-        let mut fixed = format!("{absolute:.decimals$}");
-        if fixed.contains('.') {
-            while fixed.ends_with('0') {
-                fixed.pop();
-            }
-            if fixed.ends_with('.') {
-                fixed.pop();
-            }
-        }
-        format!("{sign}{fixed}")
-    }
-}
-
 pub fn render(command: &str, result: Option<&Value>) -> Result<String, String> {
     let Some(result) = result else {
         return Ok(String::new());
@@ -393,33 +358,10 @@ pub fn render(command: &str, result: Option<&Value>) -> Result<String, String> {
     Ok(String::new())
 }
 
-pub fn pending_handoff_wait(seconds: f64) -> String {
-    format!(
-        "Recovery waits {} seconds for a handoff request that may still be pending.",
-        format_general(seconds)
-    )
-}
-
 pub fn error(message: &str, next_command: &str) -> String {
     page(
         "Action required",
         &[("Problem", message.to_string())],
         Some(next_command),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn general_format_matches_general_notation() {
-        assert_eq!(format_general(2147483648.0), "2.14748e+09");
-        assert_eq!(format_general(1.0), "1");
-        assert_eq!(format_general(1e6), "1e+06");
-        assert_eq!(format_general(1e-7), "1e-07");
-        assert_eq!(format_general(0.30000000000000004), "0.3");
-        assert_eq!(format_general(-0.0), "-0");
-        assert_eq!(format_general(5e-324), "4.94066e-324");
-    }
 }

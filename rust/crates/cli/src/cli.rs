@@ -21,10 +21,6 @@ pub fn render(command: String, result: Option<Value>) -> Result<String, String> 
     presentation::render(&command, result.as_ref())
 }
 
-pub fn pending_handoff_wait(seconds: f64) -> Result<String, String> {
-    Ok(presentation::pending_handoff_wait(seconds))
-}
-
 pub fn error(message: String, next_command: String) -> Result<String, String> {
     Ok(presentation::error(&message, &next_command))
 }

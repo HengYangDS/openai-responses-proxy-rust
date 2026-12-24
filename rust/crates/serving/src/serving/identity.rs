@@ -27,8 +27,8 @@ pub struct LoadedPayloadIdentity {
 }
 
 impl LoadedPayloadIdentity {
-    /// The fields exchanged by protocol-v2 handoff.
-    pub fn handoff(&self) -> Map<String, Value> {
+    /// The payload identity fields reported by the runtime status.
+    pub fn identity_fields(&self) -> Map<String, Value> {
         let mut out = Map::new();
         out.insert("release".to_string(), Value::String(self.release.clone()));
         out.insert(
@@ -341,65 +341,4 @@ pub fn read_payload_selection(selector: &Path) -> Result<PayloadSelection, Strin
         active,
         predecessor,
     })
-}
-
-pub fn selected_payload_executable(executable: &Path) -> Result<PathBuf, String> {
-    let loaded = freeze_loaded_payload(executable)
-        .ok_or_else(|| "ValueError: loaded payload identity is unavailable".to_string())?;
-    let store = loaded.root.parent().ok_or_else(|| {
-        "ValueError: loaded payload is outside the payload generation store".to_string()
-    })?;
-    let store_name = store
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("");
-    let root_name = loaded
-        .root
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("");
-    if store_name != PAYLOAD_GENERATIONS_DIRNAME || !is_payload_generation_name_text(root_name) {
-        return Err(
-            "ValueError: loaded payload is outside the payload generation store".to_string(),
-        );
-    }
-    let control_root = store.parent().ok_or_else(|| {
-        "ValueError: loaded payload is outside the payload generation store".to_string()
-    })?;
-    let selected = read_payload_selection(&control_root.join(PAYLOAD_SELECTOR_FILENAME))?;
-    let candidate = control_root
-        .join(PAYLOAD_GENERATIONS_DIRNAME)
-        .join(&selected.active)
-        .join(inventory::executable());
-    let is_symlink = std::fs::symlink_metadata(&candidate)
-        .map(|metadata| metadata.file_type().is_symlink())
-        .unwrap_or(false);
-    if is_symlink || !candidate.is_file() {
-        return Err("ValueError: selected payload executable is unavailable".to_string());
-    }
-    let resolved = candidate
-        .canonicalize()
-        .map_err(|error| digest::io_error_json(&error, &candidate))?;
-    let selected_identity = committed_payload(&resolved);
-    let expected_root = candidate.parent().and_then(Path::parent);
-    match (selected_identity, expected_root) {
-        (Some(identity), Some(root)) if identity.root == root => Ok(resolved),
-        _ => Err("ValueError: selected payload identity is invalid".to_string()),
-    }
-}
-
-pub fn is_earlier_payload_shape(executable: &Path) -> bool {
-    let Ok(root) = runtime_root(executable) else {
-        return false;
-    };
-    let Ok(manifest) = read_manifest(&root.join(inventory::MANIFEST_FILENAME)) else {
-        return false;
-    };
-    match manifest.get("schema_version") {
-        Some(Value::Number(n)) if !n.is_f64() => n
-            .as_i64()
-            .map(|schema| schema > 0 && schema < inventory::MANIFEST_SCHEMA_VERSION)
-            .unwrap_or(false),
-        _ => false,
-    }
 }

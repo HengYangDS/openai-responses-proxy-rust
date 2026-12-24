@@ -71,7 +71,7 @@ impl PayloadTransaction {
     pub fn expected(&self) -> Result<Value, String> {
         match &self.source {
             Source::Retained { identity } => {
-                let mut value = Value::Object(identity.handoff());
+                let mut value = Value::Object(identity.identity_fields());
                 if let Some(map) = value.as_object_mut() {
                     map.insert(
                         "transaction_id".to_string(),

@@ -43,18 +43,6 @@ pub fn snapshot() -> Result<Value, String> {
     Ok(admission::snapshot())
 }
 
-pub fn response_gate_lock() -> Result<Value, String> {
-    Ok(admission::response_gate_lock())
-}
-
-pub fn active_responses() -> Result<i64, String> {
-    Ok(admission::active_responses())
-}
-
-pub fn active_handlers() -> Result<i64, String> {
-    Ok(admission::active_handlers())
-}
-
 pub fn begin_handler() -> Result<i64, String> {
     Ok(admission::begin_handler())
 }

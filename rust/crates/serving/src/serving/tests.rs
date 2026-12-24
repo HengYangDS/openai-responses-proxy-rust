@@ -1,10 +1,6 @@
-use std::io::BufReader;
-
 use serde_json::{Value, json};
 
-use super::handoff::protocol;
-use super::handoff::transaction;
-use super::{control, digest, identity, inventory};
+use super::{digest, identity, inventory};
 
 #[test]
 fn canonical_json_sorts_nested_keys_and_formats_encoded_values() {
@@ -91,25 +87,6 @@ fn runtime_payload_matches_maps_manifest_field_names_and_none() {
 }
 
 #[test]
-fn transitions_allow_only_the_protocol_graph() {
-    for (from, to) in [
-        ("idle", "preparing"),
-        ("preparing", "ready"),
-        ("ready", "committing"),
-        ("committing", "serving"),
-        ("serving", "finalizing"),
-        ("finalizing", "finalized"),
-        ("finalized", "idle"),
-        ("aborting", "rolled_back"),
-        ("rolled_back", "idle"),
-    ] {
-        assert!(transaction::validate_transition(from, to), "{from}->{to}");
-    }
-    assert!(!transaction::validate_transition("idle", "ready"));
-    assert!(!transaction::validate_transition("finalized", "preparing"));
-}
-
-#[test]
 fn inventory_rules_match_the_bundle_membership() {
     assert!(inventory::is_runtime_file(
         "bin/openai-responses-proxy-rust"
@@ -129,55 +106,4 @@ fn inventory_rules_match_the_bundle_membership() {
     let missing =
         inventory::validated_serving_payload_sha256(json!({"bin/helper": "0".repeat(64)}));
     assert!(missing.is_err());
-}
-
-#[test]
-fn bounded_seconds_clamps_and_defaults_like_control() {
-    assert_eq!(
-        control::bounded_seconds(Some(&json!(0.0)), 0.1, 120.0, 30.0),
-        0.1
-    );
-    assert_eq!(
-        control::bounded_seconds(Some(&json!(500)), 0.1, 120.0, 30.0),
-        120.0
-    );
-    assert_eq!(
-        control::bounded_seconds(Some(&json!("2.5")), 0.1, 120.0, 30.0),
-        2.5
-    );
-    assert_eq!(
-        control::bounded_seconds(Some(&json!(true)), 0.1, 120.0, 30.0),
-        30.0
-    );
-    assert_eq!(
-        control::bounded_seconds(Some(&json!("nan")), 0.1, 120.0, 30.0),
-        30.0
-    );
-}
-
-#[test]
-fn control_messages_round_trip_and_enforce_the_limit() {
-    let mut message = protocol::JsonObject::new();
-    message.insert("type".to_string(), Value::String("started".to_string()));
-    message.insert("pid".to_string(), Value::from(7));
-    let encoded = protocol::encode_control_message(&message, "too large").unwrap();
-    assert_eq!(
-        String::from_utf8(encoded).unwrap(),
-        "{\"pid\":7,\"type\":\"started\"}\n"
-    );
-    let mut reader = BufReader::new(&b"{\"type\":\"commit\"}\n"[..]);
-    let decoded = protocol::read_control_message(&mut reader).unwrap();
-    assert_eq!(
-        decoded.get("type"),
-        Some(&Value::String("commit".to_string()))
-    );
-    let mut empty = BufReader::new(&b""[..]);
-    assert!(protocol::read_control_message(&mut empty).is_err());
-    let mut huge = protocol::JsonObject::new();
-    huge.insert(
-        "x".to_string(),
-        Value::String("y".repeat(protocol::HANDOFF_CONTROL_MAX_BYTES)),
-    );
-    assert!(protocol::encode_control_message(&huge, "too large").is_err());
-    assert!(protocol::listener_from_prepare(&protocol::JsonObject::new()).is_err());
 }

@@ -1,11 +1,10 @@
-//! Local HTTP serving, routes, and handoff for the proxy.
+//! Local HTTP serving, routes, and runtime identity for the proxy.
 
 #![forbid(unsafe_code)]
 
 pub mod control;
 pub mod digest;
 pub mod entrypoint;
-pub mod handoff;
 pub mod identity;
 pub mod inventory;
 pub mod roles;
@@ -50,19 +49,8 @@ pub fn release_version() -> Result<String, String> {
     Ok(entrypoint::release_version())
 }
 
-pub fn validate_transition(current_state: String, target_state: String) -> Result<bool, String> {
-    Ok(handoff::transaction::validate_transition(
-        &current_state,
-        &target_state,
-    ))
-}
-
 pub fn runtime_payload_matches(runtime: Value, expected: Value) -> Result<bool, String> {
     identity::runtime_payload_matches(&runtime, &expected)
-}
-
-pub fn selected_payload_executable(executable: PathBuf) -> Result<PathBuf, String> {
-    identity::selected_payload_executable(&executable)
 }
 
 pub fn is_payload_generation_name(value: Value) -> Result<Value, String> {
@@ -71,10 +59,6 @@ pub fn is_payload_generation_name(value: Value) -> Result<Value, String> {
 
 pub fn require_payload_generation_name(value: Value) -> Result<String, String> {
     identity::require_payload_generation_name(&value)
-}
-
-pub fn is_earlier_payload_shape(executable: PathBuf) -> Result<bool, String> {
-    Ok(identity::is_earlier_payload_shape(&executable))
 }
 
 pub fn is_runtime_file(relative: String) -> Result<bool, String> {

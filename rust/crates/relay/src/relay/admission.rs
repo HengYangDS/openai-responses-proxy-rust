@@ -46,18 +46,6 @@ pub fn snapshot() -> Value {
     json!({"active_responses": state.active_responses})
 }
 
-pub fn response_gate_lock() -> Value {
-    json!({"$repr": "lock"})
-}
-
-pub fn active_responses() -> i64 {
-    state().active_responses
-}
-
-pub fn active_handlers() -> i64 {
-    state().active_handlers
-}
-
 pub fn begin_handler() -> i64 {
     let mut state = state();
     state.active_handlers += 1;

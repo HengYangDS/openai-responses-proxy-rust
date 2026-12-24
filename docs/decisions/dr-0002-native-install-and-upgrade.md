@@ -7,6 +7,7 @@ decision_status: accepted
 date: 2026-12-23
 relations:
   part_of: README.md
+  updated_by: DR-0004
 ---
 
 # DR-0002: Native Install Transaction, Supervision, and Bounded Upgrade
@@ -21,13 +22,13 @@ Admit only signed release assets in the product release namespace and for `macos
 
 ## Alternatives Rejected
 
-- **Keep the zero-downtime listener handoff for lifecycle deployment:** rejected because bounded stop/start supervision is simpler to verify and leaves the handoff protocol inside the serving domain.
+- **Keep the zero-downtime listener handoff for lifecycle deployment:** rejected because bounded stop/start supervision is simpler to verify and leaves the handoff protocol inside the serving domain. (Replaced by [DR-0004](dr-0004-remove-serving-handoff-protocol.md).)
 - **Select the highest retained version:** rejected because rollback would then repoint the command and reload the rolled-back successor.
 - **Support Windows:** rejected because the product targets only `macos-arm64` and `linux-x86_64`.
 
 ## Consequences and Boundary
 
-Installation and upgrade briefly interrupt the proxy while the service is rebound; this replaces the earlier zero-downtime handoff plan for lifecycle deployment while the handoff protocol remains available inside the serving domain. The native installer is no longer a bounded boundary. Windows remains unsupported. A failed installation leaves no service, command, selector, or installed record; a failed upgrade or rollback restores the prior projection and native service.
+Installation and upgrade briefly interrupt the proxy while the service is rebound; this replaces the earlier zero-downtime handoff plan for lifecycle deployment while the handoff protocol remains available inside the serving domain. (Replaced by [DR-0004](dr-0004-remove-serving-handoff-protocol.md).) The native installer is no longer a bounded boundary. Windows remains unsupported. A failed installation leaves no service, command, selector, or installed record; a failed upgrade or rollback restores the prior projection and native service.
 
 ## Evidence and Revisit
 

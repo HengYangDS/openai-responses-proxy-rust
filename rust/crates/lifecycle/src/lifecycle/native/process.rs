@@ -172,7 +172,7 @@ pub fn terminate(
     Ok(pids.len())
 }
 
-/// Terminate every listener, handoff child or watchdog process owned by one generation.
+/// Terminate every listener or watchdog process owned by one generation.
 pub fn terminate_runtime(
     executable: &Path,
     roles: &[&str],
