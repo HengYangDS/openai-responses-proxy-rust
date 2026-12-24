@@ -1,4 +1,4 @@
-//! Status and doctor evidence assembly, ported from `cli/application.py` and `lifecycle/control.py`.
+//! Status and doctor evidence assembly.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

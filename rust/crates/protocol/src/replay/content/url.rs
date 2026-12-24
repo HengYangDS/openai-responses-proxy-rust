@@ -350,7 +350,6 @@ fn urlsplit_ok(points: &[u32]) -> bool {
     port.is_none_or(|p| port_ok(&p))
 }
 
-/// Port of `_is_replayable_image_url` (`src/openai_responses_proxy/protocol/replay/content.py:25`).
 pub(super) fn is_replayable_image_url(value: &Value) -> bool {
     let Some(points) = py_str_points(value) else {
         return false;

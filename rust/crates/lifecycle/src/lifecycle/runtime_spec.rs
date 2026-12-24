@@ -1,5 +1,4 @@
-//! Canonical, secret-free configuration for one installed native runtime, ported from
-//! `runtime_spec.py`.
+//! Canonical, secret-free configuration for one installed native runtime.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,22 +36,10 @@ const FIELDS: [&str; 18] = [
     "catalog_max_bytes",
 ];
 
-fn posix_join(left: &str, right: &str) -> String {
-    if right.starts_with('/') || left.is_empty() {
-        right.to_string()
-    } else if left.ends_with('/') {
-        format!("{left}{right}")
-    } else {
-        format!("{left}/{right}")
-    }
-}
-
-/// Port of `path` (`runtime_spec.py:86`).
 pub fn path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(FILENAME)
 }
 
-/// Port of `content` (`runtime_spec.py:98`).
 pub fn content(ctx: &InstallationContext) -> Result<Vec<u8>, String> {
     let mut payload = Map::new();
     payload.insert("schema_version".to_string(), json!(SCHEMA_VERSION));
@@ -116,7 +103,6 @@ pub fn content(ctx: &InstallationContext) -> Result<Vec<u8>, String> {
     digest::canonical_json(Value::Object(payload))
 }
 
-/// Port of `write` (`runtime_spec.py:91`).
 pub fn write(ctx: &RuntimeContext) -> Result<PathBuf, String> {
     let target = path(ctx);
     owned_files::write_bytes(
@@ -146,11 +132,11 @@ fn project(value: &Value) -> Result<Map<String, Value>, String> {
     );
     result.insert(
         config::proxy_log_env(),
-        Value::String(posix_join(&log_dir, "proxy.log")),
+        Value::String(config::posix_join(&log_dir, "proxy.log")),
     );
     result.insert(
         config::watchdog_log_env(),
-        Value::String(posix_join(&log_dir, "watchdog.log")),
+        Value::String(config::posix_join(&log_dir, "watchdog.log")),
     );
     let fields = [
         ("proxy_log_max_bytes", config::proxy_log_max_bytes_env()),
@@ -261,7 +247,6 @@ fn read(target: &Path) -> Result<Value, String> {
     Ok(value)
 }
 
-/// Port of `environment` (`runtime_spec.py:105`).
 pub fn environment(target: &Path) -> Result<Value, String> {
     let value = read(target)?;
     Ok(Value::Object(project(&value)?))
@@ -307,7 +292,6 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
     }
 }
 
-/// Port of `from_executable` (`runtime_spec.py:141`).
 pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
     let path = path_from_value(executable)?;
     let resolved = match std::fs::canonicalize(py::fs_path(&path)) {
@@ -334,7 +318,6 @@ pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
     Ok(root.join(FILENAME))
 }
 
-/// Port of `normalized_path` (`runtime_spec.py:190`).
 pub fn normalized_path(path: &Path) -> String {
     py::realpath(path).to_string_lossy().into_owned()
 }

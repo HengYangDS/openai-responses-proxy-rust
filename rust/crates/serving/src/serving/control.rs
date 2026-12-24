@@ -1,4 +1,4 @@
-//! Loopback lifecycle HTTP projections, ported from `serving/control.py`.
+//! Loopback lifecycle HTTP projections.
 
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -37,13 +37,11 @@ fn write_json(
     handler.write_body(raw.as_bytes())
 }
 
-/// Port of `send_status` (`serving/control.py:64`).
 pub fn send_status(handler: &mut Handler, bindings: &Bindings) -> Result<(), String> {
     let payload = (bindings.runtime_status)();
     write_json(handler, 200, &payload)
 }
 
-/// Port of `_bounded_seconds` (`serving/control.py:69`).
 pub fn bounded_seconds(value: Option<&Value>, minimum: f64, maximum: f64, default: f64) -> f64 {
     let parsed = match value {
         Some(Value::Number(number)) => number.as_f64(),
@@ -56,7 +54,6 @@ pub fn bounded_seconds(value: Option<&Value>, minimum: f64, maximum: f64, defaul
     }
 }
 
-/// Port of `_refusal` (`serving/control.py:83`).
 pub fn refusal(failure: &str) -> (i64, &'static str) {
     if failure.contains("HandoffConflictError") {
         (409, "handoff_in_progress")
@@ -74,7 +71,6 @@ fn refusal_payload(error: &str) -> Map<String, Value> {
     payload
 }
 
-/// Port of `prepare_handoff` (`serving/control.py:94`).
 pub fn prepare_handoff(
     handler: &mut Handler,
     bindings: &Bindings,

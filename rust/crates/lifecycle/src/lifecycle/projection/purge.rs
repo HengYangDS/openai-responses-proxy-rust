@@ -1,4 +1,4 @@
-//! Owned payload disposal, ported from `projection.py`.
+//! Owned payload disposal.
 
 use std::path::Path;
 
@@ -85,7 +85,6 @@ fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
     Ok(remaining)
 }
 
-/// Port of `purge_owned_files` (`projection.py:49`).
 pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
     let Some(map) = py::dict_view(files) else {
         return Err(py::attribute_error(files, "items"));

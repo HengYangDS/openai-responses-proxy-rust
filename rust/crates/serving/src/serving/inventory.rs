@@ -1,4 +1,4 @@
-//! Single owner for native installed-runtime identity, ported from `serving/inventory.py`.
+//! Single owner for native installed-runtime identity.
 
 use serde_json::Value;
 
@@ -6,17 +6,16 @@ use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::digest;
 
-pub const MANIFEST_FILENAME: &str = "payload-manifest.json"; // recorded-literal: protocol filename owned by serving inventory, imported by lifecycle
+pub const MANIFEST_FILENAME: &str = "payload-manifest.json"; // protocol filename owned by serving inventory, imported by lifecycle
 pub const MANIFEST_SCHEMA_VERSION: i64 = 3;
 pub const RELEASE_RECEIPT_FILENAME: &str = "release-asset-receipt.json";
 pub const INSTALLED_RELEASE_STATE_FILENAME: &str = "release-install-state.json";
-pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json"; // recorded-literal: protocol filename owned by serving inventory, imported by lifecycle
+pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json"; // protocol filename owned by serving inventory, imported by lifecycle
 /// The executable member below the native bundle prefix.
 pub fn executable() -> String {
     format!("bin/{}", product_identity::COMMAND_NAME)
 }
 
-/// Port of `is_runtime_file` (`serving/inventory.py:27`).
 pub fn is_runtime_file(relative: &str) -> bool {
     let Some((prefix, member)) = relative.split_once('/') else {
         return false;
@@ -28,7 +27,6 @@ pub fn is_runtime_file(relative: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | "..") && !part.contains('\\'))
 }
 
-/// Port of `installed_executable` (`serving/inventory.py:37`).
 pub fn installed_executable(root: &str) -> String {
     let executable = executable();
     if root.is_empty() {
@@ -99,7 +97,6 @@ fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
     }
 }
 
-/// Port of `validated_serving_payload_sha256` (`serving/inventory.py:42`).
 pub fn validated_serving_payload_sha256(file_digests: Value) -> Result<String, String> {
     let paths = runtime_paths(&file_digests)?;
     let executable = executable();

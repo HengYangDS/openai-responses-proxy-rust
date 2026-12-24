@@ -10,17 +10,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Removed the rust-anything migration scaffolding (`rust/DECISIONS.md`, `GLOSSARY.md`, `HANDOFF.md`, `MAP.md`, `app-cases/`, obligation files, `research/`, workspace metadata, and identifier source) and the Python port-provenance comments from Rust sources. The native-install and Linux-acceptance decisions now live in `docs/decisions/` as DR-0002 and DR-0003.
+- Merged the duplicated `posix_join` and `protocol` value helpers into their existing owners (`runtime::config` and `replay::pyval`), and corrected the product name in the OpenSpec specs.
 - Documented the request projection, replay validation refusals, and upstream failure recovery in `docs/reference/compatibility.md`.
 - Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
 - Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Repaired repository paradigm documentation: DR-0001 now uses the canonical decision-record front matter and the decisions index table, and added the projected GitHub Actions verification workflow.
-- Recorded the Linux x86_64 systemd acceptance on an isolated Debian bookworm amd64 host: install 0.1.0, unchanged repeat, invalid asset refusal, upgrade 0.1.1, rollback 0.1.0, reload, `KillMode=control-group` stop/start, and `uninstall --purge` ending at `not_installed` (ADR-031).
-- Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in ADR-030.
+- Recorded the Linux x86_64 systemd acceptance on an isolated Debian bookworm amd64 host: install 0.1.0, unchanged repeat, invalid asset refusal, upgrade 0.1.1, rollback 0.1.0, reload, `KillMode=control-group` stop/start, and `uninstall --purge` ending at `not_installed` (DR-0003).
+- Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in DR-0002.
 - Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
 - Recorded the archived OpenSpec Changes `product-release-identity`, `rust-rewrite`, `rust-scaffold`, `screen-surface`, and `rebind-ethos-0-2-0`.
 
 ### Fixed
 
+- The relay now reads its timeouts, buffer limits, log retention, and log path from the validated runtime configuration instead of hard-coded defaults, so configured values take effect.
 - Payload purge can resume after an interrupted deletion instead of refusing a declared file that is already gone.
 - Native process inspection reads the full command line after the pid and uid fields rather than treating the user id as part of the command.
 

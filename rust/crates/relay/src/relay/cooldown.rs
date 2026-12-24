@@ -1,5 +1,4 @@
-//! Provider-neutral bounded cooldown for repeated upstream failures, ported from
-//! `relay/cooldown.py`.
+//! Provider-neutral bounded cooldown for repeated upstream failures.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard};

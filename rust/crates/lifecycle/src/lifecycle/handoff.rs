@@ -1,5 +1,4 @@
-//! Controller-side transport and proof for protocol-v2 rolling handoff, ported from
-//! `deployment/handoff.py`.
+//! Controller-side transport and proof for protocol-v2 rolling handoff.
 
 use serde_json::{Map, Value, json};
 
@@ -21,7 +20,6 @@ pub const RUNTIME_IDENTITY_FIELDS: [&str; 4] = [
     "payload_manifest_sha256",
 ];
 
-/// Port of `fields_match` (`deployment/handoff.py:99`).
 pub fn fields_match(actual: &Value, expected: &Value) -> Result<bool, String> {
     let Some(expected_map) = py::dict_view(expected) else {
         return Err(py::attribute_error(expected, "items"));
@@ -41,7 +39,6 @@ pub fn fields_match(actual: &Value, expected: &Value) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Port of `positive_int` (`deployment/handoff.py:104`).
 pub fn positive_int(value: &Value) -> bool {
     match value {
         Value::Number(number) if !number.is_f64() => {
@@ -52,7 +49,6 @@ pub fn positive_int(value: &Value) -> bool {
     }
 }
 
-/// Port of `carried_timeout_seconds` (`deployment/handoff.py:240`).
 pub fn carried_timeout_seconds(timeout_seconds: f64) -> Result<i64, String> {
     if timeout_seconds.is_nan() {
         return Err("ValueError: cannot convert float NaN to integer".to_string());
@@ -108,7 +104,6 @@ fn identity_is_valid(runtime: &Value) -> Result<bool, String> {
     ))
 }
 
-/// Port of `runtime_supports_handoff` (`deployment/strategy.py:49`).
 pub fn runtime_supports_handoff(runtime: Option<&Value>) -> Result<bool, String> {
     let Some(runtime) = runtime else {
         return Ok(false);

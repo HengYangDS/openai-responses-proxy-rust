@@ -1,7 +1,0 @@
-OpenAI Responses Proxy Rust  Action required
-----------------------------------------
-
-  Problem     Command "rollback" parameter --to-release requires an argument.
-
-Next
-  openai-responses-proxy-rust rollback --help

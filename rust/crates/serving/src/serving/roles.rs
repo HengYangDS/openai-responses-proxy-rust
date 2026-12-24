@@ -1,4 +1,4 @@
-//! Private executable roles and process identity owned by the serving domain, ported from `serving/roles.py`.
+//! Private executable roles and process identity owned by the serving domain.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,6 @@ pub const RUNTIME_ROLES: [&str; 4] = [
     PREWARM_MODE,
 ];
 
-/// Port of `current_executable` (`serving/roles.py:19`).
 pub fn current_executable() -> Result<PathBuf, String> {
     let selected = std::env::current_exe()
         .map_err(|_| "RuntimeError: running product executable is unavailable".to_string())?;

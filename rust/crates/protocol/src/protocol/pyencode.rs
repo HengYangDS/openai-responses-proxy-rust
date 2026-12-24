@@ -50,7 +50,7 @@ fn marker_shaped(o: &Map<String, Value>) -> bool {
 }
 
 fn encode_string(points: Vec<u32>) -> Value {
-    let lo = 0xD800u32; // recorded-literal: UTF-16 surrogate range, as in the recorder's string encoding
+    let lo = 0xD800u32; // UTF-16 surrogate range, as in the recorder's string encoding
     let hi = 0xDFFFu32;
     if !points.iter().any(|&p| (lo..=hi).contains(&p)) {
         let text: String = points.iter().filter_map(|&p| char::from_u32(p)).collect();

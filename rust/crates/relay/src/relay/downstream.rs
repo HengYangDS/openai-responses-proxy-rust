@@ -1,4 +1,4 @@
-//! Downstream HTTP framing helpers, ported from `relay/downstream.py`.
+//! Downstream HTTP framing helpers.
 
 use std::sync::Arc;
 

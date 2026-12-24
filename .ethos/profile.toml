@@ -8,13 +8,6 @@ material_paths = [
   "**",
 ]
 
-# The rust-anything whole-app workflow fixes these document names; the workspace manifest
-# repeats them as values.
-[[identifier_sources]]
-manifests = "rust/Cargo.toml"
-keys = ["workspace.metadata.rust-anything.documents"]
-values = "whole"
-
 [proof]
 code_correctness_gates = ["rust-format", "rust-lint", "rust-test", "rust-layout"]
 

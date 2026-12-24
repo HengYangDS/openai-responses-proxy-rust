@@ -1,4 +1,4 @@
-//! Installed release version helpers, ported from `records.py`.
+//! Installed release version helpers.
 
 use serde_json::{Value, json};
 
@@ -27,7 +27,6 @@ fn compare_digit_strings(left: &str, right: &str) -> std::cmp::Ordering {
     left.len().cmp(&right.len()).then_with(|| left.cmp(right))
 }
 
-/// Port of `compare_versions` (`records.py:294`).
 pub fn compare_versions(left: &str, right: &str) -> Result<i64, String> {
     let Some(left_parts) = version_segments(left) else {
         return Err(py::install_error(
@@ -53,7 +52,6 @@ pub fn compare_versions(left: &str, right: &str) -> Result<i64, String> {
     })
 }
 
-/// Port of `is_version` (`records.py:300`).
 pub fn is_version(value: &Value) -> Result<Value, String> {
     Ok(Value::Bool(
         matches!(value, Value::String(text) if is_version_text(text)),
@@ -83,7 +81,6 @@ fn py_int(text: &str) -> Value {
     json!({"$int": digits})
 }
 
-/// Port of `version_key` (`records.py:305`).
 pub fn version_key(value: &str) -> Result<Value, String> {
     let Some(parts) = version_segments(value) else {
         return Err(py::install_error(

@@ -1,5 +1,4 @@
-//! Upstream response capabilities consumed by the downstream relay, ported from
-//! `relay/upstream.py`.
+//! Upstream response capabilities consumed by the downstream relay.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr, SocketAddr, ToSocketAddrs};

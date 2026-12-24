@@ -65,7 +65,6 @@ fn text_block_value(typed: &DictRef, block_type: Option<&Value>) -> Result<Vec<u
     Ok(text)
 }
 
-/// Port of `is_empty_text_content` (`src/openai_responses_proxy/protocol/replay/content.py:77`).
 pub fn is_empty_text_content(value: &Value) -> bool {
     let Some(items) = as_list(value) else {
         return false;
@@ -89,7 +88,6 @@ pub fn is_empty_text_content(value: &Value) -> bool {
     true
 }
 
-/// Port of `empty_assistant_placeholder` (`src/openai_responses_proxy/protocol/replay/content.py:228`).
 pub fn empty_assistant_placeholder(value: &Value) -> bool {
     let Some(items) = as_list(value) else {
         return false;
@@ -115,7 +113,6 @@ pub(super) struct InputContent {
     pub(super) local_images: i128,
 }
 
-/// Port of `project_input_content` (`src/openai_responses_proxy/protocol/replay/content.py:96`).
 pub(super) fn project_input_content(
     value: &Value,
     allow_images: bool,
@@ -236,7 +233,6 @@ pub(super) struct AssistantText {
     pub(super) markers: i128,
 }
 
-/// Port of `project_assistant_text` (`src/openai_responses_proxy/protocol/replay/content.py:170`).
 pub(super) fn project_assistant_text(
     value: &Value,
     encrypted_marker: bool,

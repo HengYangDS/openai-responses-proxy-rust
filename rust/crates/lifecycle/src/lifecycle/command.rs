@@ -1,4 +1,4 @@
-//! Native user-command path and exact projection ownership, ported from `command.py`.
+//! Native user-command path and exact projection ownership.
 
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -48,7 +48,6 @@ fn expand_user(text: &str) -> String {
     }
 }
 
-/// Port of `path` (`command.py:37`).
 pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
     let configured = match py::dict_get(environment, "XDG_BIN_HOME")? {
         Some(value) if is_true(&value) => match value {
@@ -74,7 +73,6 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
     Ok(directory.join(identity::COMMAND_NAME))
 }
 
-/// Port of `status_without_payload` (`command.py:243`).
 pub fn status_without_payload(command_path: &Path) -> Result<Value, String> {
     let exists = std::fs::symlink_metadata(py::fs_path(command_path)).is_ok();
     let mut map = Map::new();
@@ -126,7 +124,6 @@ fn classify(command_path: &Path, target: &Path) -> (String, String) {
     ("foreign".to_string(), String::new())
 }
 
-/// Port of `snapshot` (`command.py:49`).
 pub fn snapshot(command_path: &Path, target: &Path) -> Result<Snapshot, String> {
     let (state, kind) = classify(command_path, target);
     if state == "foreign" {
@@ -158,7 +155,6 @@ pub fn snapshot(command_path: &Path, target: &Path) -> Result<Snapshot, String> 
     })
 }
 
-/// Port of `snapshot_bytes` (`command.py:76`).
 pub fn snapshot_bytes(value: &Snapshot) -> Result<Vec<u8>, String> {
     digest::canonical_json(json!({
         "schema_version": SNAPSHOT_SCHEMA,
@@ -171,7 +167,6 @@ pub fn snapshot_bytes(value: &Snapshot) -> Result<Vec<u8>, String> {
     }))
 }
 
-/// Port of `write_snapshot` (`command.py:67`).
 pub fn write_snapshot(root: &Path, value: &Snapshot) -> Result<(), String> {
     owned_files::write_bytes(
         &root.join(SNAPSHOT_FILENAME),
@@ -185,7 +180,6 @@ fn is_int(value: &Value) -> bool {
     matches!(value, Value::Number(number) if !number.is_f64())
 }
 
-/// Port of `read_snapshot` (`command.py:91`).
 pub fn read_snapshot(root: &Path, expected_sha256: Option<&str>) -> Result<Snapshot, String> {
     let value = owned_files::read_canonical_json(
         &root.join(SNAPSHOT_FILENAME),
@@ -299,7 +293,6 @@ fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> 
     result
 }
 
-/// Port of `project` (`command.py:130`).
 pub fn project(
     command_path: &Path,
     target: &Path,
@@ -385,7 +378,6 @@ pub fn project(
     Ok(())
 }
 
-/// Port of `require_detachable` (`command.py:174`).
 pub fn require_detachable(
     command_path: &Path,
     target: &Path,
@@ -398,7 +390,6 @@ pub fn require_detachable(
     Ok(state)
 }
 
-/// Port of `detach` (`command.py:182`).
 pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
     if require_detachable(command_path, target, previous)? == "absent" {
         return Ok(());
@@ -407,7 +398,6 @@ pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> Result
         .map_err(|_| py::install_error("native command removal failed"))
 }
 
-/// Port of `require_restorable` (`command.py:192`).
 pub fn require_restorable(
     command_path: &Path,
     target: &Path,
@@ -423,7 +413,6 @@ pub fn require_restorable(
     Ok(())
 }
 
-/// Port of `restore` (`command.py:201`).
 pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
     require_restorable(command_path, target, previous)?;
     let previous_path = Path::new(&previous.path);
@@ -444,7 +433,6 @@ pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> Resul
     Ok(())
 }
 
-/// Port of `remove` (`command.py:219`).
 pub fn remove(command_path: &Path, target: &Path) -> Result<bool, String> {
     let (state, _kind) = classify(command_path, target);
     if state == "absent" {
@@ -458,7 +446,6 @@ pub fn remove(command_path: &Path, target: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Port of `status` (`command.py:233`).
 pub fn status(command_path: &Path, target: &Path) -> Result<Value, String> {
     let (state, kind) = classify(command_path, target);
     let mut map = Map::new();
@@ -478,7 +465,6 @@ pub fn status(command_path: &Path, target: &Path) -> Result<Value, String> {
     Ok(Value::Object(map))
 }
 
-/// Port of `require_absent` (`command.py:255`).
 pub fn require_absent(command_path: &Path) -> Result<(), String> {
     if lexists(command_path) {
         return Err(py::install_error("command path changed ownership"));

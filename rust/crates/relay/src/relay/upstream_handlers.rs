@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::pyobj;
 
-pub const USER_AGENT: &str = "Python-urllib/3.14"; // recorded-literal: CPython urllib default header
+pub const USER_AGENT: &str = "Python-urllib/3.14"; // CPython urllib default header
 
 pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
     let normalized = py_casefold(name);

@@ -1,7 +1,0 @@
-OpenAI Responses Proxy Rust  Action required
-----------------------------------------
-
-  Problem     Invalid value "0" for --port. Must be >= 1.
-
-Next
-  openai-responses-proxy-rust status --help

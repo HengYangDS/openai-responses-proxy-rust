@@ -1,4 +1,4 @@
-//! Forward and reverse payload transitions, ported from `transaction/execution.py`.
+//! Forward and reverse payload transitions.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;

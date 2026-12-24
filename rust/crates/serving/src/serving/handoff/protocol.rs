@@ -1,5 +1,4 @@
-//! Bounded wire and process capabilities for protocol-v2 listener handoff, ported from
-//! `serving/handoff/protocol.py`.
+//! Bounded wire and process capabilities for protocol-v2 listener handoff.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;

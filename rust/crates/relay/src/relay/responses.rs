@@ -1,4 +1,4 @@
-//! Responses request admission and transport orchestration, ported from `relay/responses.py`.
+//! Responses request admission and transport orchestration.
 
 use std::sync::OnceLock;
 
@@ -193,11 +193,11 @@ fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), Str
     let Ok(length) = value.parse::<i128>() else {
         return Ok((None, "invalid_content_length".to_string()));
     };
-    if length > i128::from(settings::REQUEST_BODY_MAX_BYTES) {
+    if length > i128::from(settings::request_body_max_bytes()) {
         return Ok((None, "request_body_too_large".to_string()));
     }
     let body =
-        admission::read_bounded_body(handler, length as i64, settings::REQUEST_BODY_TIMEOUT)?;
+        admission::read_bounded_body(handler, length as i64, settings::request_body_timeout())?;
     let parts = body.as_array().cloned().unwrap_or_default();
     let bytes = parts.first().and_then(|value| {
         let map = value.as_object()?;

@@ -1,4 +1,4 @@
-//! Listener configuration, ported from `config.py`.
+//! Listener configuration.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -167,17 +167,14 @@ impl Settings {
     }
 }
 
-/// Port of `listener_host` (`config.py:173`).
 pub fn listener_host() -> &'static str {
     "127.0.0.1"
 }
 
-/// Port of `loopback_url` (`config.py:178`).
 pub fn loopback_url(port: i64, path: &str) -> String {
     format!("http://{}:{port}{path}", listener_host())
 }
 
-/// Port of `home_dir` (`config.py:110`).
 pub fn home_dir() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".to_string())
 }
@@ -208,7 +205,7 @@ fn absolute_lexical(raw: &str) -> String {
     format!("/{}", parts.join("/"))
 }
 
-fn posix_join(left: &str, right: &str) -> String {
+pub fn posix_join(left: &str, right: &str) -> String {
     if right.starts_with('/') || left.is_empty() {
         right.to_string()
     } else if left.ends_with('/') {
@@ -253,7 +250,6 @@ fn absolute_path(source: &HashMap<String, String>, key: &str) -> Option<String> 
     }
 }
 
-/// Port of `default_data_dir` (`config.py:143`).
 pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     let home = home_dir();
     if cfg!(target_os = "macos") {
@@ -268,7 +264,6 @@ pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     posix_join(&base, PRODUCT_SLUG)
 }
 
-/// Port of `data_dir` (`config.py:134`).
 pub fn data_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &home_env()) {
         return override_path;
@@ -276,7 +271,6 @@ pub fn data_dir(source: &HashMap<String, String>) -> String {
     default_data_dir(Some(source))
 }
 
-/// Port of `state_dir` (`config.py:155`).
 pub fn state_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &state_home_env()) {
         return override_path;
@@ -364,24 +358,20 @@ fn number(
     Ok(value)
 }
 
-/// Port of `listener_port` (`config.py:196`).
 pub fn listener_port(source: &HashMap<String, String>) -> Result<i64, String> {
     integer(source, &proxy_port_env(), DEFAULT_PORT, 1, 65535)
 }
 
-/// Port of `proxy_log_path` (`config.py:202`).
 pub fn proxy_log_path(source: &HashMap<String, String>) -> String {
     absolute_path(source, &proxy_log_env())
         .unwrap_or_else(|| posix_join(&state_dir(source), "proxy.log"))
 }
 
-/// Port of `watchdog_log_path` (`config.py:208`).
 pub fn watchdog_log_path(source: &HashMap<String, String>) -> String {
     absolute_path(source, &watchdog_log_env())
         .unwrap_or_else(|| posix_join(&state_dir(source), "watchdog.log"))
 }
 
-/// Port of `load` (`config.py:213`).
 pub fn load(source: &HashMap<String, String>) -> Result<Settings, String> {
     Ok(Settings {
         host: listener_host().to_string(),

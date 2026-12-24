@@ -1,4 +1,4 @@
-//! Canonical aggregate identity for an explicit serving-file digest map, ported from `serving/digest.py`.
+//! Canonical aggregate identity for an explicit serving-file digest map.
 
 use std::fs::File;
 use std::io::Read;
@@ -184,7 +184,6 @@ fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
     Ok(())
 }
 
-/// Port of `canonical_json` (`serving/digest.py:25`).
 pub fn canonical_json(value: Value) -> Result<Vec<u8>, String> {
     if !is_json_object_value(&value) {
         return Err(payload_digest_error(
@@ -255,7 +254,6 @@ pub fn aggregate_entries(entries: &[(String, String)]) -> Result<String, String>
     Ok(hex_lower(&aggregate.finalize()))
 }
 
-/// Port of `aggregate_file_digests_sha256` (`serving/digest.py:36`).
 pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, String> {
     let Some(map) = object_view(&file_digests) else {
         return Err(format!(
@@ -340,7 +338,6 @@ pub fn io_error_json(error: &std::io::Error, path: &Path) -> String {
     os_error_json(errno, error_class(errno), strerror(errno), &filename)
 }
 
-/// Port of `sha256_file` (`serving/digest.py:55`).
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     let opened = if path.as_os_str().is_empty() {
         Path::new(".")

@@ -1,5 +1,4 @@
-//! One upstream exchange and its bounded recovery state machine, ported from
-//! `relay/exchange.py`.
+//! One upstream exchange and its bounded recovery state machine.
 
 use std::time::Duration;
 
@@ -141,7 +140,7 @@ pub fn exchange_upstream(
         Some(given) if given < own_deadline => given,
         Some(_) => own_deadline,
     };
-    let timeout = settings::UPSTREAM_TIMEOUT.min(deadline - clock::monotonic());
+    let timeout = settings::upstream_timeout().min(deadline - clock::monotonic());
     if timeout <= 0.0 {
         return Err(upstream::exchange_deadline(
             "upstream deadline expired before header acquisition",

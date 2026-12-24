@@ -96,4 +96,4 @@ tar -xzf openai-responses-proxy-rust-X.Y.Z-<platform>.tar.gz
 ## Boundary
 
 Windows is not supported. Upgrade and rollback use bounded stop/start supervision rather than a
-zero-downtime listener handoff; the decision is recorded in ADR-030.
+zero-downtime listener handoff; the decision is recorded in DR-0002.

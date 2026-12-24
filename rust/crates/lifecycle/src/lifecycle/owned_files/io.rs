@@ -1,4 +1,4 @@
-//! File I/O helpers for owned payload bytes, ported from `owned_files.py`.
+//! File I/O helpers for owned payload bytes.
 
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
@@ -40,7 +40,6 @@ pub(super) fn python_relative_to(root: &Path, value: &str) -> String {
     py::py_path_string(path)
 }
 
-/// Port of `regular_file` (`owned_files.py:70`).
 pub fn regular_file(root: &Path, relative: &str, label: &str) -> Result<PathBuf, String> {
     let relative = canonical_relative(&Value::String(relative.to_string()), label)?;
     if is_symlink(root) || !is_dir(root) {
@@ -118,7 +117,6 @@ fn relative_text(target: &Path, root: &Path) -> Option<String> {
     relative_under(target, root).map(|value| py::py_path_string(&value))
 }
 
-/// Port of `read_bytes` (`owned_files.py:98`).
 pub fn read_bytes(target: &Path, root: &Path, label: &str) -> Result<Vec<u8>, String> {
     let Some(relative) = relative_text(target, root) else {
         return Err(format!(
@@ -240,7 +238,6 @@ fn os_detail(error: &std::io::Error) -> String {
     }
 }
 
-/// Port of `write_bytes` (`owned_files.py:123`).
 pub fn write_bytes(
     target: &Path,
     content: &[u8],
@@ -356,7 +353,6 @@ fn pid_exists(pid: i64) -> bool {
     true
 }
 
-/// Port of `stale_temporary_target` (`owned_files.py:178`).
 pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     let name = entry.file_name()?.to_string_lossy();
     let (target, pid) = temporary_parts(&name)?;
@@ -370,7 +366,6 @@ pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     Some(target.to_string())
 }
 
-/// Port of `remove_stale_temporaries` (`owned_files.py:152`).
 pub fn remove_stale_temporaries(root: &Path, relative: &str) -> Result<(), String> {
     let relative = canonical_relative(&Value::String(relative.to_string()), "owned file")?;
     let parts: Vec<&str> = relative.split('/').collect();
@@ -405,7 +400,6 @@ pub fn remove_stale_temporaries(root: &Path, relative: &str) -> Result<(), Strin
     Ok(())
 }
 
-/// Port of `read_json_object` (`owned_files.py:201`).
 pub fn read_json_object(target: &Path, label: &str) -> Result<Value, String> {
     let content = match std::fs::read_to_string(py::fs_path(target)) {
         Ok(value) => value,
@@ -435,7 +429,6 @@ pub fn read_json_object(target: &Path, label: &str) -> Result<Value, String> {
     Ok(value)
 }
 
-/// Port of `read_canonical_json` (`owned_files.py:214`).
 pub fn read_canonical_json(
     target: &Path,
     label: &str,

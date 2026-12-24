@@ -1,4 +1,4 @@
-//! Public command grammar and process entry, ported from `cli/application.py`.
+//! Public command grammar and process entry.
 
 use serde_json::{Value, json};
 

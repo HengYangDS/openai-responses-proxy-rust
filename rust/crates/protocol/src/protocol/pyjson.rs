@@ -164,7 +164,7 @@ impl Parser<'_> {
                     't' => out.push(9),
                     'u' => {
                         let high = self.hex4()?;
-                        let paired = (0xD800..=0xDBFF).contains(&high) // recorded-literal: UTF-16 surrogate range of RFC 8259 \u escapes
+                        let paired = (0xD800..=0xDBFF).contains(&high) // UTF-16 surrogate range of RFC 8259 \u escapes
                             && self.chars.get(self.i) == Some(&'\\')
                             && self.chars.get(self.i + 1) == Some(&'u');
                         if paired {

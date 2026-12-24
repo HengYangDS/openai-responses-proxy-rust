@@ -1,4 +1,4 @@
-//! Human-readable projections, ported from `cli/presentation.py`.
+//! Human-readable projections.
 
 use serde_json::Value;
 
@@ -110,7 +110,6 @@ fn format_general(value: f64) -> String {
     }
 }
 
-/// Port of `render` (`presentation.py:35`).
 pub fn render(command: &str, result: Option<&Value>) -> Result<String, String> {
     let Some(result) = result else {
         return Ok(String::new());
@@ -394,7 +393,6 @@ pub fn render(command: &str, result: Option<&Value>) -> Result<String, String> {
     Ok(String::new())
 }
 
-/// Port of `pending_handoff_wait` (`presentation.py:172`).
 pub fn pending_handoff_wait(seconds: f64) -> String {
     format!(
         "Recovery waits {} seconds for a handoff request that may still be pending.",
@@ -402,7 +400,6 @@ pub fn pending_handoff_wait(seconds: f64) -> String {
     )
 }
 
-/// Port of `error` (`presentation.py:177`).
 pub fn error(message: &str, next_command: &str) -> String {
     page(
         "Action required",

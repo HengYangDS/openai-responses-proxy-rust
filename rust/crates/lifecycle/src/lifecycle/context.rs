@@ -1,4 +1,4 @@
-//! One portable projection of an installed native product runtime, ported from `context.py`.
+//! One portable projection of an installed native product runtime.
 
 use std::collections::HashMap;
 
@@ -53,7 +53,6 @@ fn process_environment() -> HashMap<String, String> {
     std::env::vars().collect()
 }
 
-/// Port of `service_id` (`context.py:22`).
 pub fn service_id(install_dir: &str) -> String {
     let installed = py::abspath(std::path::Path::new(install_dir))
         .to_string_lossy()
@@ -103,7 +102,6 @@ impl RuntimeContext {
     }
 }
 
-/// Port of `validate_port` (`context.py:90`).
 pub fn validate_port(port: i64) -> Result<i64, String> {
     if !(1..=config::MAX_TCP_PORT).contains(&port) {
         return Err(py::install_error("port must be an integer in 1..65535"));
@@ -111,7 +109,6 @@ pub fn validate_port(port: i64) -> Result<i64, String> {
     Ok(port)
 }
 
-/// Port of `validate_log_retention` (`context.py:97`).
 pub fn validate_log_retention(
     value: i64,
     name: &str,
@@ -127,7 +124,6 @@ pub fn validate_log_retention(
 }
 
 impl InstallationContext {
-    /// Port of `create` (`context.py:104`).
     pub fn create(
         port: i64,
         proxy_log_max_bytes: i64,

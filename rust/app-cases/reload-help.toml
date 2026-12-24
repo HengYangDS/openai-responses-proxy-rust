@@ -1,9 +1,0 @@
-bin.name = "openai-responses-proxy-rust"
-args = ["reload", "--help"]
-env.add.COLUMNS = "80"
-env.add.HOME = "/tmp/orp-record-home/reload-help"
-env.add.OPENAI_RESPONSES_PROXY_RUST_HOME = "/tmp/orp-record-home/reload-help/data"
-env.add.OPENAI_RESPONSES_PROXY_RUST_STATE_HOME = "/tmp/orp-record-home/reload-help/state"
-env.add.PATH = "/usr/bin:/bin"
-status.code = 0
-fs.sandbox = true

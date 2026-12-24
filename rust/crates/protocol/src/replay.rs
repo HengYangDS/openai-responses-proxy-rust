@@ -1,9 +1,4 @@
-//! The Rust port of `src/openai_responses_proxy/protocol/replay/`.
-//!
-//! Replace each `unimplemented!` with the port of the source function. Return `Err` where
-//! the source throws or raises: the caller gets an error there too. After changing a
-//! signature, run `rust-anything refresh` to regenerate the bindings. `rust-anything diff` checks
-//! behavior against what the source recorded.
+//! Request, item, content, and projection replay for the Responses wire contract.
 
 #![forbid(unsafe_code)]
 
@@ -19,17 +14,14 @@ fn tuple(values: Vec<Value>) -> Value {
     json!({"$tuple": values})
 }
 
-/// Port of `reject` (`src/openai_responses_proxy/protocol/replay/content.py:20`).
 pub fn reject(reason: String) -> Result<serde_json::Value, String> {
     content::reject_exported(reason)
 }
 
-/// Port of `is_empty_text_content` (`src/openai_responses_proxy/protocol/replay/content.py:77`).
 pub fn is_empty_text_content(value: serde_json::Value) -> Result<bool, String> {
     Ok(content::is_empty_text_content(&value))
 }
 
-/// Port of `project_input_content` (`src/openai_responses_proxy/protocol/replay/content.py:96`).
 ///
 /// `root_ciphertext` defaults to `0` in the source.
 pub fn project_input_content(
@@ -49,7 +41,6 @@ pub fn project_input_content(
     ]))
 }
 
-/// Port of `project_assistant_text` (`src/openai_responses_proxy/protocol/replay/content.py:170`).
 ///
 /// `root_ciphertext` defaults to `0` in the source.
 pub fn project_assistant_text(
@@ -66,12 +57,10 @@ pub fn project_assistant_text(
     ]))
 }
 
-/// Port of `empty_assistant_placeholder` (`src/openai_responses_proxy/protocol/replay/content.py:228`).
 pub fn empty_assistant_placeholder(value: serde_json::Value) -> Result<bool, String> {
     Ok(content::empty_assistant_placeholder(&value))
 }
 
-/// Port of `project_input` (`src/openai_responses_proxy/protocol/replay/input.py:473`).
 ///
 /// `degrade_encrypted_agents` defaults to `False` in the source.
 pub fn project_input(
@@ -81,22 +70,18 @@ pub fn project_input(
     input::project_input(items, degrade_encrypted_agents)
 }
 
-/// Port of `is_current_turn_control` (`src/openai_responses_proxy/protocol/replay/items.py:137`).
 pub fn is_current_turn_control(item: serde_json::Value) -> Result<bool, String> {
     Ok(items::is_current_turn_control(&item))
 }
 
-/// Port of `is_required_current_turn_item` (`src/openai_responses_proxy/protocol/replay/items.py:148`).
 pub fn is_required_current_turn_item(item: serde_json::Value) -> Result<bool, String> {
     Ok(items::is_required_current_turn_item(&item))
 }
 
-/// Port of `item_types` (`src/openai_responses_proxy/protocol/replay/items.py:189`).
 pub fn item_types() -> Result<serde_json::Value, String> {
     Ok(items::item_types())
 }
 
-/// Port of `call_argument_fields` (`src/openai_responses_proxy/protocol/replay/items.py:370`).
 pub fn call_argument_fields() -> Result<serde_json::Value, String> {
     Ok(items::call_argument_fields())
 }

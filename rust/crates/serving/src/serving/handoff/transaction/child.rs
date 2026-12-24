@@ -92,7 +92,6 @@ fn listener_port(server: &ResilientProxyServer) -> Result<i64, String> {
     Ok(port)
 }
 
-/// Port of `run_child` (`serving/handoff/transaction.py:560`).
 pub fn run_child(context: &Context) -> i32 {
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();

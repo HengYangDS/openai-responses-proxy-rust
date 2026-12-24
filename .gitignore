@@ -1,8 +1,8 @@
 # Cargo build output
 /rust/target/
 
-# Local copy of the Python original for rust-anything recording and obligations
+# Local reference copy of the earlier Python product (never committed)
 /reference/
 
-# Local quality evidence and the ignored rust-anything harness
+# Local quality evidence and build scratch
 /build/

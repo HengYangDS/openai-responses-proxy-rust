@@ -1,66 +1,102 @@
-//! Process-local settings owned by the relay, matching the original's defaults.
+//! Process-local relay settings, loaded from the validated runtime configuration.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
-pub const UPSTREAM_TIMEOUT: f64 = 900.0;
-pub const UPSTREAM_READ_TIMEOUT: f64 = 240.0;
-pub const REQUEST_BODY_MAX_BYTES: i64 = 64 * 1024 * 1024;
-pub const REQUEST_BODY_TIMEOUT: f64 = 30.0;
-pub const SSE_BUFFER_MAX_BYTES: i64 = 64 * 1024 * 1024;
-pub const CATALOG_TIMEOUT: f64 = 30.0;
-pub const CATALOG_MAX_BYTES: i64 = 8 * 1024 * 1024;
-pub const RESPONSE_FAILED_COMPACTION_BUDGET: i64 = 512 * 1024;
-pub const RESPONSE_FAILED_MAX_STAGES: i64 = 3;
+use openai_responses_proxy_rust_runtime::config::{self, Settings};
+
+/// Relay policy that is not part of the runtime configuration.
 pub const LARGE_REQUEST_BYTES: usize = 400_000;
 pub const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
-pub const PROXY_LOG_MAX_BYTES: i64 = 4 * 1024 * 1024;
-pub const PROXY_LOG_BACKUP_COUNT: i64 = 3;
 
-static CONFIGURED_SOURCE: LazyLock<Mutex<Option<HashMap<String, String>>>> =
-    LazyLock::new(|| Mutex::new(None));
+static SETTINGS: LazyLock<Mutex<Settings>> = LazyLock::new(|| Mutex::new(defaults()));
 
+fn defaults() -> Settings {
+    config::load(&HashMap::new()).expect("built-in runtime defaults are valid")
+}
+
+/// Apply the runtime configuration; an invalid source keeps the defaults.
 pub fn configure(source: HashMap<String, String>) {
-    if let Ok(mut configured) = CONFIGURED_SOURCE.lock() {
-        *configured = Some(source);
-    }
-}
-
-fn env_value(name: &str) -> Option<String> {
-    let configured = CONFIGURED_SOURCE
-        .lock()
-        .ok()
-        .and_then(|source| source.as_ref().and_then(|map| map.get(name).cloned()));
-    configured
-        .filter(|value| !value.is_empty())
-        .or_else(|| std::env::var(name).ok().filter(|value| !value.is_empty()))
-}
-
-/// The proxy log path, from the product's environment override or its state directory.
-pub fn proxy_log_path() -> std::path::PathBuf {
-    if let Some(override_path) = env_value("OPENAI_RESPONSES_PROXY_RUST_PROXY_LOG")
-        && override_path.starts_with('/')
+    if let Ok(settings) = config::load(&source)
+        && let Ok(mut current) = SETTINGS.lock()
     {
-        return std::path::PathBuf::from(override_path);
+        *current = settings;
     }
-    let state = env_value("OPENAI_RESPONSES_PROXY_RUST_STATE_HOME").filter(|p| p.starts_with('/'));
-    let root = match state {
-        Some(path) => std::path::PathBuf::from(path),
-        None => {
-            let home = env_value("HOME").unwrap_or_default();
-            if cfg!(target_os = "macos") {
-                std::path::PathBuf::from(home)
-                    .join("Library")
-                    .join("Application Support")
-                    .join("openai-responses-proxy-rust")
-                    .join("state")
-            } else {
-                let xdg = env_value("XDG_STATE_HOME")
-                    .filter(|p| p.starts_with('/'))
-                    .unwrap_or_else(|| format!("{home}/.local/state"));
-                std::path::PathBuf::from(xdg).join("openai-responses-proxy-rust")
-            }
-        }
-    };
-    root.join("proxy.log")
+}
+
+fn current() -> Settings {
+    SETTINGS
+        .lock()
+        .map(|settings| settings.clone())
+        .unwrap_or_else(|_| defaults())
+}
+
+pub fn upstream_timeout() -> f64 {
+    current().upstream_timeout
+}
+
+pub fn upstream_read_timeout() -> f64 {
+    current().upstream_read_timeout
+}
+
+pub fn request_body_max_bytes() -> i64 {
+    current().request_body_max_bytes
+}
+
+pub fn request_body_timeout() -> f64 {
+    current().request_body_timeout
+}
+
+pub fn sse_buffer_max_bytes() -> i64 {
+    current().sse_buffer_max_bytes
+}
+
+pub fn catalog_timeout() -> f64 {
+    current().catalog_timeout
+}
+
+pub fn catalog_max_bytes() -> i64 {
+    current().catalog_max_bytes
+}
+
+pub fn response_failed_compaction_budget() -> i64 {
+    current().response_failed_compaction_budget
+}
+
+pub fn response_failed_max_stages() -> i64 {
+    current().response_failed_max_stages
+}
+
+pub fn proxy_log_path() -> PathBuf {
+    PathBuf::from(current().proxy_log.path)
+}
+
+pub fn proxy_log_max_bytes() -> i64 {
+    current().proxy_log.max_bytes
+}
+
+pub fn proxy_log_backup_count() -> i64 {
+    current().proxy_log.backup_count
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn configure_applies_runtime_settings() {
+        let mut source = HashMap::new();
+        source.insert(config::proxy_log_backup_count_env(), "7".to_string());
+        source.insert(config::upstream_timeout_env(), "12.5".to_string());
+        configure(source);
+        assert_eq!(proxy_log_backup_count(), 7);
+        assert_eq!(upstream_timeout(), 12.5);
+        configure(HashMap::new());
+        assert_eq!(
+            proxy_log_backup_count(),
+            config::DEFAULT_PROXY_LOG_BACKUP_COUNT
+        );
+        assert_eq!(upstream_timeout(), config::DEFAULT_UPSTREAM_TIMEOUT);
+    }
 }

@@ -1,4 +1,4 @@
-//! JSON-value checks and freezing, ported from `json_value.py`.
+//! JSON-value checks and freezing.
 
 use serde_json::Value;
 
@@ -41,7 +41,6 @@ fn is_python_dict(value: &Value) -> bool {
     }
 }
 
-/// Port of `is_json_object` (`json_value.py:33`).
 pub fn is_json_object(value: Value) -> Result<Value, String> {
     Ok(Value::Bool(is_python_dict(&value) && is_json_value(&value)))
 }
@@ -129,7 +128,7 @@ fn frozen_repr(value: &Value) -> String {
                 .iter()
                 .map(|(k, v)| format!("{}: {}", py_repr_string(k), frozen_repr(v)))
                 .collect();
-            format!("mappingproxy({{{}}})", inner.join(", ")) // recorded-literal: MappingProxyType's repr prefix comes from CPython
+            format!("mappingproxy({{{}}})", inner.join(", ")) // MappingProxyType's repr prefix comes from CPython
         }
         Value::Array(items) => {
             let inner: Vec<String> = items.iter().map(frozen_repr).collect();
@@ -143,13 +142,12 @@ fn frozen_repr(value: &Value) -> String {
     }
 }
 
-/// Port of `freeze_object` (`json_value.py:38`).
 pub fn freeze_object(value: Value) -> Result<Value, String> {
     if !(is_python_dict(&value) && is_json_value(&value)) {
         return Err("TypeError: expected a finite JSON object with string keys".to_string());
     }
     let text = frozen_repr(&value);
-    Ok(serde_json::json!({"$repr": "mappingproxy", "text": text})) // recorded-literal: MappingProxyType's type name comes from CPython
+    Ok(serde_json::json!({"$repr": "mappingproxy", "text": text})) // MappingProxyType's type name comes from CPython
 }
 
 fn thaw(value: &Value) -> Value {
@@ -174,7 +172,6 @@ fn thaw(value: &Value) -> Value {
     }
 }
 
-/// Port of `thaw_value` (`json_value.py:53`).
 pub fn thaw_value(value: Value) -> Result<Value, String> {
     Ok(thaw(&value))
 }

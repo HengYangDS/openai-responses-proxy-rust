@@ -124,7 +124,6 @@ pub fn recover_claimed(child: &mut HandoffChild) -> Result<(), String> {
     }
 }
 
-/// Port of `discard_preparation` (`serving/handoff/transaction.py:238`).
 pub fn discard_preparation(child: Option<&mut HandoffChild>) -> Result<(), String> {
     match child {
         Some(child) => {
@@ -149,7 +148,6 @@ pub fn ignore_failure(result: Result<(), String>) {
     let _ = result;
 }
 
-/// Port of `abort` (`serving/handoff/transaction.py:264`).
 pub fn abort(child: &mut HandoffChild) -> Result<(), String> {
     let state = {
         let mut session = lock_session();

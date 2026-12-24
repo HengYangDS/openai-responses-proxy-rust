@@ -1,6 +1,6 @@
-//! Loopback socket helpers, ported from `loopback.py`.
+//! Loopback socket helpers.
 
-/// Port of `reset_on_close` (`loopback.py:57`): `struct.pack("ii", 1, 0)` in native byte order.
+/// `struct.pack("ii", 1, 0)` in native byte order.
 pub fn reset_on_close() -> Vec<u8> {
     let mut packed = Vec::with_capacity(8);
     packed.extend_from_slice(&1_i32.to_ne_bytes());
@@ -8,7 +8,6 @@ pub fn reset_on_close() -> Vec<u8> {
     packed
 }
 
-/// Port of `connect_reset_on_close` (`loopback.py:65`).
 ///
 /// The original takes a `urllib.request.Request`, which cannot cross the bridge as data, so the
 /// recording holds only values of other Python types reaching `request.host`. The port answers

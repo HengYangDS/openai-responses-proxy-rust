@@ -1,4 +1,4 @@
-//! Installed payload manifest, integrity, and purge ownership, ported from `projection.py`.
+//! Installed payload manifest, integrity, and purge ownership.
 
 use std::path::{Path, PathBuf};
 
@@ -17,12 +17,10 @@ pub use self::purge::purge_owned_files;
 
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
 
-/// Port of `payload_manifest_path` (`projection.py:25`).
 pub fn payload_manifest_path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(inventory::MANIFEST_FILENAME)
 }
 
-/// Port of `manifest_serving_payload_sha256` (`projection.py:118`).
 pub fn manifest_serving_payload_sha256(file_digests: &Value) -> Result<String, String> {
     match serving_payload_sha256(file_digests) {
         Ok(value) => Ok(value),
@@ -107,7 +105,6 @@ fn python_dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
     }
 }
 
-/// Port of `manifest_for_digests` (`projection.py:126`).
 pub fn manifest_for_digests(
     version: &str,
     file_digests: &Value,
@@ -233,7 +230,6 @@ fn dump_value(value: &Value, indent: usize, out: &mut String) {
     }
 }
 
-/// Port of `manifest_bytes` (`projection.py:141`).
 pub fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>, String> {
     let mut out = String::new();
     dump_value(manifest, 0, &mut out);
@@ -241,7 +237,6 @@ pub fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>, String> {
     Ok(out.into_bytes())
 }
 
-/// Port of `verify_payload_manifest` (`projection.py:185`).
 pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     let manifest_path = payload_manifest_path(ctx);
     let content = match std::fs::read_to_string(py::fs_path(&manifest_path)) {
@@ -398,7 +393,6 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     ]}))
 }
 
-/// Port of `owned_payload_files` (`projection.py:30`).
 pub fn owned_payload_files(ctx: &RuntimeContext) -> Result<Value, String> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);

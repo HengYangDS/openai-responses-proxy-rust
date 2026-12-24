@@ -1,4 +1,4 @@
-//! Validated Server-Sent Events relay helpers, ported from `relay/sse.py`.
+//! Validated Server-Sent Events relay helpers.
 
 use serde_json::{Value, json};
 
@@ -42,7 +42,7 @@ pub struct StreamResult {
 struct LimitError;
 
 fn require_buffer_budget(size: i64) -> Result<(), LimitError> {
-    if size > settings::SSE_BUFFER_MAX_BYTES {
+    if size > settings::sse_buffer_max_bytes() {
         Err(LimitError)
     } else {
         Ok(())
@@ -231,7 +231,7 @@ pub fn read_one_stream(
     deadline: Option<f64>,
     hold_provider_bound: bool,
 ) -> Result<StreamResult, String> {
-    let deadline = deadline.unwrap_or_else(|| clock::monotonic() + settings::UPSTREAM_TIMEOUT);
+    let deadline = deadline.unwrap_or_else(|| clock::monotonic() + settings::upstream_timeout());
     let mut state = StreamState {
         event_count: 0,
         terminal_event: None,
@@ -253,7 +253,7 @@ pub fn read_one_stream(
             response,
             deadline,
             8192,
-            Some(settings::UPSTREAM_READ_TIMEOUT),
+            Some(settings::upstream_read_timeout()),
         );
         let chunk = match chunk_result {
             Ok(bytes) => {

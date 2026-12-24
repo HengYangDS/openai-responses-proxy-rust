@@ -1,4 +1,4 @@
-//! Product error descriptions, ported from `errors.py`.
+//! Product error descriptions.
 //!
 //! Python exceptions arrive as `{"$object": "<class>", "attrs": {...}}` values; the class names
 //! and message text stay those of the original.
@@ -119,7 +119,6 @@ fn is_python_int(value: &Value) -> Option<String> {
     }
 }
 
-/// Port of `os_error_detail` (`errors.py:19`).
 pub fn os_error_detail(error: Value) -> Result<String, String> {
     let errno = errno_of(&error)?;
     Ok(match errno.as_ref().and_then(is_python_int) {
@@ -128,7 +127,6 @@ pub fn os_error_detail(error: Value) -> Result<String, String> {
     })
 }
 
-/// Port of `failure_summary` (`errors.py:25`).
 pub fn failure_summary(error: Value) -> Result<String, String> {
     if let Value::Object(o) = &error
         && let (Some(Value::String(class)), Some(Value::Object(attrs))) =

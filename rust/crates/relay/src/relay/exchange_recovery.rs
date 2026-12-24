@@ -182,7 +182,7 @@ pub(super) fn recover_input_variant(exchange: &mut Value) -> Result<bool, String
     )?;
     let recovered = input_recovery::build_recovery(
         &body,
-        settings::RESPONSE_FAILED_COMPACTION_BUDGET,
+        settings::response_failed_compaction_budget(),
         dependencies_option(exchange)?,
         Some(prompt_removed(exchange)?),
     )?;
@@ -219,10 +219,10 @@ pub(super) fn recover_response_failed(
     }
     let stages_value = attr(exchange, "response_failed_stages")?;
     let stages = pyobj::py_int(&stages_value).unwrap_or(0) as i64;
-    if stages < settings::RESPONSE_FAILED_MAX_STAGES {
+    if stages < settings::response_failed_max_stages() {
         let result = crate::protocol::recovery::compact_request(
             attr_bytes(exchange, "attempt_body")?,
-            settings::RESPONSE_FAILED_COMPACTION_BUDGET,
+            settings::response_failed_compaction_budget(),
             dependencies_option(exchange)?,
             Some(prompt_removed(exchange)?),
         )?;
@@ -248,7 +248,7 @@ pub(super) fn recover_response_failed(
                 "response_failed_compact_recovery",
                 &format!(
                     "stage={next_stage}/{} bytes={previous}->{} budget={} removed_inputs={} retained_inputs={} cache_key_removed={} budget_met={} ",
-                    settings::RESPONSE_FAILED_MAX_STAGES,
+                    settings::response_failed_max_stages(),
                     dict_int(&metrics, "compact_bytes")?,
                     dict_int(&metrics, "budget_bytes")?,
                     dict_int(&metrics, "removed_inputs")?,
@@ -265,7 +265,7 @@ pub(super) fn recover_response_failed(
     }
     let result = crate::protocol::recovery::recover_dialogue(
         attr_bytes(exchange, "attempt_body")?,
-        settings::RESPONSE_FAILED_COMPACTION_BUDGET,
+        settings::response_failed_compaction_budget(),
         dependencies_option(exchange)?,
         Some(prompt_removed(exchange)?),
     )?;
@@ -295,7 +295,7 @@ pub(super) fn recover_response_failed(
 pub(super) fn recover_capacity(exchange: &mut Value) -> Result<bool, String> {
     let result = crate::protocol::recovery::compact_request(
         attr_bytes(exchange, "attempt_body")?,
-        settings::RESPONSE_FAILED_COMPACTION_BUDGET,
+        settings::response_failed_compaction_budget(),
         dependencies_option(exchange)?,
         Some(prompt_removed(exchange)?),
     )?;

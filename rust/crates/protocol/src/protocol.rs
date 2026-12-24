@@ -20,7 +20,6 @@ use pyval::{as_dict, find_request_id, py_str_points};
 const INVALID_EVENT: &str = "openai_responses_proxy_rust.protocol.response.ResponseValidationError: invalid_responses_event";
 const INVALID_BODY: &str = "ValueError: invalid_responses_success_body";
 
-/// Port of `validation_reason` (`src/openai_responses_proxy/protocol/response.py:35`).
 pub fn validation_reason(error: Value) -> Result<String, String> {
     if let Value::Object(map) = &error
         && map.len() == 2
@@ -33,7 +32,6 @@ pub fn validation_reason(error: Value) -> Result<String, String> {
     Ok("unknown".to_string())
 }
 
-/// Port of `error_payload` (`src/openai_responses_proxy/protocol/response.py:40`).
 ///
 /// `reason` defaults to `None` in the source.
 ///
@@ -86,7 +84,6 @@ fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
-/// Port of `sse_event_data` (`src/openai_responses_proxy/protocol/response.py:57`).
 pub fn sse_event_data(raw_event: Vec<u8>) -> Result<Value, String> {
     let mut fields: Vec<&[u8]> = Vec::new();
     for line in splitlines(&raw_event) {
@@ -136,7 +133,6 @@ fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-/// Port of `failure_diagnostic` (`src/openai_responses_proxy/protocol/response.py:73`).
 pub fn failure_diagnostic(error: Value) -> Result<Value, String> {
     let Some(dict) = as_dict(&error) else {
         return Ok(json!({"$tuple": ["unknown", "none"]}));
@@ -170,7 +166,6 @@ fn token_matches(points: &[u32], extra: u32) -> bool {
             .all(|&c| matches!(c, 0x61..=0x7a | 0x30..=0x39 | 0x5f) || c == extra)
 }
 
-/// Port of `stream_error_code` (`src/openai_responses_proxy/protocol/response.py:92`).
 pub fn stream_error_code(event: Value) -> Result<String, String> {
     let Some(dict) = as_dict(&event) else {
         return Ok("unknown".to_string());
@@ -190,7 +185,6 @@ pub fn stream_error_code(event: Value) -> Result<String, String> {
     Ok(points.iter().filter_map(|&c| char::from_u32(c)).collect())
 }
 
-/// Port of `event_type_label` (`src/openai_responses_proxy/protocol/response.py:108`).
 pub fn event_type_label(event_type: Value) -> Result<String, String> {
     let Some(points) = py_str_points(&event_type) else {
         return Ok("untyped".to_string());
@@ -205,7 +199,6 @@ pub fn event_type_label(event_type: Value) -> Result<String, String> {
     }
 }
 
-/// Port of `validate_json_response` (`src/openai_responses_proxy/protocol/response.py:115`).
 pub fn validate_json_response(raw_response: Vec<u8>) -> Result<Value, String> {
     let chars = decode_json_bytes(&raw_response).map_err(|_| INVALID_BODY.to_string())?;
     let payload = parse_json(&chars).map_err(|_| INVALID_BODY.to_string())?;

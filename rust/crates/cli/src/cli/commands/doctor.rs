@@ -1,4 +1,4 @@
-//! Doctor classification, ported from `cli/application.py`.
+//! Doctor classification.
 
 use serde_json::{Map, Value, json};
 

@@ -1,4 +1,4 @@
-//! Protocol-v2 rolling handoff, ported from `serving/handoff/transaction.py`.
+//! Protocol-v2 rolling handoff.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
@@ -143,7 +143,6 @@ fn lock_session() -> std::sync::MutexGuard<'static, Session> {
     SESSION.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
-/// Port of `validate_transition` (`serving/handoff/transaction.py:115`).
 pub fn validate_transition(current_state: &str, target_state: &str) -> bool {
     let allowed: &[&str] = match current_state {
         "idle" => &["preparing"],
@@ -167,7 +166,6 @@ fn reset_locked(session: &mut Session) {
     }
 }
 
-/// Port of `reset_session_to_idle` (`serving/handoff/transaction.py:120`).
 pub fn reset_session_to_idle() {
     let mut session = lock_session();
     reset_locked(&mut session);
@@ -189,7 +187,6 @@ fn transition(target: &str) -> Result<(), String> {
     transition_locked(&mut session, target)
 }
 
-/// Port of `disk_payload_matches_expected` (`serving/handoff/transaction.py:143`).
 pub fn disk_payload_matches_expected(expected: &JsonObject, context: &Context) -> bool {
     let Some(committed) = (context.committed_payload)() else {
         return false;
@@ -202,7 +199,6 @@ pub fn disk_payload_matches_expected(expected: &JsonObject, context: &Context) -
     })
 }
 
-/// Port of `runtime_identity` (`serving/handoff/transaction.py:152`).
 pub fn runtime_identity(context: &Context) -> Map<String, Value> {
     let session = lock_session();
     let _gate = context
@@ -277,7 +273,6 @@ fn begin_preparing(
     Ok(())
 }
 
-/// Port of `prepare` (`serving/handoff/transaction.py:304`).
 pub fn prepare(
     server: &ResilientProxyServer,
     expected: &JsonObject,
@@ -387,7 +382,6 @@ fn record_finalized() -> Result<(), String> {
     Ok(())
 }
 
-/// Port of `commit` (`serving/handoff/transaction.py:403`).
 pub fn commit(
     server: &ResilientProxyServer,
     prepared: &mut PreparedHandoff,
@@ -506,7 +500,6 @@ fn finish_old_listener(context: &Context, deadline: Option<f64>) {
     }
 }
 
-/// Port of `serve_with_resume` (`serving/handoff/transaction.py:490`).
 pub fn serve_with_resume(
     server: &Arc<ResilientProxyServer>,
     context: &Context,

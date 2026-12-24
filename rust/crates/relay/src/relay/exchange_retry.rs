@@ -245,7 +245,7 @@ fn transport_exhausted(exchange: &mut Value, detail: &str) -> Result<(), String>
 /// `open_upstream(exchange)`: open an upstream response or emit the bounded terminal error.
 pub fn open_upstream(mut exchange: Value) -> Result<Option<Value>, String> {
     let total = MAX_ATTEMPTS
-        + settings::RESPONSE_FAILED_MAX_STAGES
+        + settings::response_failed_max_stages()
         + RESPONSE_FAILED_DIALOGUE_SLOTS
         + INPUT_VARIANT_DIALOGUE_SLOTS
         + PROVIDER_BOUND_DEGRADATION_SLOTS;

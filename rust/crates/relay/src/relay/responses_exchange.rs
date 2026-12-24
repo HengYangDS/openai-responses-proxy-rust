@@ -15,7 +15,7 @@ pub(super) fn relay_catalog(
     target: &addressing::Target,
     headers: &Value,
 ) -> Result<(), String> {
-    let deadline = super::clock::monotonic() + settings::CATALOG_TIMEOUT;
+    let deadline = super::clock::monotonic() + settings::catalog_timeout();
     let response = match exchange::open_readonly(&target.url, "GET", headers, deadline) {
         Ok(response) => response,
         Err(error) => {
@@ -32,7 +32,7 @@ pub(super) fn relay_catalog(
                 &mut handler_copy,
                 status,
                 code,
-                settings::CATALOG_TIMEOUT,
+                settings::catalog_timeout(),
             )?;
             let path = handler_path(handler)?;
             operational_log::log(&format!(
@@ -73,7 +73,7 @@ pub(super) fn relay_catalog(
             &mut handler_copy,
             504,
             "catalog_deadline_exceeded",
-            settings::CATALOG_TIMEOUT,
+            settings::catalog_timeout(),
         )?;
         let path = handler_path(handler)?;
         operational_log::log(&format!(
@@ -88,7 +88,7 @@ pub(super) fn relay_catalog(
         handler,
         &response,
         deadline,
-        settings::CATALOG_MAX_BYTES,
+        settings::catalog_max_bytes(),
         &mut log_failure,
         Some(&mut deadline_failure),
     )
@@ -108,7 +108,7 @@ pub(super) fn build_exchange(
     input_dependencies: Value,
     prompt_cache_key_removed: bool,
 ) -> Value {
-    let deadline = super::clock::monotonic() + settings::UPSTREAM_TIMEOUT;
+    let deadline = super::clock::monotonic() + settings::upstream_timeout();
     let mut attrs = Map::new();
     attrs.insert("handler".to_string(), handler.clone());
     attrs.insert("method".to_string(), json!(method));

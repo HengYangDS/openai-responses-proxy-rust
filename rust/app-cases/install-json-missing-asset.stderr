@@ -1,1 +1,0 @@
-{"error": {"code": "install_input_invalid", "message": "native release archive is unavailable", "next": "openai-responses-proxy-rust install --help"}}

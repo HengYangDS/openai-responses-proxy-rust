@@ -1,4 +1,4 @@
-//! Resolve the upstream that a request path names, ported from `relay/addressing.py`.
+//! Resolve the upstream that a request path names.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 

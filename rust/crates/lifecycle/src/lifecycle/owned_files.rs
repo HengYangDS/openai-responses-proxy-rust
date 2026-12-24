@@ -1,5 +1,4 @@
-//! Symlink-safe paths, file I/O, and inventories for owned payload bytes, ported from
-//! `owned_files.py`.
+//! Symlink-safe paths, file I/O, and inventories for owned payload bytes.
 
 use std::path::{Path, PathBuf};
 
@@ -22,7 +21,6 @@ pub const OWNED_PAYLOAD_METADATA: [&str; 3] = [
     inventory::RUNTIME_CONFIG_FILENAME,
 ];
 
-/// Port of `canonical_relative` (`owned_files.py:51`).
 pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> {
     let Value::String(text) = value else {
         return Err(py::install_error(format!(
@@ -63,7 +61,6 @@ fn py_repr(text: &str) -> String {
     }
 }
 
-/// Port of `declared_files` (`owned_files.py:32`).
 pub fn declared_files(manifest: &Value) -> Result<Value, String> {
     let files = py::dict_get(manifest, "files")?.unwrap_or(Value::Null);
     let Some(map) = py::dict_view(&files) else {
@@ -87,7 +84,6 @@ pub fn declared_files(manifest: &Value) -> Result<Value, String> {
     Ok(json!({"$set": paths}))
 }
 
-/// Port of `current_inventory` (`owned_files.py:40`).
 pub fn current_inventory(root: &Path) -> Result<Value, String> {
     let manifest = read_json_object(
         &root.join(inventory::MANIFEST_FILENAME),
@@ -114,7 +110,6 @@ pub fn current_inventory(root: &Path) -> Result<Value, String> {
     Ok(json!({"$set": names}))
 }
 
-/// Port of `path` (`owned_files.py:46`).
 pub fn path(root: &Path, relative: &str) -> PathBuf {
     let mut result = root.to_path_buf();
     for part in relative.split('/') {
@@ -125,7 +120,6 @@ pub fn path(root: &Path, relative: &str) -> PathBuf {
     result
 }
 
-/// Port of `remove_empty_owned_directories` (`projection.py:146`).
 pub fn remove_empty_owned_directories(install: &Path, owned: &[String]) -> Result<(), String> {
     let mut directories: Vec<String> = Vec::new();
     for relative in owned {

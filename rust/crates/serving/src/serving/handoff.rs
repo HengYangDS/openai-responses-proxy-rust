@@ -1,4 +1,4 @@
-//! Protocol-v2 listener handoff modules, ported from `serving/handoff/`.
+//! Protocol-v2 listener handoff modules.
 
 pub mod protocol;
 pub mod transaction;

@@ -30,17 +30,3 @@ http-body-util = "0.1"
 rustls = "0.23.49"
 rustls-platform-verifier = "0.7.1"
 webpki-root-certs = "1.0.12"
-
-# Fixed document names of the rust-anything 6.3.0 whole-app workflow. ETHOS admits these
-# non-kebab names through identifier_sources in .ethos/profile.toml.
-[workspace.metadata.rust-anything]
-documents = [
-  "DECISIONS.md",
-  "GLOSSARY.md",
-  "MAP.md",
-  "HANDOFF.md",
-  "RULES.md",
-  "OBLIGATIONS.json",
-  "OBLIGATIONS.evidence.json",
-  "PORT_MAP.md",
-]

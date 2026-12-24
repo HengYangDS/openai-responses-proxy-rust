@@ -1,5 +1,4 @@
-//! Secret-free process telemetry and runtime status projection, ported from
-//! `relay/telemetry.py`.
+//! Secret-free process telemetry and runtime status projection.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};

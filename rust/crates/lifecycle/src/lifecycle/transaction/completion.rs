@@ -1,4 +1,4 @@
-//! Transaction terminal effects and exact disposal, ported from `transaction/completion.py`.
+//! Transaction terminal effects and exact disposal.
 
 use std::path::Path;
 

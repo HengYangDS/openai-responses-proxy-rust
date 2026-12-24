@@ -29,21 +29,21 @@ and SHALL read product-scoped settings from `OPENAI_RESPONSES_PROXY_` environmen
 
 ### Requirement: Single binary
 
-The repository SHALL build one executable, `openai-responses-proxy`, that provides the lifecycle
+The repository SHALL build one executable, `openai-responses-proxy-rust`, that provides the lifecycle
 CLI commands `install`, `status`, `doctor`, `recover`, `reload`, `rollback`, and `uninstall`,
 and the loopback proxy server mode.
 
 #### Scenario: Lifecycle command is available
 
-- **WHEN** `openai-responses-proxy --help` runs
+- **WHEN** `openai-responses-proxy-rust --help` runs
 - **THEN** it exits with status 0 and names the seven lifecycle commands
 
-### Requirement: Recorded-behavior proof
+### Requirement: Workspace quality gates
 
-Every ported unit SHALL pass its `rust-anything` gate against recorded cases of the original, and
-the pure Rust binary SHALL replay the recorded app cases at 100% before the product is complete.
+The workspace SHALL pass formatting, lint, the full test suite, and the architecture layout gate
+before any change lands.
 
-#### Scenario: Pure Rust binary replays recorded cases
+#### Scenario: Tests pass without the Python product
 
-- **WHEN** `rust-anything app replay` runs against the Rust binary
-- **THEN** it reports 100% passed with no fallback path
+- **WHEN** `cargo test --manifest-path rust/Cargo.toml --workspace --locked` runs
+- **THEN** every test passes with no Python runtime or fallback path

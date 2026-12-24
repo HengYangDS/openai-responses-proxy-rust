@@ -1,4 +1,4 @@
-//! Private listener composition, ported from `serving/entrypoint.py`.
+//! Private listener composition.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -55,22 +55,18 @@ fn payload() -> Option<LoadedPayloadIdentity> {
         .and_then(|process| process.as_ref().map(|bootstrap| bootstrap.payload.clone()))
 }
 
-/// Port of `loaded_serving_payload_sha256` (`serving/entrypoint.py:61`).
 pub fn loaded_serving_payload_sha256() -> Option<String> {
     payload().map(|payload| payload.serving_payload_sha256)
 }
 
-/// Port of `release_receipt_sha256` (`serving/entrypoint.py:67`).
 pub fn release_receipt_sha256() -> Option<String> {
     payload().map(|payload| payload.release_receipt_sha256)
 }
 
-/// Port of `payload_manifest_sha256` (`serving/entrypoint.py:73`).
 pub fn payload_manifest_sha256() -> Option<String> {
     payload().map(|payload| payload.manifest_sha256)
 }
 
-/// Port of `release_version` (`serving/entrypoint.py:79`).
 pub fn release_version() -> String {
     payload().map_or_else(|| "0+unknown".to_string(), |payload| payload.release)
 }
@@ -138,7 +134,6 @@ fn handoff_context() -> handoff::Context {
     }
 }
 
-/// Port of `runtime_status` (`serving/entrypoint.py:128`).
 pub fn runtime_status() -> Map<String, Value> {
     let admission = relay_api::snapshot().unwrap_or(Value::Null);
     let runtime_identity = Value::Object(handoff::runtime_identity(&handoff_context()));
@@ -156,7 +151,6 @@ pub fn runtime_status() -> Map<String, Value> {
     }
 }
 
-/// Port of `bootstrap` (`serving/entrypoint.py:36`).
 pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
     let selected = match executable {
         Some(executable) => executable,
@@ -173,7 +167,6 @@ pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
     })
 }
 
-/// Port of `create_server` (`serving/entrypoint.py:140`).
 pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxyServer, String> {
     let address = match address {
         Some(address) => address,
@@ -186,7 +179,6 @@ pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxySer
     ResilientProxyServer::new(address, server_bindings(), true)
 }
 
-/// Port of `run` (`serving/entrypoint.py:149`).
 pub fn run(handoff_child: bool) -> i32 {
     match bootstrap(None) {
         Ok(bootstrap) => {

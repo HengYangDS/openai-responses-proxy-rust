@@ -1,4 +1,4 @@
-//! Journal and installed-state persistence for payload transactions, ported from `records.py`.
+//! Journal and installed-state persistence for payload transactions.
 
 use std::path::{Path, PathBuf};
 
@@ -63,7 +63,6 @@ fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Port of `status` (`records.py:41`).
 pub fn status(ctx: &InstallationContext) -> Result<Option<Value>, String> {
     let root = transaction_root(ctx);
     let journal_path = journal_path(ctx);
@@ -107,7 +106,6 @@ fn journal_invalid() -> String {
     py::install_error("payload transaction journal fields are invalid")
 }
 
-/// Port of `read_journal` (`records.py:64`).
 pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
     let root = transaction_root(ctx);
     if is_symlink(&root) {
@@ -316,7 +314,6 @@ fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
     Ok(result)
 }
 
-/// Port of `removal_files` (`records.py:172`).
 pub fn removal_files(journal: &Value) -> Result<Value, String> {
     Ok(Value::Object(removal_files_value(journal)?))
 }
@@ -335,7 +332,6 @@ pub struct JournalWrite {
     pub snapshot_sha256: Option<String>,
 }
 
-/// Port of `write_journal` (`records.py:201`).
 pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> Result<(), String> {
     let mut journal = Map::new();
     journal.insert(
@@ -369,13 +365,11 @@ pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> Result<(
     store_journal(ctx, &Value::Object(journal))
 }
 
-/// Port of `store_journal` (`records.py:241`).
 pub fn store_journal(ctx: &InstallationContext, journal: &Value) -> Result<(), String> {
     let encoded = digest::canonical_json(journal.clone())?;
     owned_files::write_bytes(&journal_path(ctx), &encoded, 0o600, None)
 }
 
-/// Port of `remove_stale_journal_temporaries` (`records.py:246`).
 pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> Result<(), String> {
     let journal = journal_path(ctx);
     let parent = match journal.parent() {
@@ -389,7 +383,6 @@ pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> Result<(),
     owned_files::remove_stale_temporaries(&parent, &name)
 }
 
-/// Port of `read_installed` (`records.py:256`).
 pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String> {
     let path = installed_path(ctx);
     if !exists_or_symlink(&path) {
@@ -422,7 +415,6 @@ pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String
     Ok(Some(state))
 }
 
-/// Port of `require_version` (`records.py:278`).
 pub fn require_version(state: &Value) -> Result<String, String> {
     let version = py::dict_get(state, "version")?.unwrap_or(Value::Null);
     match version {
@@ -433,7 +425,6 @@ pub fn require_version(state: &Value) -> Result<String, String> {
     }
 }
 
-/// Port of `require_command` (`records.py:286`).
 pub fn require_command(state: &Value) -> Result<String, String> {
     let command = py::dict_get(state, "command")?.unwrap_or(Value::Null);
     match command {

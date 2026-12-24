@@ -1,9 +1,0 @@
-bin.name = "openai-responses-proxy-rust"
-args = ["status", "--json", "--port", "0"]
-env.add.COLUMNS = "80"
-env.add.HOME = "/tmp/orp-record-home/status-json-port-zero"
-env.add.OPENAI_RESPONSES_PROXY_RUST_HOME = "/tmp/orp-record-home/status-json-port-zero/data"
-env.add.OPENAI_RESPONSES_PROXY_RUST_STATE_HOME = "/tmp/orp-record-home/status-json-port-zero/state"
-env.add.PATH = "/usr/bin:/bin"
-status.code = 2
-fs.sandbox = true

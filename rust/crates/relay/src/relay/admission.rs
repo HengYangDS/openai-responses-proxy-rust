@@ -1,4 +1,4 @@
-//! Process-local handler and request-admission counts, ported from `relay/admission.py`.
+//! Process-local handler and request-admission counts.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::{Mutex, MutexGuard};

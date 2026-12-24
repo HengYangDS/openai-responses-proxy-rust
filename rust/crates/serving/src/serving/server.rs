@@ -1,4 +1,4 @@
-//! Loopback HTTP server and route dispatch, ported from `serving/server.py`.
+//! Loopback HTTP server and route dispatch.
 
 use std::collections::HashMap;
 use std::io::BufReader;

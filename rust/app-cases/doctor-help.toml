@@ -1,9 +1,0 @@
-bin.name = "openai-responses-proxy-rust"
-args = ["doctor", "--help"]
-env.add.COLUMNS = "80"
-env.add.HOME = "/tmp/orp-record-home/doctor-help"
-env.add.OPENAI_RESPONSES_PROXY_RUST_HOME = "/tmp/orp-record-home/doctor-help/data"
-env.add.OPENAI_RESPONSES_PROXY_RUST_STATE_HOME = "/tmp/orp-record-home/doctor-help/state"
-env.add.PATH = "/usr/bin:/bin"
-status.code = 0
-fs.sandbox = true

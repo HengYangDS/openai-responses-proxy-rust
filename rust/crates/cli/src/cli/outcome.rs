@@ -1,4 +1,4 @@
-//! Public command outcomes and next-action selection, ported from `cli/outcome.py`.
+//! Public command outcomes and next-action selection.
 
 use std::collections::BTreeSet;
 
@@ -48,7 +48,6 @@ pub fn command_line(arguments: &[&str]) -> String {
     parts.join(" ")
 }
 
-/// Port of `next_action` (`outcome.py:70`).
 pub fn next_action(command: &str, evidence: &Value) -> Result<Option<String>, String> {
     let state = py::dict_get(evidence, "state")?.unwrap_or(Value::Null);
     let state_text = if json::truthy(&state) {
@@ -402,7 +401,6 @@ fn validate_uninstall(evidence: &Map<String, Value>) -> Result<String, String> {
     Err("uninstall result is invalid".into())
 }
 
-/// Port of `admit` (`outcome.py:93`).
 pub fn admit(command: &str, raw: Option<&Value>) -> Result<Success, String> {
     let Some(raw) = raw else {
         return Err("TypeError: public command result is not an object".into());

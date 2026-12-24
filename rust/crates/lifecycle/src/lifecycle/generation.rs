@@ -1,5 +1,4 @@
-//! Immutable payload generations selected from one stable control root, ported from
-//! `generation.py`.
+//! Immutable payload generations selected from one stable control root.
 
 use std::path::{Path, PathBuf};
 
@@ -31,23 +30,19 @@ fn require_name(generation: &str) -> Result<(), String> {
     }
 }
 
-/// Port of `root` (`generation.py:30`).
 pub fn root(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(GENERATIONS_DIRNAME)
 }
 
-/// Port of `path` (`generation.py:35`).
 pub fn path(ctx: &InstallationContext, generation: &str) -> Result<PathBuf, String> {
     require_name(generation)?;
     Ok(root(ctx).join(generation))
 }
 
-/// Port of `selector_path` (`generation.py:41`).
 pub fn selector_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(SELECTOR_FILENAME)
 }
 
-/// Port of `context` (`generation.py:46`).
 pub fn context(ctx: &InstallationContext, generation: &str) -> Result<RuntimeContext, String> {
     let executable = inventory::installed_executable(&path(ctx, generation)?.to_string_lossy());
     Ok(ctx.for_executable(executable))
@@ -75,7 +70,6 @@ fn is_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Port of `read` (`generation.py:53`).
 pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
     let selector = selector_path(ctx);
     if !exists_or_symlink(&selector) {
@@ -106,7 +100,6 @@ pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
     }))
 }
 
-/// Port of `selected_context` (`generation.py:74`).
 pub fn selected_context(ctx: &InstallationContext) -> Result<Option<RuntimeContext>, String> {
     match read(ctx)? {
         None => Ok(None),
@@ -118,7 +111,6 @@ pub fn require_selected_context(ctx: &InstallationContext) -> Result<RuntimeCont
     selected_context(ctx)?.ok_or_else(|| py::install_error(NO_SELECTION))
 }
 
-/// Port of `owned_contexts` (`generation.py:123`).
 pub fn owned_contexts(ctx: &InstallationContext) -> Result<Vec<RuntimeContext>, String> {
     let generations = root(ctx);
     if !exists_or_symlink(&generations) {
@@ -168,7 +160,6 @@ fn require_generation(
     Ok(())
 }
 
-/// Port of `select` (`generation.py:145`).
 pub fn select(
     ctx: &InstallationContext,
     active: &str,
@@ -194,7 +185,6 @@ pub fn select(
     )
 }
 
-/// Port of `clear` (`generation.py:171`).
 pub fn clear(ctx: &InstallationContext) -> Result<(), String> {
     let selector = selector_path(ctx);
     if is_symlink(&selector) {
@@ -225,7 +215,6 @@ fn remaining_from_purge(value: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Port of `remove` (`generation.py:182`).
 pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> Result<(), String> {
     let selection = read(ctx)?;
     if let Some(selection) = &selection
@@ -271,7 +260,6 @@ pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> Res
     Ok(())
 }
 
-/// Port of `disposal_files` (`generation.py:216`).
 pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> Result<Value, String> {
     let mut keep = vec![selection.active.clone()];
     if let Some(predecessor) = &selection.predecessor {
@@ -296,7 +284,6 @@ pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> Resul
     Ok(Value::Object(result))
 }
 
-/// Port of `prune` (`generation.py:229`).
 pub fn prune(
     ctx: &InstallationContext,
     selection: &Selection,

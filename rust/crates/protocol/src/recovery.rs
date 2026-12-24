@@ -14,12 +14,10 @@ mod json;
 
 use serde_json::Value;
 
-/// Port of `retry_disposition` (`src/openai_responses_proxy/protocol/recovery/execution.py:56`).
 pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> Result<String, String> {
     Ok(execution::retry_disposition(code, &err_body))
 }
 
-/// Port of `exhausted_payload` (`src/openai_responses_proxy/protocol/recovery/execution.py:95`).
 pub fn exhausted_payload(attempts: i64) -> Result<Vec<u8>, String> {
     crate::protocol::error_payload(
         "Upstream rejected bounded Responses recovery; retry the turn".to_string(),
@@ -30,7 +28,6 @@ pub fn exhausted_payload(attempts: i64) -> Result<Vec<u8>, String> {
     )
 }
 
-/// Port of `compact_request` (`src/openai_responses_proxy/protocol/recovery/execution.py:105`).
 ///
 /// `input_dependencies` defaults to `None` in the source.
 ///
@@ -44,7 +41,6 @@ pub fn compact_request(
     execution::compact_request(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
-/// Port of `recover_dialogue` (`src/openai_responses_proxy/protocol/recovery/execution.py:169`).
 ///
 /// `input_dependencies` defaults to `None` in the source.
 ///
@@ -58,7 +54,6 @@ pub fn recover_dialogue(
     execution::recover_dialogue(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
-/// Port of `is_exact_validation_error` (`src/openai_responses_proxy/protocol/recovery/input.py:90`).
 pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> Result<bool, String> {
     Ok(execution::is_exact_validation_error(
         status_code,
@@ -66,17 +61,14 @@ pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> Resul
     ))
 }
 
-/// Port of `format_diagnostic` (`src/openai_responses_proxy/protocol/recovery/input.py:128`).
 pub fn format_diagnostic(diagnostic: Value) -> Result<String, String> {
     diagnostic::format_diagnostic(&diagnostic)
 }
 
-/// Port of `diagnose` (`src/openai_responses_proxy/protocol/recovery/input.py:103`).
 pub fn diagnose(raw: Vec<u8>) -> Value {
     input::diagnose(&raw).to_value()
 }
 
-/// Port of `build_recovery` (`src/openai_responses_proxy/protocol/recovery/input.py:141`).
 ///
 /// Returns `(recovery, metrics)` as the bridge encodes the original tuple; the updated
 /// dependencies are available from `input::build_recovery`.

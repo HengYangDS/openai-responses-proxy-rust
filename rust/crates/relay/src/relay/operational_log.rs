@@ -1,4 +1,4 @@
-//! Bounded secret-safe operational logging, ported from `relay/operational_log.py`.
+//! Bounded secret-safe operational logging.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -158,8 +158,8 @@ pub fn log(message: &str) {
 }
 
 fn append_line(path: &PathBuf, payload: &str) -> Result<(), String> {
-    let max_bytes = settings::PROXY_LOG_MAX_BYTES;
-    let backup_count = settings::PROXY_LOG_BACKUP_COUNT;
+    let max_bytes = settings::proxy_log_max_bytes();
+    let backup_count = settings::proxy_log_backup_count();
     let _ =
         crate::runtime::bounded_log::rotate(path, payload.len() as i64, max_bytes, backup_count)?;
     if let Some(parent) = path.parent() {

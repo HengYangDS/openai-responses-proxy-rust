@@ -1,4 +1,4 @@
-//! SSE relay with bounded pre-content recovery, ported from `relay/downstream.py::relay_sse`
+//! SSE relay with bounded pre-content recovery,.
 //! and `relay/sse.py::relay`.
 
 use std::cell::Cell;

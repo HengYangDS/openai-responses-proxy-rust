@@ -1,4 +1,4 @@
-//! Freeze the exact loaded serving payload before listener startup, ported from `serving/identity.py`.
+//! Freeze the exact loaded serving payload before listener startup.
 
 use std::path::{Path, PathBuf};
 
@@ -122,7 +122,6 @@ fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
     Ok(map.get(key).cloned())
 }
 
-/// Port of `runtime_payload_matches` (`serving/identity.py:60`).
 pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> Result<bool, String> {
     for (runtime_field, expected_field) in RUNTIME_PAYLOAD_FIELDS {
         let actual = dict_get(runtime, runtime_field)?.unwrap_or(Value::Null);
@@ -141,12 +140,10 @@ pub fn is_payload_generation_name_text(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Port of `is_payload_generation_name` (`serving/identity.py:135`).
 pub fn is_payload_generation_name(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_payload_generation_name_text(text))
 }
 
-/// Port of `require_payload_generation_name` (`serving/identity.py:140`).
 pub fn require_payload_generation_name(value: &Value) -> Result<String, String> {
     if is_payload_generation_name(value)
         && let Value::String(text) = value
@@ -264,7 +261,6 @@ fn runtime_root(executable: &Path) -> Result<PathBuf, String> {
     Ok(root.to_path_buf())
 }
 
-/// Port of `freeze_loaded_payload` (`serving/identity.py:66`).
 pub fn freeze_loaded_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
     let manifest = read_manifest(&root.join(inventory::MANIFEST_FILENAME)).ok()?;
@@ -293,7 +289,6 @@ fn serving_files(manifest: &Manifest) -> Result<Vec<(String, String)>, String> {
     Ok(files)
 }
 
-/// Port of `committed_payload` (`serving/identity.py:147`).
 pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
     let manifest = read_manifest(&root.join(inventory::MANIFEST_FILENAME)).ok()?;
@@ -302,7 +297,6 @@ pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     identity(&root, &manifest, &aggregate, true).ok()
 }
 
-/// Port of `read_payload_selection` (`serving/identity.py:108`).
 pub fn read_payload_selection(selector: &Path) -> Result<PayloadSelection, String> {
     let invalid = || "ValueError: payload generation selector is invalid".to_string();
     let metadata = match std::fs::symlink_metadata(selector) {
@@ -349,7 +343,6 @@ pub fn read_payload_selection(selector: &Path) -> Result<PayloadSelection, Strin
     })
 }
 
-/// Port of `selected_payload_executable` (`serving/identity.py:86`).
 pub fn selected_payload_executable(executable: &Path) -> Result<PathBuf, String> {
     let loaded = freeze_loaded_payload(executable)
         .ok_or_else(|| "ValueError: loaded payload identity is unavailable".to_string())?;
@@ -395,7 +388,6 @@ pub fn selected_payload_executable(executable: &Path) -> Result<PathBuf, String>
     }
 }
 
-/// Port of `is_earlier_payload_shape` (`serving/identity.py:166`).
 pub fn is_earlier_payload_shape(executable: &Path) -> bool {
     let Ok(root) = runtime_root(executable) else {
         return false;

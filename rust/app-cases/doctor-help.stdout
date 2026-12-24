@@ -1,8 +1,0 @@
-Usage: openai-responses-proxy-rust doctor [OPTIONS]
-
-Diagnose the installed product without mutation.
-
-╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --json      Emit stable JSON for automation.                                 │
-│ --port INT  Loopback listener port. [default: 8792]                          │
-╰──────────────────────────────────────────────────────────────────────────────╯

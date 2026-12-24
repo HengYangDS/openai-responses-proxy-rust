@@ -1,13 +1,11 @@
-//! Product identity helpers, ported from `product_identity.py`.
+//! Product identity helpers.
 
 use super::identity::{DISPLAY_NAME, ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
 
-/// Port of `environment_name` (`product_identity.py:23`).
 pub fn environment_name(suffix: String) -> Result<String, String> {
     Ok(format!("{ENVIRONMENT_PREFIX}_{suffix}"))
 }
 
-/// Port of `native_release_platform` (`product_identity.py:28`).
 pub fn native_release_platform(system: String, machine: String) -> Result<String, String> {
     let platform_id = match (system.as_str(), machine.as_str()) {
         ("Darwin", "arm64") => "macos-arm64",
@@ -26,7 +24,6 @@ pub fn native_release_platform(system: String, machine: String) -> Result<String
     Ok(platform_id.to_string())
 }
 
-/// Port of `release_title` (`product_identity.py:40`).
 pub fn release_title(tag: String) -> Result<String, String> {
     Ok(format!("{DISPLAY_NAME} {tag}"))
 }

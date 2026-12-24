@@ -1,4 +1,4 @@
-//! `bounded_log`: bounded log lines and segment rotation, ported from `bounded_log.py`.
+//! `bounded_log`: bounded log lines and segment rotation.
 //!
 //! `redact` matches the two secret patterns with Python `re` semantics: `(?i)` matches `i`
 //! with `I`, `İ` and `ı`, `k` with `K` and `K`, and `s` with `S` and `ſ`; `\s` is

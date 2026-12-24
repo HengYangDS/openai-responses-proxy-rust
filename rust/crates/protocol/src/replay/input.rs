@@ -416,7 +416,6 @@ fn project_call(
     ))
 }
 
-/// Port of `project_input` (`src/openai_responses_proxy/protocol/replay/input.py:473`).
 pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Result<Value, String> {
     let mut relationships = ToolRelationships::new();
     let mut projected: Vec<Value> = Vec::new();
@@ -427,7 +426,7 @@ pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Resul
             return reject("invalid_item");
         };
         let Some(policy) = classify_input_item(&item) else {
-            return reject("unknown_item_type"); // recorded-literal: verbatim from protocol/replay/input.py
+            return reject("unknown_item_type"); // verbatim from protocol/replay/input.py
         };
         let strategy = policy.projection;
         let projection = match strategy {
