@@ -28,7 +28,6 @@ pub mod identity {
 }
 
 pub mod json_value;
-pub mod loopback;
 pub mod product_identity;
 
 #[cfg(test)]
