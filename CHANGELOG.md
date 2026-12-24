@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Repaired repository paradigm documentation: DR-0001 now uses the canonical decision-record front matter and the decisions index table, and added the projected GitHub Actions verification workflow.
 - Recorded the Linux x86_64 systemd acceptance on an isolated Debian bookworm amd64 host: install 0.1.0, unchanged repeat, invalid asset refusal, upgrade 0.1.1, rollback 0.1.0, reload, `KillMode=control-group` stop/start, and `uninstall --purge` ending at `not_installed` (ADR-031).
 - Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in ADR-030.
@@ -31,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Renamed the product, executable, display name, environment prefix, service identifier, and release namespace from the inherited `openai-responses-proxy` identity to `openai-responses-proxy-rust`. Settings now use the `OPENAI_RESPONSES_PROXY_RUST_` prefix, and this is a breaking change from the first standalone release.
 - Reset the standalone product version from the inherited Python release line `8.0.11` to `0.1.0`; the initial `v8.0.11` release is withdrawn and replaced by `v0.1.0`.
 - Declared the `main` and `dev` branches and `v*` tags as protected refs, and require the documentation registry and Rust layout checks in Proof.

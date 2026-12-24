@@ -10,6 +10,8 @@ A single-binary, pure Rust local compatibility proxy for third-party OpenAI Resp
 
 Download the release archive and its manifest, checksums, signature, and trust anchor for your platform from the [GitHub Releases](https://github.com/HengYangDS/openai-responses-proxy-rust/releases) page. Follow [docs/guides/install.md](docs/guides/install.md) for checksum and signature verification, extraction, PATH setup, and the current native-installer boundary.
 
+Then point a client base URL at its upstream through the listener: `http://127.0.0.1:8792/<scheme>/<authority>/<base path>`. See [docs/guides/client-route.md](docs/guides/client-route.md).
+
 ## Documentation
 
 Start at [docs/README.md](docs/README.md). Architecture, decisions, governance, guides, and reference material live under `docs/`.

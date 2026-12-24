@@ -23,7 +23,7 @@ const ROOT_ENTRY_FILES: [&str; 9] = [
     ".gitignore",
 ];
 
-const REQUIRED_DOCS: [&str; 13] = [
+const REQUIRED_DOCS: [&str; 14] = [
     "docs/README.md",
     "docs/architecture/README.md",
     "docs/architecture/product.md",
@@ -34,6 +34,7 @@ const REQUIRED_DOCS: [&str; 13] = [
     "docs/governance/release-and-change.md",
     "docs/guides/README.md",
     "docs/guides/install.md",
+    "docs/guides/client-route.md",
     "docs/reference/README.md",
     "docs/reference/cli.md",
     "docs/reference/artifacts.md",
