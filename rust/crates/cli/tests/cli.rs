@@ -474,3 +474,46 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     );
     assert!(missing.contains("upstream_route_invalid"), "{missing}");
 }
+
+#[test]
+fn configured_request_body_limit_rejects_oversized_requests() {
+    let base = std::env::temp_dir().join(format!(
+        "openai-responses-proxy-rust-body-limit-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let base = base.canonicalize().unwrap();
+    let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
+    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let (root, _, _) = installed_fixture(&base, port);
+    let config_path = root.join("runtime-config.json");
+    let mut config: BTreeMap<String, Value> =
+        serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+    config.insert("request_body_max_bytes".to_string(), json!(4096));
+    let mut text = serde_json::to_string(&config).unwrap();
+    text.push('\n');
+    std::fs::write(&config_path, text).unwrap();
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
+    let _ = wait_for_health(port, &mut child.0);
+    let authority = format!("127.0.0.1:{upstream_port}");
+    let body = vec![b' '; 5000];
+    let refused = parse_response(&request_raw(
+        port,
+        "POST",
+        &format!("/http/{authority}/v1/responses"),
+        &[("Content-Type", "application/json")],
+        &body,
+    ));
+    stop_upstream.store(true, Ordering::SeqCst);
+    let seen = upstream_thread.join().unwrap();
+    drop(child);
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(refused.status, 413);
+    let text = String::from_utf8_lossy(&refused.body);
+    assert!(text.contains("request_body_rejected"), "{text}");
+    assert!(text.contains("request_body_too_large"), "{text}");
+    assert!(seen.is_empty(), "{seen:?}");
+}
