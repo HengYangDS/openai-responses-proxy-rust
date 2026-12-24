@@ -10,3 +10,4 @@ relations:
 
 - [CLI](cli.md) lists the public command grammar and identity values.
 - [Release artifacts](artifacts.md) defines the archive, manifest, checksum, and signature carriers.
+- [Configuration](configuration.md) lists the environment variables, defaults, ranges, and the installed runtime configuration.
