@@ -1,0 +1,3 @@
+[[runner]]
+forge = "github"
+executables = ["mkdir"]

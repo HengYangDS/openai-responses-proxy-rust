@@ -1,0 +1,11 @@
+schema = "ethos-ci-template-consistency-v1"
+
+[[projection]]
+provider = "github"
+kind = "cue"
+projection = ".github/workflows/ci.yml"
+
+[compiler]
+source = ".config/ci/pipeline.cue"
+common = ".config/ci/verification.cue"
+inputs = { ci = ".config/ci/parameters.toml" }

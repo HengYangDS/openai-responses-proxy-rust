@@ -1,0 +1,11 @@
+name = "verification"
+accepted_branch = "dev"
+release_branch = "main"
+timeout_minutes = 60
+
+[supply]
+mise_version = "2026.12.15"
+checks = { github = [] }
+
+[github]
+runners = ["ubuntu-latest"]

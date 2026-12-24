@@ -1,16 +1,15 @@
 ---
 subject: openai-responses-proxy-rust:decision-0001-product-identity-and-release
 role: decision
+state: canonical
 decision_id: DR-0001
 decision_status: accepted
-state: canonical
+date: 2026-12-23
 relations:
   part_of: README.md
 ---
 
 # DR-0001: Use the Standalone Product Identity and Release Line
-
-- Date: 2026-12-23
 
 ## Context
 
