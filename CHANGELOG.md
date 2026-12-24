@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Fixed
 
+- The upstream default `User-Agent` is now `openai-responses-proxy-rust/<version>`, and native child environments no longer filter `PYTHON*`, `PYINSTALLER_*`, or `_PYI_*` variables or set `PYINSTALLER_RESET_ENVIRONMENT`.
 - The relay now reads its timeouts, buffer limits, log retention, and log path from the validated runtime configuration instead of hard-coded defaults, so configured values take effect.
 - Payload purge can resume after an interrupted deletion instead of refusing a declared file that is already gone.
 - Native process inspection reads the full command line after the pid and uid fields rather than treating the user id as part of the command.

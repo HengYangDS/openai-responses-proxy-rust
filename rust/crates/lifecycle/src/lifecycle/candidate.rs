@@ -23,9 +23,6 @@ fn invalid(message: &str) -> String {
 fn is_runtime_state(name: &str) -> bool {
     let product = format!("{}_", identity::ENVIRONMENT_PREFIX);
     name.starts_with(&product)
-        || name.starts_with("PYTHON")
-        || name.starts_with("PYINSTALLER_")
-        || name.starts_with("_PYI_")
 }
 
 /// Build the secret-free environment for a native child of one installed generation.

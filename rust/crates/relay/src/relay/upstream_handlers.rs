@@ -2,9 +2,14 @@
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_runtime::identity;
+
 use super::encoded;
 
-pub const USER_AGENT: &str = "Python-urllib/3.14"; // User-Agent value sent upstream
+/// The default upstream User-Agent: product slug and version.
+pub fn user_agent() -> String {
+    format!("{}/{}", identity::PRODUCT_SLUG, identity::VERSION)
+}
 
 pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
     let normalized = casefold(name);
@@ -152,7 +157,7 @@ pub fn deadline_opener(deadline: &Value, context: &Value) -> Value {
     let mut attrs = Map::new();
     attrs.insert(
         "addheaders".to_string(),
-        json!([{"$tuple": ["User-agent", USER_AGENT]}]),
+        json!([{"$tuple": ["User-agent", user_agent()]}]),
     );
     attrs.insert("handlers".to_string(), handlers);
     attrs.insert("handle_open".to_string(), Value::Object(handle_open));

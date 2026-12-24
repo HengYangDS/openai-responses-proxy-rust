@@ -19,7 +19,7 @@ use tokio::runtime::Runtime;
 use super::clock;
 use super::encoded;
 use super::upstream::{INCOMPLETE_READ, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
-use super::upstream_handlers::USER_AGENT;
+use super::upstream_handlers::user_agent;
 
 type UpstreamClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Full<Bytes>>;
 
@@ -270,7 +270,7 @@ pub fn open_request(
         builder = builder.header("Host", authority);
     }
     if !has_user_agent {
-        builder = builder.header("User-Agent", USER_AGENT);
+        builder = builder.header("User-Agent", user_agent());
     }
     let expects_body = matches!(method.as_str(), "POST" | "PUT" | "PATCH");
     if !has_content_length && (!body.is_empty() || expects_body) {

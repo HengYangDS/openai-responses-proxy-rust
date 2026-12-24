@@ -19,9 +19,6 @@ use super::{
 fn is_runtime_state(name: &str) -> bool {
     let product = format!("{}_", identity::ENVIRONMENT_PREFIX);
     name.starts_with(&product)
-        || name.starts_with("PYTHON")
-        || name.starts_with("PYINSTALLER_")
-        || name.starts_with("_PYI_")
 }
 
 fn native_process_environment(
@@ -56,7 +53,6 @@ fn native_process_environment(
         "PATH".to_string(),
         std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_string()),
     ));
-    environment.push(("PYINSTALLER_RESET_ENVIRONMENT".to_string(), "1".to_string()));
     environment
 }
 
