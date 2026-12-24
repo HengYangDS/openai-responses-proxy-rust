@@ -1,4 +1,4 @@
-//! The pure Rust port of `src/openai_responses_proxy/relay/`.
+//! Relay engine: upstream exchange, streaming, recovery, and operational logging.
 
 #![forbid(unsafe_code)]
 
@@ -7,11 +7,11 @@ mod admission;
 mod clock;
 mod cooldown;
 mod downstream;
+mod encoded;
 mod exchange;
 mod exchange_recovery;
 mod exchange_retry;
 mod operational_log;
-mod pyobj;
 mod relay_stream;
 mod responses;
 mod responses_exchange;

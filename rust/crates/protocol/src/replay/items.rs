@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-use super::pyval::{DictRef, as_dict, is_nonempty_py_str, py_str_equals, py_str_points};
+use super::values::{DictRef, as_dict, is_nonempty_str, str_equals, string_points};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Strategy {
@@ -169,7 +169,7 @@ fn table_policy(key: &str) -> Option<(&'static str, ItemPolicy)> {
 }
 
 fn policy_for(item_type: &Value) -> Option<(&'static str, ItemPolicy)> {
-    let points = py_str_points(item_type)?;
+    let points = string_points(item_type)?;
     let text: String = points
         .iter()
         .map(|&c| char::from_u32(c).filter(char::is_ascii))
@@ -187,7 +187,7 @@ const DETACHED_DELIVERY_POLICY: ItemPolicy = policy(Strategy::DetachedDelivery, 
 /// `classify_input_item`: the optional message type and standalone delivery shape.
 pub fn classify_input_item(item: &DictRef) -> Option<ItemPolicy> {
     if let Some(item_type) = item.get("type") {
-        if py_str_equals(item_type, "function_call_output") && !item.contains("call_id") {
+        if str_equals(item_type, "function_call_output") && !item.contains("call_id") {
             return Some(DETACHED_DELIVERY_POLICY);
         }
         return classify_item(item_type);
@@ -223,21 +223,18 @@ pub fn current_turn(items: &[Value]) -> Option<CurrentTurn> {
         let Some(dict) = as_dict(item) else {
             continue;
         };
-        if !dict
-            .get("type")
-            .is_some_and(|t| py_str_equals(t, "message"))
-        {
+        if !dict.get("type").is_some_and(|t| str_equals(t, "message")) {
             continue;
         }
         let Some(role) = dict.get("role") else {
             continue;
         };
         let index = index as i64;
-        if py_str_equals(role, "system") {
+        if str_equals(role, "system") {
             latest_system = Some(index);
-        } else if py_str_equals(role, "developer") {
+        } else if str_equals(role, "developer") {
             latest_developer = Some(index);
-        } else if py_str_equals(role, "user") {
+        } else if str_equals(role, "user") {
             latest_user = Some(index);
         }
     }
@@ -304,11 +301,11 @@ pub fn call_argument_fields() -> Value {
 }
 
 fn str_points(value: Option<&Value>) -> Option<Vec<u32>> {
-    value.and_then(py_str_points)
+    value.and_then(string_points)
 }
 
 fn nonempty_points(value: Option<&Value>) -> Option<Vec<u32>> {
-    value.and_then(py_str_points).filter(|p| !p.is_empty())
+    value.and_then(string_points).filter(|p| !p.is_empty())
 }
 
 #[derive(Default)]
@@ -356,7 +353,7 @@ impl ToolRelationships {
             let item_id = nonempty_points(item.get("id"));
             let complete = ["name", "namespace", "output"]
                 .iter()
-                .all(|field| item.get(field).is_some_and(is_nonempty_py_str));
+                .all(|field| item.get(field).is_some_and(is_nonempty_str));
             let Some(item_id) = item_id.filter(|_| complete) else {
                 return "invalid_detached_delivery";
             };
@@ -490,7 +487,7 @@ impl ToolRelationships {
         flags
     }
 
-    /// `input_dependencies` as the bridge encodes the dataclass instance.
+    /// `input_dependencies` in encoded form.
     pub fn input_dependencies(&self) -> Value {
         let mut required: Vec<i64> = self.required.iter().copied().collect();
         required.sort_unstable();

@@ -92,8 +92,8 @@ pub fn dict_get_or_null(value: &Value, key: &str) -> Result<Value, String> {
     Ok(dict_get(value, key)?.unwrap_or(Value::Null))
 }
 
-pub fn py_eq(left: &Value, right: &Value) -> bool {
-    identity::py_eq(left, right)
+pub fn value_eq(left: &Value, right: &Value) -> bool {
+    identity::value_eq(left, right)
 }
 
 pub fn install_error(message: impl Into<String>) -> String {
@@ -119,7 +119,7 @@ pub fn fs_path(path: &Path) -> &Path {
 }
 
 /// `str(Path(value))`: collapses duplicate slashes and `.` segments, drops a trailing slash.
-pub fn py_path_string(path: &Path) -> String {
+pub fn path_string(path: &Path) -> String {
     let text = path.to_string_lossy();
     if text.is_empty() {
         return ".".to_string();

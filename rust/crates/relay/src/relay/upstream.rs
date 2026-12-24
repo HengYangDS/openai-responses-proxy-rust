@@ -8,7 +8,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use serde_json::{Value, json};
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 
 pub const EXCHANGE_DEADLINE: &str =
     "openai_responses_proxy_rust.relay.upstream.ExchangeDeadlineError";
@@ -92,7 +92,7 @@ fn resolver() -> &'static Resolver {
 }
 
 fn gaierror(code: i64, text: &str) -> String {
-    pyobj::error_json(
+    encoded::error_json(
         "socket.gaierror",
         &format!("[Errno {code}] {text}"),
         Some(json!([code, text])),

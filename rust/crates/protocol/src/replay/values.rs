@@ -4,9 +4,9 @@ use serde_json::{Map, Value, json};
 
 mod cmp;
 
-pub use cmp::{dict_eq, json_dumps_compact, py_eq};
+pub use cmp::{dict_eq, json_dumps_compact, value_eq};
 
-/// The keys the bridge writes as markers (see `MARKERS` in `src/pyconv.rs`).
+/// The keys the value encoding uses as markers.
 const MARKERS: &[&str] = &[
     "$bytes",
     "$codepoints",
@@ -52,7 +52,7 @@ impl<'a> DictRef<'a> {
                 let [k, v] = pair.as_array()?.as_slice() else {
                     return None;
                 };
-                if py_str_equals(k, key) { Some(v) } else { None }
+                if str_equals(k, key) { Some(v) } else { None }
             }),
         }
     }
@@ -82,7 +82,7 @@ impl<'a> DictRef<'a> {
             DictRef::Pairs(pairs) => pairs.iter().all(|pair| {
                 pair.as_array()
                     .and_then(|p| p.first())
-                    .is_some_and(|k| allowed.iter().any(|a| py_str_equals(k, a)))
+                    .is_some_and(|k| allowed.iter().any(|a| str_equals(k, a)))
             }),
         }
     }
@@ -152,7 +152,7 @@ pub fn as_list(value: &Value) -> Option<&[Value]> {
 }
 
 /// `{"$object": plain}` when the dict's keys read like a marker, else the plain dict.
-pub fn py_dict(map: Map<String, Value>) -> Value {
+pub fn dict_from_map(map: Map<String, Value>) -> Value {
     let shaped = match map.len() {
         1 => map.keys().all(|k| is_marker(k)),
         2 => {
@@ -171,13 +171,13 @@ pub fn py_dict(map: Map<String, Value>) -> Value {
 /// The encoded form of a dict.
 pub fn dict_value(dict: &DictRef) -> Value {
     match dict {
-        DictRef::Map(map) => py_dict((*map).clone()),
+        DictRef::Map(map) => dict_from_map((*map).clone()),
         DictRef::Pairs(pairs) => json!({"$dict": pairs}),
     }
 }
 
 /// An integer in encoded form: a JSON number inside ±2**53, else `$int`.
-pub fn py_int(value: i128) -> Value {
+pub fn int_value(value: i128) -> Value {
     const BIG: i128 = 1 << 53;
     if (-BIG..=BIG).contains(&value) {
         json!(value)
@@ -206,7 +206,7 @@ fn utf16_units_to_points(units: &[u16]) -> Vec<u32> {
 }
 
 /// The code points of an encoded string, or None when the value is not a string.
-pub fn py_str_points(value: &Value) -> Option<Vec<u32>> {
+pub fn string_points(value: &Value) -> Option<Vec<u32>> {
     match value {
         Value::String(s) => Some(s.chars().map(u32::from).collect()),
         Value::Object(o) if o.len() == 1 => {
@@ -230,20 +230,20 @@ pub fn py_str_points(value: &Value) -> Option<Vec<u32>> {
     }
 }
 
-pub fn is_py_str(value: &Value) -> bool {
-    py_str_points(value).is_some()
+pub fn is_str_value(value: &Value) -> bool {
+    string_points(value).is_some()
 }
 
-pub fn is_nonempty_py_str(value: &Value) -> bool {
-    py_str_points(value).is_some_and(|p| !p.is_empty())
+pub fn is_nonempty_str(value: &Value) -> bool {
+    string_points(value).is_some_and(|p| !p.is_empty())
 }
 
-pub fn py_str_equals(value: &Value, text: &str) -> bool {
-    py_str_points(value).is_some_and(|p| p == text.chars().map(u32::from).collect::<Vec<_>>())
+pub fn str_equals(value: &Value, text: &str) -> bool {
+    string_points(value).is_some_and(|p| p == text.chars().map(u32::from).collect::<Vec<_>>())
 }
 
-/// Encode code points as the bridge's `str`: a plain string, or `$utf16`/`$codepoints` with
-/// lone surrogates, as `py_string_value` in `src/pyconv.rs` writes them.
+/// Encode code points as a tagged string: a plain string, or `$utf16`/`$codepoints` when the
+/// points include lone surrogates.
 pub fn str_to_value(points: &[u32]) -> Value {
     let mut text = String::new();
     for &point in points {
@@ -277,7 +277,7 @@ pub fn isspace_point(c: u32) -> bool {
     char::from_u32(c).is_some_and(char::is_whitespace)
 }
 
-pub fn py_lower(points: &[u32]) -> Vec<u32> {
+pub fn lower_points(points: &[u32]) -> Vec<u32> {
     let mut out = Vec::with_capacity(points.len());
     for &c in points {
         match char::from_u32(c) {
@@ -289,10 +289,10 @@ pub fn py_lower(points: &[u32]) -> Vec<u32> {
 }
 
 pub fn lower_equals(points: &[u32], target: &str) -> bool {
-    py_lower(points) == target.chars().map(u32::from).collect::<Vec<_>>()
+    lower_points(points) == target.chars().map(u32::from).collect::<Vec<_>>()
 }
 
-pub fn py_truthy(value: &Value) -> bool {
+pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(b) => *b,

@@ -70,7 +70,7 @@ pub fn type_name(value: &Value) -> &'static str {
     }
 }
 
-pub fn py_eq(left: &Value, right: &Value) -> bool {
+pub fn value_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(a), Value::Bool(b)) => a == b,
@@ -81,7 +81,7 @@ pub fn py_eq(left: &Value, right: &Value) -> bool {
         (Value::Number(a), Value::Number(b)) => number_eq(a, b),
         (Value::String(a), Value::String(b)) => a == b,
         (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| py_eq(x, y))
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| value_eq(x, y))
         }
         (Value::Object(_), Value::Object(_)) => {
             let Some(a) = digest::object_view(left) else {
@@ -92,7 +92,7 @@ pub fn py_eq(left: &Value, right: &Value) -> bool {
             };
             a.len() == b.len()
                 && a.iter()
-                    .all(|(key, value)| b.get(key).is_some_and(|other| py_eq(value, other)))
+                    .all(|(key, value)| b.get(key).is_some_and(|other| value_eq(value, other)))
         }
         _ => false,
     }
@@ -126,7 +126,7 @@ pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> Result<bool
     for (runtime_field, expected_field) in RUNTIME_PAYLOAD_FIELDS {
         let actual = dict_get(runtime, runtime_field)?.unwrap_or(Value::Null);
         let wanted = dict_get(expected, expected_field)?.unwrap_or(Value::Null);
-        if !py_eq(&actual, &wanted) {
+        if !value_eq(&actual, &wanted) {
             return Ok(false);
         }
     }
@@ -274,7 +274,7 @@ fn serving_files(manifest: &Manifest) -> Result<Vec<(String, String)>, String> {
         .get("schema_version")
         .cloned()
         .unwrap_or(Value::Null);
-    if !py_eq(&schema, &Value::from(inventory::MANIFEST_SCHEMA_VERSION)) {
+    if !value_eq(&schema, &Value::from(inventory::MANIFEST_SCHEMA_VERSION)) {
         return Err("ValueError: installed manifest schema mismatch".to_string());
     }
     let files = digest_mapping(manifest, "files")?;

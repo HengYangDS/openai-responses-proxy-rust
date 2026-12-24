@@ -7,28 +7,34 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_serving::serving::{digest, inventory};
 
 use super::super::{
-    command, context::InstallationContext, generation, owned_files, projection, py, records,
+    command, context::InstallationContext, encoded, generation, owned_files, projection, records,
 };
 
 fn journal_state(journal: &Value) -> Result<String, String> {
-    match py::dict_get(journal, "state")? {
+    match encoded::dict_get(journal, "state")? {
         Some(Value::String(state)) => Ok(state),
-        _ => Err(py::install_error("payload transaction journal is invalid")),
+        _ => Err(encoded::install_error(
+            "payload transaction journal is invalid",
+        )),
     }
 }
 
 fn journal_text(journal: &Value, field: &str) -> Result<String, String> {
-    match py::dict_get(journal, field)? {
+    match encoded::dict_get(journal, field)? {
         Some(Value::String(value)) => Ok(value),
-        _ => Err(py::install_error("payload transaction journal is invalid")),
+        _ => Err(encoded::install_error(
+            "payload transaction journal is invalid",
+        )),
     }
 }
 
 fn journal_optional_text(journal: &Value, field: &str) -> Result<Option<String>, String> {
-    match py::dict_get(journal, field)? {
+    match encoded::dict_get(journal, field)? {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) => Ok(Some(value)),
-        _ => Err(py::install_error("payload transaction journal is invalid")),
+        _ => Err(encoded::install_error(
+            "payload transaction journal is invalid",
+        )),
     }
 }
 
@@ -46,17 +52,17 @@ fn previous_pair(journal: &Value) -> Result<Option<generation::Selection>, Strin
 }
 
 fn exists_or_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path))
+    std::fs::symlink_metadata(encoded::fs_path(path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false)
 }
 
 fn is_dir(path: &Path) -> bool {
-    std::fs::metadata(py::fs_path(path))
+    std::fs::metadata(encoded::fs_path(path))
         .map(|metadata| metadata.is_dir())
         .unwrap_or(false)
 }
@@ -64,7 +70,7 @@ fn is_dir(path: &Path) -> bool {
 fn remaining_after_purge(value: &Value) -> Result<Vec<String>, String> {
     let items = match value.get("$tuple").and_then(Value::as_array) {
         Some(items) => items,
-        None => return Err(py::install_error("payload disposal result is invalid")),
+        None => return Err(encoded::install_error("payload disposal result is invalid")),
     };
     if let Some(first) = items.first().and_then(Value::as_array) {
         return Ok(first
@@ -82,14 +88,14 @@ fn remaining_after_purge(value: &Value) -> Result<Vec<String>, String> {
 
 /// Return whether a reverse transition targets the selected predecessor itself.
 pub fn reuses_retained_generation(journal: &Value) -> Result<bool, String> {
-    let transaction_id = py::dict_get(journal, "transaction_id")?.unwrap_or(Value::Null);
-    let predecessor = py::dict_get(journal, "previous_predecessor")?.unwrap_or(Value::Null);
-    Ok(py::py_eq(&transaction_id, &predecessor))
+    let transaction_id = encoded::dict_get(journal, "transaction_id")?.unwrap_or(Value::Null);
+    let predecessor = encoded::dict_get(journal, "previous_predecessor")?.unwrap_or(Value::Null);
+    Ok(encoded::value_eq(&transaction_id, &predecessor))
 }
 
 fn require_real_directory(root: &Path) -> Result<(), String> {
     if is_symlink(root) || !is_dir(root) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction root is not a real directory",
         ));
     }
@@ -123,13 +129,13 @@ fn remove_transaction_root(
     let remaining = projection::purge_owned_files(&root, &Value::Object(files))?;
     let remaining = remaining_after_purge(&remaining)?;
     if !remaining.is_empty() {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "unknown transaction content remains: {}",
             remaining.join(", ")
         )));
     }
     if exists_or_symlink(&root) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction cleanup did not remove the transaction",
         ));
     }
@@ -166,7 +172,7 @@ fn select_retention(
     journal: &Value,
 ) -> Result<generation::Selection, String> {
     let active = journal_text(journal, "transaction_id")?;
-    let fresh = py::dict_get(journal, "fresh")?.unwrap_or(Value::Bool(false));
+    let fresh = encoded::dict_get(journal, "fresh")?.unwrap_or(Value::Bool(false));
     let previous_generation = journal_optional_text(journal, "previous_generation")?;
     let predecessor = if fresh == Value::Bool(true) || previous_generation.is_none() {
         None
@@ -206,7 +212,7 @@ fn removal_map(journal: &Value) -> Result<Map<String, Value>, String> {
     files
         .as_object()
         .cloned()
-        .ok_or_else(|| py::install_error("payload removal inventory is invalid"))
+        .ok_or_else(|| encoded::install_error("payload removal inventory is invalid"))
 }
 
 /// Persist terminal effects before deleting any recovery input.
@@ -238,7 +244,7 @@ fn remove_candidate_generation(ctx: &InstallationContext, journal: &Value) -> Re
     for (name, expected) in files {
         let stripped = name
             .strip_prefix(&prefix)
-            .ok_or_else(|| py::install_error("payload transaction disposal is invalid"))?;
+            .ok_or_else(|| encoded::install_error("payload transaction disposal is invalid"))?;
         relative.insert(stripped.to_string(), expected);
     }
     generation::remove(ctx, &candidate, &Value::Object(relative))
@@ -273,10 +279,12 @@ pub fn restore_installed_state(ctx: &InstallationContext) -> Result<(), String> 
         let bytes = owned_files::read_bytes(&backup, &root, "installed state backup")?;
         return owned_files::write_bytes(&target, &bytes, 0o600, Some(Path::new(&ctx.install_dir)));
     }
-    match std::fs::remove_file(py::fs_path(&target)) {
+    match std::fs::remove_file(encoded::fs_path(&target)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(_) => Err(py::install_error("installed release state rollback failed")),
+        Err(_) => Err(encoded::install_error(
+            "installed release state rollback failed",
+        )),
     }
 }
 
@@ -296,7 +304,9 @@ pub fn restore_prior_projection(
     let matches_candidate = selection.as_ref() == Some(&selected_candidate);
     let matches_previous = selection.as_ref() == previous;
     if !matches_candidate && !matches_previous {
-        return Err(py::install_error("payload transaction selection changed"));
+        return Err(encoded::install_error(
+            "payload transaction selection changed",
+        ));
     }
     let snapshot = command::read_snapshot(
         &records::transaction_root(ctx).join("rollback"),
@@ -363,25 +373,27 @@ pub fn finish_cleanup(ctx: &InstallationContext, journal: &Value) -> Result<Valu
             let remaining = projection::purge_owned_files(root, &Value::Object(files))?;
             let remaining = remaining_after_purge(&remaining)?;
             if !remaining.is_empty() {
-                return Err(py::install_error(format!(
+                return Err(encoded::install_error(format!(
                     "unknown install content remains: {}",
                     remaining.join(", ")
                 )));
             }
             if is_dir(root) {
-                let empty = std::fs::read_dir(py::fs_path(root))
+                let empty = std::fs::read_dir(encoded::fs_path(root))
                     .map(|mut entries| entries.next().is_none())
                     .unwrap_or(false);
                 if empty {
-                    let _ = std::fs::remove_dir(py::fs_path(root));
+                    let _ = std::fs::remove_dir(encoded::fs_path(root));
                 }
             }
         }
         "finalized" => {
             let selection = generation::read(ctx)?
-                .ok_or_else(|| py::install_error("finalized transaction selection changed"))?;
+                .ok_or_else(|| encoded::install_error("finalized transaction selection changed"))?;
             if selection.active != journal_text(&working, "transaction_id")? {
-                return Err(py::install_error("finalized transaction selection changed"));
+                return Err(encoded::install_error(
+                    "finalized transaction selection changed",
+                ));
             }
             if working.get("files").is_none() {
                 let files = generation::disposal_files(ctx, &selection)?;
@@ -395,25 +407,29 @@ pub fn finish_cleanup(ctx: &InstallationContext, journal: &Value) -> Result<Valu
         }
         "rolled_back" => {
             remove_candidate_generation(ctx, &working)?;
-            let fresh = py::dict_get(&working, "fresh")?.unwrap_or(Value::Bool(false));
+            let fresh = encoded::dict_get(&working, "fresh")?.unwrap_or(Value::Bool(false));
             let install = Path::new(&ctx.install_dir);
             if fresh == Value::Bool(true) && is_dir(install) {
-                let empty = std::fs::read_dir(py::fs_path(install))
+                let empty = std::fs::read_dir(encoded::fs_path(install))
                     .map(|mut entries| entries.next().is_none())
                     .unwrap_or(false);
                 if empty {
-                    let _ = std::fs::remove_dir(py::fs_path(install));
+                    let _ = std::fs::remove_dir(encoded::fs_path(install));
                 }
             }
         }
         "closed" => {}
-        _ => return Err(py::install_error("payload transaction is not terminal")),
+        _ => {
+            return Err(encoded::install_error(
+                "payload transaction is not terminal",
+            ));
+        }
     }
     remove_transaction_root(ctx, journal_snapshot_sha(&working)?.as_deref())?;
-    match std::fs::remove_file(py::fs_path(&records::journal_path(ctx))) {
+    match std::fs::remove_file(encoded::fs_path(&records::journal_path(ctx))) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(_) => return Err(py::install_error("payload transaction cleanup failed")),
+        Err(_) => return Err(encoded::install_error("payload transaction cleanup failed")),
     }
     Ok(json!({
         "transaction_id": journal_text(&working, "transaction_id")?,
@@ -448,7 +464,9 @@ pub fn recover(ctx: &InstallationContext) -> Result<Value, String> {
         }
         "finalized" => close_finalized(ctx, &journal),
         "closed" | "rolled_back" | "purged" => finish_cleanup(ctx, &journal),
-        _ => Err(py::install_error("payload transaction is not recoverable")),
+        _ => Err(encoded::install_error(
+            "payload transaction is not recoverable",
+        )),
     }
 }
 

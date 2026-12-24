@@ -2,15 +2,16 @@
 
 use serde_json::{Map, Value, json};
 
-use super::pyobj;
+use super::encoded;
 
 pub const USER_AGENT: &str = "Python-urllib/3.14"; // User-Agent value sent upstream
 
 pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
-    let normalized = py_casefold(name);
-    for (key, value) in pyobj::dict_items(headers)? {
-        let key_text = pyobj::str_text(&key).ok_or_else(|| pyobj::attr_error(&key, "casefold"))?;
-        if py_casefold(&key_text) == normalized {
+    let normalized = casefold(name);
+    for (key, value) in encoded::dict_items(headers)? {
+        let key_text =
+            encoded::str_text(&key).ok_or_else(|| encoded::attr_error(&key, "casefold"))?;
+        if casefold(&key_text) == normalized {
             return Ok(value);
         }
     }
@@ -18,7 +19,7 @@ pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value,
 }
 
 /// Case folding for the characters whose folding differs from lower-casing.
-fn py_casefold(text: &str) -> String {
+fn casefold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.to_lowercase().chars() {
         match c {

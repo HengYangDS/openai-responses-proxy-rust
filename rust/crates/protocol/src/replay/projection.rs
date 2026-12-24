@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 use super::input::project_input;
-use super::pyval::{DictRef, as_dict, as_list, is_py_str, py_eq, py_str_equals, py_str_points};
+use super::values::{DictRef, as_dict, as_list, is_str_value, str_equals, string_points, value_eq};
 
 const PROVIDER_BINDINGS: [&str; 3] = ["previous_response_id", "conversation", "prompt_cache_key"];
 const ENCRYPTED_INCLUDE: &str = "reasoning.encrypted_content";
@@ -75,13 +75,13 @@ impl ProjectionResult {
             m.omission_markers,
             m.local_image_items,
             m.empty_tool_outputs,
-            py_bool(m.store_normalized),
-            py_bool(m.include_trimmed),
+            bool_text(m.store_normalized),
+            bool_text(m.include_trimmed),
         )
     }
 }
 
-fn py_bool(value: bool) -> &'static str {
+fn bool_text(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
@@ -90,19 +90,19 @@ fn empty_dependencies() -> Value {
 }
 
 fn finite_loads(raw: &[u8]) -> Option<Value> {
-    let chars = crate::protocol::pyjson::decode_json_bytes(raw).ok()?;
-    let parsed = crate::protocol::pyjson::parse_json(&chars).ok()?;
+    let chars = crate::protocol::json::decode_json_bytes(raw).ok()?;
+    let parsed = crate::protocol::json::parse_json(&chars).ok()?;
     if !is_finite(&parsed) {
         return None;
     }
-    Some(crate::protocol::pyencode::encode_value(&parsed))
+    Some(crate::protocol::encode::encode_value(&parsed))
 }
 
-fn is_finite(value: &crate::protocol::pyjson::JVal) -> bool {
+fn is_finite(value: &crate::protocol::json::JVal) -> bool {
     match value {
-        crate::protocol::pyjson::JVal::Float(f) => f.is_finite(),
-        crate::protocol::pyjson::JVal::Array(items) => items.iter().all(is_finite),
-        crate::protocol::pyjson::JVal::Object(entries) => entries.iter().all(|(_, v)| is_finite(v)),
+        crate::protocol::json::JVal::Float(f) => f.is_finite(),
+        crate::protocol::json::JVal::Array(items) => items.iter().all(is_finite),
+        crate::protocol::json::JVal::Object(entries) => entries.iter().all(|(_, v)| is_finite(v)),
         _ => true,
     }
 }
@@ -143,7 +143,7 @@ pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> Pr
                 let [k, v] = pair.as_array()?.as_slice() else {
                     return None;
                 };
-                let key: String = py_str_points(k)?
+                let key: String = string_points(k)?
                     .into_iter()
                     .filter_map(char::from_u32)
                     .collect();
@@ -166,12 +166,12 @@ pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> Pr
         let Some(items) = as_list(&include) else {
             return ProjectionResult::rejected("invalid_include");
         };
-        if !items.iter().all(is_py_str) {
+        if !items.iter().all(is_str_value) {
             return ProjectionResult::rejected("invalid_include");
         }
         let trimmed: Vec<Value> = items
             .iter()
-            .filter(|value| !py_str_equals(value, ENCRYPTED_INCLUDE))
+            .filter(|value| !str_equals(value, ENCRYPTED_INCLUDE))
             .cloned()
             .collect();
         include_trimmed = trimmed.len() != items.len();
@@ -181,8 +181,8 @@ pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> Pr
     let mut metrics = ProjectionMetrics::default();
     let mut input_dependencies = empty_dependencies();
     match candidate.get("input").cloned() {
-        Some(raw_input) if py_str_points(&raw_input).is_some() => {
-            if py_str_points(&raw_input).is_some_and(|points| points.is_empty()) {
+        Some(raw_input) if string_points(&raw_input).is_some() => {
+            if string_points(&raw_input).is_some_and(|points| points.is_empty()) {
                 return ProjectionResult::rejected("empty_input");
             }
         }
@@ -241,7 +241,7 @@ pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> Pr
         || provider_bindings != 0
         || include_trimmed
         || metrics_any
-        || !py_eq(&candidate_value, &payload_value);
+        || !value_eq(&candidate_value, &payload_value);
     if !changed {
         return ProjectionResult {
             body: Some(raw.to_vec()),
@@ -252,7 +252,7 @@ pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> Pr
             input_dependencies,
         };
     }
-    let Ok(encoded) = crate::protocol::pyencode::dumps(&candidate_value, false, false) else {
+    let Ok(encoded) = crate::protocol::encode::dumps(&candidate_value, false, false) else {
         return ProjectionResult::rejected("serialization_failed");
     };
     metrics.provider_bindings = provider_bindings;

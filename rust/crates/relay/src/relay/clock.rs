@@ -3,8 +3,8 @@
 use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// The recorded deadlines were taken from a live process's monotonic clock; this base keeps
-/// those absolute deadline values comparable while staying consistent with `Instant`.
+/// The monotonic base offsets `Instant` so absolute deadline values stay comparable across
+/// the process lifetime.
 pub const MONOTONIC_BASE: f64 = 80_000.0;
 
 pub fn monotonic() -> f64 {

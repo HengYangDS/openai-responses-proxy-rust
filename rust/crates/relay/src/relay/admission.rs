@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 
-use super::pyobj;
+use super::encoded;
 
 const LOOPBACK_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
 const BROWSER_HEADERS: [&str; 4] = [
@@ -141,13 +141,13 @@ pub fn is_local_client(address: &str, headers: &Value) -> Result<bool, String> {
         return Ok(false);
     }
     for name in BROWSER_HEADERS {
-        if pyobj::contains(headers, name)? {
+        if encoded::contains(headers, name)? {
             return Ok(false);
         }
     }
     let host =
-        pyobj::dict_get_opt(headers, "Host")?.unwrap_or_else(|| Value::String(String::new()));
-    let host_text = pyobj::str_text(&host).unwrap_or_else(|| py_display(&host));
+        encoded::dict_get_opt(headers, "Host")?.unwrap_or_else(|| Value::String(String::new()));
+    let host_text = encoded::str_text(&host).unwrap_or_else(|| display_scalar(&host));
     Ok(url_hostname(&host_text)
         .ok()
         .flatten()
@@ -155,14 +155,14 @@ pub fn is_local_client(address: &str, headers: &Value) -> Result<bool, String> {
 }
 
 /// `str(value)` for the few scalar shapes an f-string can carry.
-fn py_display(value: &Value) -> String {
+fn display_scalar(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
         Value::Bool(true) => "True".to_string(),
         Value::Bool(false) => "False".to_string(),
         Value::Number(n) => n.to_string(),
         Value::String(s) => s.clone(),
-        other => pyobj::type_name(other),
+        other => encoded::type_name(other),
     }
 }
 
@@ -175,13 +175,13 @@ pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> Result<V
         };
     }
     let _deadline = super::clock::monotonic() + timeout;
-    let connection = pyobj::get_attr(handler, "connection")?;
-    // Methods of encoded instances are not carried across the bridge; a value without them
-    // fails the same attribute lookup the original makes.
-    let previous = pyobj::get_attr(&connection, "gettimeout")?;
+    let connection = encoded::get_attr(handler, "connection")?;
+    // Methods of encoded instances are not carried in the value; a value without them
+    // fails the same attribute lookup.
+    let previous = encoded::get_attr(&connection, "gettimeout")?;
     let mut body: Vec<u8> = Vec::new();
     let mut remaining_length = length;
-    let reader = pyobj::get_attr(handler, "rfile")?;
+    let reader = encoded::get_attr(handler, "rfile")?;
     let _ = previous;
     while (body.len() as i64) < length {
         let remaining = _deadline - super::clock::monotonic();
@@ -203,7 +203,7 @@ pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> Result<V
 }
 
 fn read1(reader: &Value, want: i64) -> Result<Vec<u8>, String> {
-    // A bridge value cannot carry a live stream; the socket reader itself has no data here.
+    // An encoded value cannot carry a live stream; the socket reader itself has no data here.
     let _ = (reader, want);
-    Err(pyobj::attr_error(reader, "read1"))
+    Err(encoded::attr_error(reader, "read1"))
 }

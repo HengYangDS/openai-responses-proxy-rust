@@ -1,7 +1,7 @@
 //! JSON decoding and encoding over encoded values.
 
-use crate::protocol::pyencode::encode_value;
-use crate::protocol::pyjson::{JVal, decode_json_bytes, parse_json};
+use crate::protocol::encode::encode_value;
+use crate::protocol::json::{JVal, decode_json_bytes, parse_json};
 use serde_json::{Map, Value, json};
 
 fn parse(raw: &[u8]) -> Option<JVal> {
@@ -37,13 +37,13 @@ pub fn dumps(
     value: &Value,
     ensure_ascii: bool,
     allow_nan: bool,
-) -> Result<Vec<u8>, crate::protocol::pyencode::EncodeError> {
-    crate::protocol::pyencode::dumps(value, ensure_ascii, allow_nan)
+) -> Result<Vec<u8>, crate::protocol::encode::EncodeError> {
+    crate::protocol::encode::dumps(value, ensure_ascii, allow_nan)
 }
 
 /// Shortest round-trip digits for a float, with a decimal point or exponent.
-pub fn py_float_repr(f: f64) -> String {
-    crate::protocol::pyencode::py_float_repr(f)
+pub fn float_repr(f: f64) -> String {
+    crate::protocol::encode::float_repr(f)
 }
 
 /// A byte string encoded as the `$bytes` marker.
@@ -53,5 +53,5 @@ pub fn bytes_value(data: &[u8]) -> Value {
 
 /// A dict in encoded form (marker-shaped maps cross under `$object`).
 pub fn dict_value(map: Map<String, Value>) -> Value {
-    crate::replay::pyval::py_dict(map)
+    crate::replay::values::dict_from_map(map)
 }

@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::pyobj;
+use super::encoded;
 
 fn char_escape(c: char) -> String {
     let code = c as u32;
@@ -29,7 +29,7 @@ fn unicode_encode_error(host: &str, start: usize, end: usize, reason: &str) -> S
             end.saturating_sub(1)
         )
     };
-    pyobj::error_json(
+    encoded::error_json(
         "UnicodeEncodeError",
         &message,
         Some(json!(["idna", host, start, end, reason])),

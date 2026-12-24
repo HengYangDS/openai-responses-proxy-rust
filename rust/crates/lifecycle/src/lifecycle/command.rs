@@ -8,8 +8,8 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_runtime::identity;
 use openai_responses_proxy_rust_serving::serving::digest;
 
+use super::encoded;
 use super::owned_files;
-use super::py;
 
 pub const SNAPSHOT_FILENAME: &str = "command.json";
 pub const SNAPSHOT_SCHEMA: i64 = 2;
@@ -49,13 +49,13 @@ fn expand_user(text: &str) -> String {
 }
 
 pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
-    let configured = match py::dict_get(environment, "XDG_BIN_HOME")? {
+    let configured = match encoded::dict_get(environment, "XDG_BIN_HOME")? {
         Some(value) if is_true(&value) => match value {
             Value::String(text) => text,
             other => {
                 return Err(format!(
                     "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-                    py::type_name(&other)
+                    encoded::type_name(&other)
                 ));
             }
         },
@@ -64,7 +64,7 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
     let directory = if !configured.is_empty() {
         let expanded = expand_user(&configured);
         if !expanded.starts_with('/') {
-            return Err(py::install_error("XDG_BIN_HOME must be absolute"));
+            return Err(encoded::install_error("XDG_BIN_HOME must be absolute"));
         }
         PathBuf::from(expanded)
     } else {
@@ -74,7 +74,7 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
 }
 
 pub fn status_without_payload(command_path: &Path) -> Result<Value, String> {
-    let exists = std::fs::symlink_metadata(py::fs_path(command_path)).is_ok();
+    let exists = std::fs::symlink_metadata(encoded::fs_path(command_path)).is_ok();
     let mut map = Map::new();
     map.insert(
         "state".to_string(),
@@ -83,29 +83,29 @@ pub fn status_without_payload(command_path: &Path) -> Result<Value, String> {
     map.insert("kind".to_string(), Value::Null);
     map.insert(
         "path".to_string(),
-        Value::String(py::py_path_string(command_path)),
+        Value::String(encoded::path_string(command_path)),
     );
     Ok(Value::Object(map))
 }
 
 fn lexists(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 fn resolve_loose(path: &Path) -> PathBuf {
-    let text = py::py_path_string(path);
+    let text = encoded::path_string(path);
     let candidate = PathBuf::from(&text);
-    match std::fs::canonicalize(py::fs_path(&candidate)) {
+    match std::fs::canonicalize(encoded::fs_path(&candidate)) {
         Ok(resolved) => resolved,
         Err(_) => {
-            if let Ok(real) = std::fs::read_link(py::fs_path(&candidate)) {
+            if let Ok(real) = std::fs::read_link(encoded::fs_path(&candidate)) {
                 if real.is_absolute() {
                     real
                 } else {
                     candidate.parent().unwrap_or(Path::new(".")).join(real)
                 }
             } else {
-                py::realpath(&candidate)
+                encoded::realpath(&candidate)
             }
         }
     }
@@ -115,7 +115,7 @@ fn classify(command_path: &Path, target: &Path) -> (String, String) {
     if !lexists(command_path) {
         return ("absent".to_string(), String::new());
     }
-    let link = std::fs::symlink_metadata(py::fs_path(command_path))
+    let link = std::fs::symlink_metadata(encoded::fs_path(command_path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false);
     if link && resolve_loose(command_path) == resolve_loose(target) {
@@ -127,28 +127,28 @@ fn classify(command_path: &Path, target: &Path) -> (String, String) {
 pub fn snapshot(command_path: &Path, target: &Path) -> Result<Snapshot, String> {
     let (state, kind) = classify(command_path, target);
     if state == "foreign" {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "command path is occupied by another owner",
         ));
     }
     if state == "absent" {
         return Ok(Snapshot {
             state: "absent".to_string(),
-            path: py::py_path_string(command_path),
-            target: py::py_path_string(target),
+            path: encoded::path_string(command_path),
+            target: encoded::path_string(target),
             kind: String::new(),
             device: 0,
             inode: 0,
         });
     }
-    let metadata = match std::fs::symlink_metadata(py::fs_path(command_path)) {
+    let metadata = match std::fs::symlink_metadata(encoded::fs_path(command_path)) {
         Ok(value) => value,
         Err(error) => return Err(digest::io_error_json(&error, command_path)),
     };
     Ok(Snapshot {
         state: "owned".to_string(),
-        path: py::py_path_string(command_path),
-        target: py::py_path_string(target),
+        path: encoded::path_string(command_path),
+        target: encoded::path_string(target),
         kind,
         device: std::os::unix::fs::MetadataExt::dev(&metadata) as i64,
         inode: std::os::unix::fs::MetadataExt::ino(&metadata) as i64,
@@ -186,21 +186,21 @@ pub fn read_snapshot(root: &Path, expected_sha256: Option<&str>) -> Result<Snaps
         "command snapshot",
         expected_sha256,
     )?;
-    let state = py::dict_get_or_null(&value, "state")?;
-    let path = py::dict_get_or_null(&value, "path")?;
-    let target = py::dict_get_or_null(&value, "target")?;
-    let kind = py::dict_get_or_null(&value, "kind")?;
-    let device = py::dict_get_or_null(&value, "device")?;
-    let inode = py::dict_get_or_null(&value, "inode")?;
-    let invalid = || py::install_error("command snapshot is invalid");
-    let schema = py::dict_get_or_null(&value, "schema_version")?;
+    let state = encoded::dict_get_or_null(&value, "state")?;
+    let path = encoded::dict_get_or_null(&value, "path")?;
+    let target = encoded::dict_get_or_null(&value, "target")?;
+    let kind = encoded::dict_get_or_null(&value, "kind")?;
+    let device = encoded::dict_get_or_null(&value, "device")?;
+    let inode = encoded::dict_get_or_null(&value, "inode")?;
+    let invalid = || encoded::install_error("command snapshot is invalid");
+    let schema = encoded::dict_get_or_null(&value, "schema_version")?;
     let state_text = state.as_str().unwrap_or("");
     let path_text = path.as_str().unwrap_or("");
     let target_text = target.as_str().unwrap_or("");
     let kind_text = kind.as_str().unwrap_or("");
     let device_value = device.as_i64().unwrap_or(0);
     let inode_value = inode.as_i64().unwrap_or(0);
-    if py::py_eq(&schema, &json!(SNAPSHOT_SCHEMA))
+    if encoded::value_eq(&schema, &json!(SNAPSHOT_SCHEMA))
         && matches!(state_text, "absent" | "owned")
         && !path_text.is_empty()
         && path_text.starts_with('/')
@@ -235,12 +235,12 @@ fn matches_snapshot(command_path: &Path, previous: Option<&Snapshot>) -> bool {
         return false;
     };
     if previous.state != "owned"
-        || py_path_compare(&previous.path) != py::py_path_string(command_path)
+        || path_compare(&previous.path) != encoded::path_string(command_path)
         || !lexists(command_path)
     {
         return false;
     }
-    let Ok(metadata) = std::fs::symlink_metadata(py::fs_path(command_path)) else {
+    let Ok(metadata) = std::fs::symlink_metadata(encoded::fs_path(command_path)) else {
         return false;
     };
     let (state, kind) = classify(command_path, Path::new(&previous.target));
@@ -250,25 +250,25 @@ fn matches_snapshot(command_path: &Path, previous: Option<&Snapshot>) -> bool {
         && kind == previous.kind
 }
 
-fn py_path_compare(text: &str) -> String {
-    py::py_path_string(Path::new(text))
+fn path_compare(text: &str) -> String {
+    encoded::path_string(Path::new(text))
 }
 
 fn remove_snapshot(command_path: &Path, previous: &Snapshot) -> Result<(), String> {
     if !matches_snapshot(command_path, Some(previous)) {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
-    std::fs::remove_file(py::fs_path(command_path))
-        .map_err(|_| py::install_error("native command removal failed"))
+    std::fs::remove_file(encoded::fs_path(command_path))
+        .map_err(|_| encoded::install_error("native command removal failed"))
 }
 
 fn discard_temporary(temporary: &Path) {
-    let _ = std::fs::remove_file(py::fs_path(temporary));
+    let _ = std::fs::remove_file(encoded::fs_path(temporary));
 }
 
 fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
     if previous.kind != "symlink" {
-        return Err(py::install_error("command snapshot kind is invalid"));
+        return Err(encoded::install_error("command snapshot kind is invalid"));
     }
     let parent = command_path.parent().unwrap_or(Path::new("."));
     let name = command_path
@@ -278,15 +278,15 @@ fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> 
     let temporary = parent.join(format!(
         ".{name}.tmp-{}-{}",
         std::process::id(),
-        py::uuid_hex32()
+        encoded::uuid_hex32()
     ));
     let result = (|| -> Result<(), String> {
-        std::fs::create_dir_all(py::fs_path(parent))
-            .map_err(|_| py::install_error("native command restoration failed"))?;
-        symlink(target, py::fs_path(&temporary))
-            .map_err(|_| py::install_error("native command restoration failed"))?;
-        std::fs::rename(py::fs_path(&temporary), py::fs_path(command_path))
-            .map_err(|_| py::install_error("native command restoration failed"))?;
+        std::fs::create_dir_all(encoded::fs_path(parent))
+            .map_err(|_| encoded::install_error("native command restoration failed"))?;
+        symlink(target, encoded::fs_path(&temporary))
+            .map_err(|_| encoded::install_error("native command restoration failed"))?;
+        std::fs::rename(encoded::fs_path(&temporary), encoded::fs_path(command_path))
+            .map_err(|_| encoded::install_error("native command restoration failed"))?;
         Ok(())
     })();
     discard_temporary(&temporary);
@@ -298,19 +298,19 @@ pub fn project(
     target: &Path,
     previous: Option<&Snapshot>,
 ) -> Result<(), String> {
-    let target_meta = std::fs::symlink_metadata(py::fs_path(target));
+    let target_meta = std::fs::symlink_metadata(encoded::fs_path(target));
     let target_ok = target_meta
         .as_ref()
         .map(|metadata| metadata.file_type().is_file())
         .unwrap_or(false);
     if !target_ok {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed command target is not a regular file",
         ));
     }
     let (state, _kind) = classify(command_path, target);
     if state == "foreign" && !matches_snapshot(command_path, previous) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "command path is occupied by another owner",
         ));
     }
@@ -318,7 +318,7 @@ pub fn project(
         .map(|value| PathBuf::from(&value.path))
         .unwrap_or_else(|| command_path.to_path_buf());
     let owned_previous = previous.filter(|value| {
-        py::py_path_string(&previous_path) != py::py_path_string(command_path)
+        encoded::path_string(&previous_path) != encoded::path_string(command_path)
             && value.state == "owned"
     });
     if state == "owned" {
@@ -337,21 +337,21 @@ pub fn project(
         .join(format!(
             ".{name}.tmp-{}-{}",
             std::process::id(),
-            py::uuid_hex32()
+            encoded::uuid_hex32()
         ));
     let mut removed_previous = false;
     let result = (|| -> Result<(), String> {
         if let Some(parent) = command_path.parent() {
-            std::fs::create_dir_all(py::fs_path(parent))
+            std::fs::create_dir_all(encoded::fs_path(parent))
                 .map_err(|error| digest::io_error_json(&error, parent))?;
         }
-        symlink(target, py::fs_path(&temporary))
+        symlink(target, encoded::fs_path(&temporary))
             .map_err(|error| digest::io_error_json(&error, &temporary))?;
         if let Some(owned) = owned_previous {
             remove_snapshot(&previous_path, owned)?;
             removed_previous = true;
         }
-        std::fs::rename(py::fs_path(&temporary), py::fs_path(command_path))
+        std::fs::rename(encoded::fs_path(&temporary), encoded::fs_path(command_path))
             .map_err(|error| digest::io_error_json(&error, command_path))?;
         Ok(())
     })();
@@ -362,16 +362,16 @@ pub fn project(
             && let Err(restore_error) =
                 restore_snapshot(&previous_path, Path::new(&owned.target), owned)
         {
-            return Err(py::install_error(format!(
+            return Err(encoded::install_error(format!(
                 "native command projection failed: {detail}; restoring the previous command link also failed: {restore_error}"
             )));
         }
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "native command projection failed: {detail}"
         )));
     }
     if classify(command_path, target).0 != "owned" {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native command projection ownership is unproved",
         ));
     }
@@ -385,7 +385,7 @@ pub fn require_detachable(
 ) -> Result<String, String> {
     let (state, _kind) = classify(command_path, target);
     if state == "foreign" && !matches_snapshot(command_path, Some(previous)) {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
     Ok(state)
 }
@@ -394,8 +394,8 @@ pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> Result
     if require_detachable(command_path, target, previous)? == "absent" {
         return Ok(());
     }
-    std::fs::remove_file(py::fs_path(command_path))
-        .map_err(|_| py::install_error("native command removal failed"))
+    std::fs::remove_file(encoded::fs_path(command_path))
+        .map_err(|_| encoded::install_error("native command removal failed"))
 }
 
 pub fn require_restorable(
@@ -408,7 +408,7 @@ pub fn require_restorable(
         return Ok(());
     }
     if classify(command_path, target).0 == "foreign" {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
     Ok(())
 }
@@ -421,11 +421,11 @@ pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> Resul
     }
     let (state, _kind) = classify(command_path, target);
     if state == "foreign" {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
     if state == "owned" {
-        std::fs::remove_file(py::fs_path(command_path))
-            .map_err(|_| py::install_error("native command restoration failed"))?;
+        std::fs::remove_file(encoded::fs_path(command_path))
+            .map_err(|_| encoded::install_error("native command restoration failed"))?;
     }
     if previous.state == "owned" {
         restore_snapshot(previous_path, Path::new(&previous.target), previous)?;
@@ -439,10 +439,10 @@ pub fn remove(command_path: &Path, target: &Path) -> Result<bool, String> {
         return Ok(false);
     }
     if state == "foreign" {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
-    std::fs::remove_file(py::fs_path(command_path))
-        .map_err(|_| py::install_error("native command removal failed"))?;
+    std::fs::remove_file(encoded::fs_path(command_path))
+        .map_err(|_| encoded::install_error("native command removal failed"))?;
     Ok(true)
 }
 
@@ -460,14 +460,14 @@ pub fn status(command_path: &Path, target: &Path) -> Result<Value, String> {
     );
     map.insert(
         "path".to_string(),
-        Value::String(py::py_path_string(command_path)),
+        Value::String(encoded::path_string(command_path)),
     );
     Ok(Value::Object(map))
 }
 
 pub fn require_absent(command_path: &Path) -> Result<(), String> {
     if lexists(command_path) {
-        return Err(py::install_error("command path changed ownership"));
+        return Err(encoded::install_error("command path changed ownership"));
     }
     Ok(())
 }

@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_runtime::identity;
 use openai_responses_proxy_rust_serving::serving::{digest, inventory};
 
-use super::{py, system_tools};
+use super::{encoded, system_tools};
 
 mod archive;
 use self::archive::{parse_archive_name, parse_checksums, parse_tar};
@@ -79,7 +79,7 @@ fn verify_signature(checksums: &[u8], signature: &Path, anchor: &[u8]) -> Result
         "{}-admit-{}-{}",
         identity::PRODUCT_SLUG,
         std::process::id(),
-        py::uuid_hex32()
+        encoded::uuid_hex32()
     ));
     std::fs::create_dir(&directory)
         .map_err(|_| install_error("release trust anchor is unavailable"))?;
@@ -161,7 +161,7 @@ fn manifest_document(
             .all(|field| document.contains_key(*field));
     let archive_name = format!("{}-{version}-{platform}.tar.gz", identity::PRODUCT_SLUG);
     let consistent = fields_ok
-        && py::py_eq(
+        && encoded::value_eq(
             document.get("schema_version").unwrap_or(&Value::Null),
             &json!(1),
         )

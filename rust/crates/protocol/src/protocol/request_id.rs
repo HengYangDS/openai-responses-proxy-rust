@@ -1,6 +1,6 @@
 //! Request-id search over encoded strings; value views come from the replay module.
 
-pub(super) use crate::replay::pyval::{DictRef, as_dict, py_str_points};
+pub(super) use crate::replay::values::{DictRef, as_dict, string_points};
 
 fn is_hex(c: u32) -> bool {
     matches!(c, 0x30..=0x39 | 0x41..=0x46 | 0x61..=0x66)

@@ -1,4 +1,4 @@
-//! Exact public help frames, matching the original cyclopts/rich layout.
+//! Public help frames in the fixed boxed layout.
 
 use openai_responses_proxy_rust_runtime::identity;
 

@@ -3,13 +3,13 @@
 use serde_json::{Value, json};
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
 use super::upstream_client;
 use super::upstream_handlers::deadline_opener;
 
 fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
-    let handle = pyobj::get_attr(response, "fp")?;
+    let handle = encoded::get_attr(response, "fp")?;
     if handle.is_null() {
         return Ok(());
     }
@@ -25,7 +25,7 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
         let mut current = handle.clone();
         let mut missing = false;
         for attribute in path {
-            match pyobj::get_attr(&current, attribute) {
+            match encoded::get_attr(&current, attribute) {
                 Ok(next) => current = next,
                 Err(_) => {
                     missing = true;
@@ -36,7 +36,7 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
         if missing || current.is_null() {
             continue;
         }
-        if pyobj::is_instance(&current) && pyobj::has_attr(&current, "settimeout") {
+        if encoded::is_instance(&current) && encoded::has_attr(&current, "settimeout") {
             let _ = timeout;
             return Ok(());
         }
@@ -47,11 +47,11 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
 }
 
 fn read1_from(response: &Value, max_bytes: i64) -> Result<Vec<u8>, String> {
-    let read1 = pyobj::get_attr(response, "read1")?;
+    let read1 = encoded::get_attr(response, "read1")?;
     let _ = max_bytes;
     Err(format!(
         "TypeError: '{}' object is not callable",
-        pyobj::type_name(&read1)
+        encoded::type_name(&read1)
     ))
 }
 
@@ -113,7 +113,7 @@ pub fn close_quietly(response: &Value) {
         upstream_client::close(response);
         return;
     }
-    let _ = pyobj::get_attr(response, "close");
+    let _ = encoded::get_attr(response, "close");
 }
 
 pub fn http_error_response(error: &str) -> Option<Value> {
@@ -189,26 +189,26 @@ pub fn urlopen_direct(
     deadline: Option<f64>,
 ) -> Result<Value, String> {
     let _opener = deadline.map(|value| deadline_opener(&json!(value), &Value::Null));
-    if pyobj::is_str(request) {
-        let url = pyobj::str_text(request).unwrap_or_default();
+    if encoded::is_str(request) {
+        let url = encoded::str_text(request).unwrap_or_default();
         return open_url(&url, timeout);
     }
     let mut req = request.clone();
-    pyobj::set_attr(&mut req, "timeout", json!(timeout))?;
-    let protocol_value = pyobj::get_attr(&req, "type")?;
-    let protocol = pyobj::str_text(&protocol_value).ok_or_else(|| {
+    encoded::set_attr(&mut req, "timeout", json!(timeout))?;
+    let protocol_value = encoded::get_attr(&req, "type")?;
+    let protocol = encoded::str_text(&protocol_value).ok_or_else(|| {
         format!(
             "AttributeError: '{}' object has no attribute 'lower'",
-            pyobj::type_name(&protocol_value)
+            encoded::type_name(&protocol_value)
         )
     })?;
-    let host_value = pyobj::get_attr(&req, "host").ok();
-    let host = host_value.as_ref().and_then(pyobj::str_text);
+    let host_value = encoded::get_attr(&req, "host").ok();
+    let host = host_value.as_ref().and_then(encoded::str_text);
     open_request_protocol(&protocol, host.as_deref(), timeout)
 }
 
 fn url_error(reason: &str) -> String {
-    pyobj::error_json(
+    encoded::error_json(
         "urllib.error.URLError",
         &format!("<urlopen error {reason}>"),
         Some(json!([reason])),

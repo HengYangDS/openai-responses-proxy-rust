@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use openai_responses_proxy_rust_lifecycle::lifecycle::{context, deployment, native, py, records};
+use openai_responses_proxy_rust_lifecycle::lifecycle::{
+    context, deployment, encoded, native, records,
+};
 use openai_responses_proxy_rust_runtime::{config, identity};
 use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
@@ -86,11 +88,11 @@ fn lifecycle_failure(error: String) -> CommandError {
 }
 
 fn lexists(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path))
+    std::fs::symlink_metadata(encoded::fs_path(path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false)
 }
@@ -118,7 +120,7 @@ impl Drop for LifecycleLock {
 
 fn acquire_lock(ctx: &context::InstallationContext) -> Result<LifecycleLock, CommandError> {
     let directory = Path::new(&ctx.log_dir);
-    std::fs::create_dir_all(py::fs_path(directory))
+    std::fs::create_dir_all(encoded::fs_path(directory))
         .map_err(|_| CommandError::lifecycle("lifecycle mutation lock is unavailable"))?;
     let path = directory.join("lifecycle.lock");
     let file = OpenOptions::new()
@@ -126,7 +128,7 @@ fn acquire_lock(ctx: &context::InstallationContext) -> Result<LifecycleLock, Com
         .write(true)
         .create(true)
         .truncate(false)
-        .open(py::fs_path(&path))
+        .open(encoded::fs_path(&path))
         .map_err(|_| CommandError::lifecycle("lifecycle mutation lock is unavailable"))?;
     match file.try_lock() {
         Ok(()) => Ok(LifecycleLock { file }),

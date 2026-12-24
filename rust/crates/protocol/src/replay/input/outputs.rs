@@ -6,9 +6,9 @@ use super::super::content::{
     is_empty_text_content, project_assistant_text, project_input_content, reject,
 };
 use super::super::items::ToolRelationships;
-use super::super::pyval::{
-    DictRef, as_dict, as_list, dict_value, is_nonempty_py_str, is_py_str, json_dumps_compact,
-    py_str_equals, str_to_value,
+use super::super::values::{
+    DictRef, as_dict, as_list, dict_value, is_nonempty_str, is_str_value, json_dumps_compact,
+    str_equals, str_to_value,
 };
 use super::{
     EMPTY_TOOL_OUTPUT_MARKER, FUNCTION_OUTPUT_FIELDS, ItemMetrics, LOCAL_SHELL_ACTION_FIELDS,
@@ -62,14 +62,14 @@ pub(super) fn drop_local_tool_call(
         return reject("invalid_local_shell_call");
     }
     if !action.keys_within(LOCAL_SHELL_ACTION_FIELDS)
-        || !action.get("type").is_some_and(|t| py_str_equals(t, "exec"))
+        || !action.get("type").is_some_and(|t| str_equals(t, "exec"))
     {
         return reject("invalid_local_shell_call");
     }
     let commands_ok = action
         .get("command")
         .and_then(as_list)
-        .is_some_and(|list| !list.is_empty() && list.iter().all(is_nonempty_py_str));
+        .is_some_and(|list| !list.is_empty() && list.iter().all(is_nonempty_str));
     if !commands_ok {
         return reject("invalid_local_shell_call");
     }
@@ -80,7 +80,7 @@ pub(super) fn drop_local_tool_call(
     }
     for field in ["working_directory", "user"] {
         if let Some(value) = action.get(field).filter(|v| !v.is_null())
-            && !is_py_str(value)
+            && !is_str_value(value)
         {
             return reject("invalid_local_shell_call");
         }
@@ -89,7 +89,7 @@ pub(super) fn drop_local_tool_call(
         let valid = as_dict(env).is_some_and(|d| {
             d.entries()
                 .iter()
-                .all(|(k, v)| is_py_str(k) && is_py_str(v))
+                .all(|(k, v)| is_str_value(k) && is_str_value(v))
         });
         if !valid {
             return reject("invalid_local_shell_call");
@@ -115,7 +115,7 @@ pub(super) fn project_output(
     relationships: &mut ToolRelationships,
 ) -> Result<(Value, ItemMetrics), String> {
     let item_type = item.get("type").cloned().unwrap_or(Value::Null);
-    let is_function = py_str_equals(&item_type, "function_call_output");
+    let is_function = str_equals(&item_type, "function_call_output");
     let allowed = if is_function {
         FUNCTION_OUTPUT_FIELDS
     } else {
@@ -138,17 +138,13 @@ pub(super) fn project_output(
     }
     let raw_output = item.get("output");
     let has_root = item.contains("encrypted_content");
-    if has_root
-        && !item
-            .get("encrypted_content")
-            .is_some_and(is_nonempty_py_str)
-    {
+    if has_root && !item.get("encrypted_content").is_some_and(is_nonempty_str) {
         return reject("invalid_encrypted_content");
     }
     let root_ciphertext = i64::from(has_root);
     let empty_tool_outputs = i128::from(
         !has_root
-            && (raw_output.is_some_and(|v| py_str_equals(v, ""))
+            && (raw_output.is_some_and(|v| str_equals(v, ""))
                 || raw_output.is_some_and(is_empty_text_content)),
     );
     let (output, changed, encrypted, markers, local_images) = if empty_tool_outputs != 0 {
@@ -244,8 +240,8 @@ pub(super) fn project_tool_catalog(item: &DictRef) -> Result<(Value, ItemMetrics
         list.iter()
             .all(|tool| as_dict(tool).is_some_and(|d| !d.is_empty()))
     });
-    let id_ok = !item.contains("id") || item.get("id").is_some_and(is_nonempty_py_str);
-    if !role.is_some_and(is_nonempty_py_str) || !tools_ok || !id_ok {
+    let id_ok = !item.contains("id") || item.get("id").is_some_and(is_nonempty_str);
+    if !role.is_some_and(is_nonempty_str) || !tools_ok || !id_ok {
         return reject("invalid_additional_tools");
     }
     Ok((dict_value(item), ItemMetrics::new(false, 0, 0, 0, 0)))

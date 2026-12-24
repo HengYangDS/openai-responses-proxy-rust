@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 use super::upstream::{INCOMPLETE_READ, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
 use super::upstream_handlers::USER_AGENT;
 
@@ -90,7 +90,7 @@ fn client() -> Result<&'static ClientState, String> {
 }
 
 fn url_error(reason: &str) -> String {
-    pyobj::error_json(
+    encoded::error_json(
         "urllib.error.URLError",
         &format!("<urlopen error {reason}>"),
         Some(json!([reason])),
@@ -169,8 +169,8 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
     })
 }
 
-fn py_text(value: &Value) -> Option<String> {
-    pyobj::str_text(value).or_else(|| match value {
+fn scalar_text(value: &Value) -> Option<String> {
+    encoded::str_text(value).or_else(|| match value {
         Value::Number(number) => Some(number.to_string()),
         Value::Bool(true) => Some("True".to_string()),
         Value::Bool(false) => Some("False".to_string()),
@@ -183,9 +183,10 @@ fn request_headers(headers: &Value) -> Result<Vec<(String, String)>, String> {
         return Ok(Vec::new());
     }
     let mut out = Vec::new();
-    for (key, value) in pyobj::dict_items(headers)? {
-        let name = pyobj::str_text(&key).ok_or_else(|| pyobj::attr_error(&key, "capitalize"))?;
-        let value = py_text(&value).unwrap_or_default();
+    for (key, value) in encoded::dict_items(headers)? {
+        let name =
+            encoded::str_text(&key).ok_or_else(|| encoded::attr_error(&key, "capitalize"))?;
+        let value = scalar_text(&value).unwrap_or_default();
         out.push((name, value));
     }
     Ok(out)
@@ -204,8 +205,8 @@ fn response_value(id: u64, status: i64, headers: Value) -> Value {
 }
 
 fn response_id(response: &Value) -> Option<u64> {
-    let value = pyobj::get_attr(response, "$rust_response").ok()?;
-    u64::try_from(pyobj::py_int(&value)?).ok()
+    let value = encoded::get_attr(response, "$rust_response").ok()?;
+    u64::try_from(encoded::as_int(&value)?).ok()
 }
 
 pub fn is_rust_response(response: &Value) -> bool {

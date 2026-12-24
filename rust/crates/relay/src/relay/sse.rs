@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 use super::settings;
 use super::{operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
@@ -171,7 +171,7 @@ impl StreamState {
         let event_type = payload
             .as_object()
             .and_then(|map| map.get("type"))
-            .and_then(pyobj::str_text)
+            .and_then(encoded::str_text)
             .unwrap_or_default();
         self.last_event_type = live_response::event_type_label(Value::String(event_type.clone()))?;
         if TERMINALS.contains(&event_type.as_str()) {
@@ -197,11 +197,11 @@ impl StreamState {
             if let Some(parts) = parts {
                 self.failure_code = parts
                     .first()
-                    .and_then(pyobj::str_text)
+                    .and_then(encoded::str_text)
                     .unwrap_or_else(|| "unknown".to_string());
                 self.upstream_request_id = parts
                     .get(1)
-                    .and_then(pyobj::str_text)
+                    .and_then(encoded::str_text)
                     .unwrap_or_else(|| "none".to_string());
             }
         }
@@ -214,7 +214,7 @@ impl StreamState {
             && self.failure_code == "server_error"
             && response_body.as_ref().is_some_and(|body| {
                 body.as_object()
-                    .is_some_and(|map| !pyobj::py_truthy(map.get("output").unwrap_or(&Value::Null)))
+                    .is_some_and(|map| !encoded::truthy(map.get("output").unwrap_or(&Value::Null)))
             });
         let hold = payload.is_null()
             || HELD_TYPES.contains(&event_type.as_str())
@@ -378,7 +378,7 @@ pub fn record_stream_failure(
         operational_log::log(&format!(
             "req={request_id} event=sse_upstream_failed code={code} upstream_request_id={} committed={} attempt={attempt} path={}",
             result.upstream_request_id,
-            super::exchange::py_bool_str(result.wrote_downstream),
+            super::exchange::bool_text(result.wrote_downstream),
             operational_log::safe_request_path(path),
         ));
     }

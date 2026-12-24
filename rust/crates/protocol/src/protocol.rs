@@ -9,13 +9,13 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
-pub mod pyencode;
-pub mod pyjson;
-mod pyval;
+pub mod encode;
+pub mod json;
+mod request_id;
 
-use pyencode::encode_value;
-use pyjson::{JVal, decode_json_bytes, parse_json};
-use pyval::{as_dict, find_request_id, py_str_points};
+use encode::encode_value;
+use json::{JVal, decode_json_bytes, parse_json};
+use request_id::{as_dict, find_request_id, string_points};
 
 const INVALID_EVENT: &str = "openai_responses_proxy_rust.protocol.response.ResponseValidationError: invalid_responses_event";
 const INVALID_BODY: &str = "ValueError: invalid_responses_success_body";
@@ -150,7 +150,7 @@ pub fn failure_diagnostic(error: Value) -> Result<Value, String> {
     };
     let request_id = dict
         .get("message")
-        .and_then(py_str_points)
+        .and_then(string_points)
         .and_then(|mut points| {
             points.truncate(2048);
             find_request_id(&points)
@@ -176,7 +176,7 @@ pub fn stream_error_code(event: Value) -> Result<String, String> {
     {
         code = nested.get("code");
     }
-    let Some(points) = code.and_then(py_str_points) else {
+    let Some(points) = code.and_then(string_points) else {
         return Ok("unknown".to_string());
     };
     if !token_matches(&points, 0) {
@@ -186,7 +186,7 @@ pub fn stream_error_code(event: Value) -> Result<String, String> {
 }
 
 pub fn event_type_label(event_type: Value) -> Result<String, String> {
-    let Some(points) = py_str_points(&event_type) else {
+    let Some(points) = string_points(&event_type) else {
         return Ok("untyped".to_string());
     };
     if points.is_empty() {

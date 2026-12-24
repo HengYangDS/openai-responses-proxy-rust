@@ -4,30 +4,30 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::super::{context::InstallationContext, py, records};
+use super::super::{context::InstallationContext, encoded, records};
 
 pub(super) fn install_error(message: impl Into<String>) -> String {
     message.into()
 }
 
 pub(super) fn exists_or_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 pub(super) fn empty_or_absent_control_root(root: &Path) -> Result<bool, String> {
     if !exists_or_symlink(root) {
         return Ok(true);
     }
-    let linked = std::fs::symlink_metadata(py::fs_path(root))
+    let linked = std::fs::symlink_metadata(encoded::fs_path(root))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false);
-    let directory = std::fs::metadata(py::fs_path(root))
+    let directory = std::fs::metadata(encoded::fs_path(root))
         .map(|metadata| metadata.is_dir())
         .unwrap_or(false);
     if linked || !directory {
         return Ok(false);
     }
-    Ok(std::fs::read_dir(py::fs_path(root))
+    Ok(std::fs::read_dir(encoded::fs_path(root))
         .map_err(|_| install_error("installed payload root is unreadable"))?
         .next()
         .is_none())

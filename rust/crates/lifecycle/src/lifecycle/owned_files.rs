@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use openai_responses_proxy_rust_serving::serving::inventory;
 
-use super::py;
+use super::encoded;
 
 mod io;
 use self::io::{is_dir, is_symlink, lexists, relative_to_text};
@@ -23,12 +23,12 @@ pub const OWNED_PAYLOAD_METADATA: [&str; 3] = [
 
 pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> {
     let Value::String(text) = value else {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{label} path must be a non-empty string"
         )));
     };
     if text.is_empty() {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{label} path must be a non-empty string"
         )));
     }
@@ -37,7 +37,7 @@ pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> 
     if text.starts_with('/')
         || has_windows_drive
         || text.starts_with("//")
-        || relative_to_text(Path::new("."), text) != py::py_path_string(Path::new(text))
+        || relative_to_text(Path::new("."), text) != encoded::path_string(Path::new(text))
         || text.ends_with('/')
         || text.contains('\\')
         || text.contains('\0')
@@ -45,15 +45,15 @@ pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> 
             .split('/')
             .any(|part| part.is_empty() || part == "." || part == "..")
     {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{label} path is not canonical: {}",
-            py_repr(text)
+            repr_text(text)
         )));
     }
     Ok(text.clone())
 }
 
-fn py_repr(text: &str) -> String {
+fn repr_text(text: &str) -> String {
     if text.contains('\'') && !text.contains('"') {
         format!("\"{text}\"")
     } else {
@@ -62,14 +62,14 @@ fn py_repr(text: &str) -> String {
 }
 
 pub fn declared_files(manifest: &Value) -> Result<Value, String> {
-    let files = py::dict_get(manifest, "files")?.unwrap_or(Value::Null);
-    let Some(map) = py::dict_view(&files) else {
-        return Err(py::install_error(
+    let files = encoded::dict_get(manifest, "files")?.unwrap_or(Value::Null);
+    let Some(map) = encoded::dict_view(&files) else {
+        return Err(encoded::install_error(
             "installed payload manifest file set is invalid",
         ));
     };
     if map.is_empty() {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed payload manifest file set is invalid",
         ));
     }
@@ -138,9 +138,9 @@ pub fn remove_empty_owned_directories(install: &Path, owned: &[String]) -> Resul
             continue;
         }
         if is_dir(&directory) {
-            let _ = std::fs::remove_dir(py::fs_path(&directory));
+            let _ = std::fs::remove_dir(encoded::fs_path(&directory));
         } else {
-            return Err(py::install_error(format!(
+            return Err(encoded::install_error(format!(
                 "installed payload directory changed type: {relative}"
             )));
         }
@@ -177,7 +177,8 @@ mod tests {
 
     #[test]
     fn current_inventory_unions_manifest_files_with_owned_metadata() {
-        let root = std::env::temp_dir().join(format!("lifecycle-owned-files-{}", py::uuid_hex32()));
+        let root =
+            std::env::temp_dir().join(format!("lifecycle-owned-files-{}", encoded::uuid_hex32()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = json!({"files": {"bin/a": "sha"}});
         std::fs::write(

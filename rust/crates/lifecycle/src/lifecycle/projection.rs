@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_rust_serving::relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_serving::relay::protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_serving::serving::digest;
 use openai_responses_proxy_rust_serving::serving::inventory;
 
 use super::context::RuntimeContext;
+use super::encoded;
 use super::owned_files;
-use super::py;
 
 mod purge;
 pub use self::purge::purge_owned_files;
@@ -24,7 +24,7 @@ pub fn payload_manifest_path(ctx: &RuntimeContext) -> PathBuf {
 pub fn manifest_serving_payload_sha256(file_digests: &Value) -> Result<String, String> {
     match serving_payload_sha256(file_digests) {
         Ok(value) => Ok(value),
-        Err(ProjectionError::Install(message)) => Err(py::install_error(message)),
+        Err(ProjectionError::Install(message)) => Err(encoded::install_error(message)),
         Err(ProjectionError::Other(message)) => Err(message),
     }
 }
@@ -49,14 +49,14 @@ fn serving_payload_sha256(file_digests: &Value) -> Result<String, ProjectionErro
 }
 
 fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
-    if let Some(map) = py::dict_view(value) {
+    if let Some(map) = encoded::dict_view(value) {
         return Ok(map.clone());
     }
     match value {
         Value::Null => Err("TypeError: 'NoneType' object is not iterable".to_string()),
         Value::Bool(_) | Value::Number(_) => Err(format!(
             "TypeError: '{}' object is not iterable",
-            py::type_name(value)
+            encoded::type_name(value)
         )),
         Value::String(text) => {
             let length = text.chars().count();
@@ -84,14 +84,14 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
                         } else {
                             return Err(format!(
                                 "TypeError: unhashable type: '{}'",
-                                py::type_name(&pair[0])
+                                encoded::type_name(&pair[0])
                             ));
                         }
                     }
                     other => {
                         return Err(format!(
                             "TypeError: cannot convert dictionary update sequence element #{index} to a sequence ({})",
-                            py::type_name(other)
+                            encoded::type_name(other)
                         ));
                     }
                 }
@@ -100,7 +100,7 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
         }
         other => Err(format!(
             "TypeError: '{}' object is not iterable",
-            py::type_name(other)
+            encoded::type_name(other)
         )),
     }
 }
@@ -115,7 +115,7 @@ pub fn manifest_for_digests(
     let aggregate = match serving_payload_sha256(&serving_value) {
         Ok(value) => value,
         Err(ProjectionError::Install(message)) => {
-            return Err(py::install_error(message));
+            return Err(encoded::install_error(message));
         }
         Err(ProjectionError::Other(message)) => return Err(message),
     };
@@ -176,7 +176,7 @@ fn dump_value(value: &Value, indent: usize, out: &mut String) {
         Value::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
         Value::Number(number) => {
             if number.is_f64() {
-                out.push_str(&py_float_repr(number.as_f64().unwrap_or(0.0)));
+                out.push_str(&float_repr(number.as_f64().unwrap_or(0.0)));
             } else {
                 out.push_str(&number.to_string());
             }
@@ -239,7 +239,7 @@ pub fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>, String> {
 
 pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     let manifest_path = payload_manifest_path(ctx);
-    let content = match std::fs::read_to_string(py::fs_path(&manifest_path)) {
+    let content = match std::fs::read_to_string(encoded::fs_path(&manifest_path)) {
         Ok(value) => value,
         Err(_) => {
             return Ok(json!({"$tuple": [false, "installed payload manifest is unavailable"]}));
@@ -251,11 +251,11 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
             return Ok(json!({"$tuple": [false, "installed payload manifest is unavailable"]}));
         }
     };
-    let Some(map) = py::dict_view(&manifest) else {
+    let Some(map) = encoded::dict_view(&manifest) else {
         return Ok(json!({"$tuple": [false, "manifest schema is unsupported"]}));
     };
     let schema = map.get("schema_version").cloned().unwrap_or(Value::Null);
-    if !py::py_eq(&schema, &json!(inventory::MANIFEST_SCHEMA_VERSION)) {
+    if !encoded::value_eq(&schema, &json!(inventory::MANIFEST_SCHEMA_VERSION)) {
         return Ok(json!({"$tuple": [false, "manifest schema is unsupported"]}));
     }
     let release = map.get("release").cloned().unwrap_or(Value::Null);
@@ -269,8 +269,8 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
         .get("release_receipt_sha256")
         .cloned()
         .unwrap_or(Value::Null);
-    let files_map = py::dict_view(&files);
-    let serving_map = py::dict_view(&serving_files);
+    let files_map = encoded::dict_view(&files);
+    let serving_map = encoded::dict_view(&serving_files);
     if !matches!(release, Value::String(ref text) if !text.is_empty())
         || files_map.is_none_or(Map::is_empty)
         || serving_map.is_none_or(Map::is_empty)
@@ -342,7 +342,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     }
     for (relative, expected) in serving_map {
         let actual = files_map.get(relative).cloned().unwrap_or(Value::Null);
-        if !py::py_eq(&actual, expected) {
+        if !encoded::value_eq(&actual, expected) {
             return Ok(json!({"$tuple": [
                 false,
                 format!("serving digest mismatch: {relative}")
@@ -358,7 +358,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
             return Ok(json!({"$tuple": [false, message]}));
         }
     };
-    if !py::py_eq(&aggregate, &Value::String(actual_aggregate)) {
+    if !encoded::value_eq(&aggregate, &Value::String(actual_aggregate)) {
         return Ok(json!({"$tuple": [
             false,
             "serving payload aggregate mismatch"
@@ -397,14 +397,18 @@ pub fn owned_payload_files(ctx: &RuntimeContext) -> Result<Value, String> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);
     let manifest_path = payload_manifest_path(ctx);
-    if std::fs::symlink_metadata(py::fs_path(&manifest_path))
+    if std::fs::symlink_metadata(encoded::fs_path(&manifest_path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false)
     {
-        return Err(py::install_error("installed payload manifest is a symlink"));
+        return Err(encoded::install_error(
+            "installed payload manifest is a symlink",
+        ));
     }
-    if std::fs::symlink_metadata(py::fs_path(&manifest_path)).is_err() {
-        return Err(py::install_error("installed payload manifest is required"));
+    if std::fs::symlink_metadata(encoded::fs_path(&manifest_path)).is_err() {
+        return Err(encoded::install_error(
+            "installed payload manifest is required",
+        ));
     }
     let verified = verify_payload_manifest(ctx)?;
     let parts = verified.get("$tuple").and_then(Value::as_array);
@@ -417,7 +421,7 @@ pub fn owned_payload_files(ctx: &RuntimeContext) -> Result<Value, String> {
         .and_then(Value::as_str)
         .unwrap_or("");
     if !ok {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "installed payload integrity check failed: {detail}"
         )));
     }

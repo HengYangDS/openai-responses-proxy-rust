@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::super::pyval::{isspace_point, lower_equals, py_lower, py_str_points};
+use super::super::values::{isspace_point, lower_equals, lower_points, string_points};
 
 fn b64_value(c: u8) -> Option<u8> {
     match c {
@@ -316,7 +316,7 @@ fn urlsplit_ok(points: &[u32]) -> bool {
         && is_ascii_alpha(url[0])
         && url[..i].iter().all(|&c| is_scheme_char(c))
     {
-        scheme = py_lower(&url[..i]);
+        scheme = lower_points(&url[..i]);
         url = url[i + 1..].to_vec();
     }
     let mut netloc: Vec<u32> = Vec::new();
@@ -351,7 +351,7 @@ fn urlsplit_ok(points: &[u32]) -> bool {
 }
 
 pub(super) fn is_replayable_image_url(value: &Value) -> bool {
-    let Some(points) = py_str_points(value) else {
+    let Some(points) = string_points(value) else {
         return false;
     };
     if points.is_empty() || points.iter().any(|&c| isspace_point(c)) {

@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_rust_lifecycle::lifecycle::py;
+use openai_responses_proxy_rust_lifecycle::lifecycle::encoded;
 
 pub fn truthy(value: &Value) -> bool {
     match value {
@@ -11,7 +11,7 @@ pub fn truthy(value: &Value) -> bool {
         Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
         Value::String(text) => !text.is_empty(),
         Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => match py::dict_view(value) {
+        Value::Object(map) => match encoded::dict_view(value) {
             Some(inner) => !inner.is_empty(),
             None => !map.is_empty(),
         },
@@ -19,11 +19,11 @@ pub fn truthy(value: &Value) -> bool {
 }
 
 pub fn text(value: &Value) -> String {
-    py::value_text(value)
+    encoded::value_text(value)
 }
 
 pub fn object(value: &Value) -> Option<&Map<String, Value>> {
-    py::dict_view(value)
+    encoded::dict_view(value)
 }
 
 pub fn get(map: &Map<String, Value>, key: &str) -> Value {

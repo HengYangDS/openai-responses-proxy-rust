@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::replay::pyval::{as_dict, as_list, py_str_equals};
+use crate::replay::values::{as_dict, as_list, str_equals};
 use serde_json::Value;
 
 #[derive(Default)]
@@ -21,7 +21,7 @@ pub fn attr_error(type_name: &str, attr: &str) -> String {
 }
 
 impl Deps {
-    /// The bridge encoding of the dependencies dataclass instance.
+    /// The encoded form of the dependencies instance.
     pub fn to_value(&self) -> Value {
         let Deps::Valid(d) = self else {
             return Value::Null;
@@ -204,5 +204,5 @@ pub fn type_name(value: &Value) -> String {
 
 /// `value` is an encoded string equal to `text`.
 pub fn str_is(value: Option<&Value>, text: &str) -> bool {
-    value.is_some_and(|v| py_str_equals(v, text))
+    value.is_some_and(|v| str_equals(v, text))
 }

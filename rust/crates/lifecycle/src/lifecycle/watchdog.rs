@@ -208,7 +208,7 @@ mod tests {
     fn temp_root() -> std::path::PathBuf {
         let root = std::env::temp_dir().join(format!(
             "orpr-watchdog-{}",
-            crate::lifecycle::py::uuid_hex32()
+            crate::lifecycle::encoded::uuid_hex32()
         ));
         std::fs::create_dir_all(&root).unwrap();
         root

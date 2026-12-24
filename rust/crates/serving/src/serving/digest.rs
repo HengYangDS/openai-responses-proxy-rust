@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use openai_responses_proxy_rust_relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_relay::protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::json_value::is_json_object;
 
 pub const SHA256_HEX_LENGTH: usize = 64;
@@ -129,7 +129,7 @@ fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
         Value::Bool(false) => out.push_str("false"),
         Value::Number(n) => {
             if n.is_f64() {
-                out.push_str(&py_float_repr(n.as_f64().ok_or(())?));
+                out.push_str(&float_repr(n.as_f64().ok_or(())?));
             } else if let Some(i) = n.as_i64() {
                 out.push_str(&i.to_string());
             } else {
@@ -160,7 +160,7 @@ fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
                             out.push_str("-0.0");
                         } else {
                             let number = text.parse::<f64>().map_err(|_| ())?;
-                            out.push_str(&py_float_repr(number));
+                            out.push_str(&float_repr(number));
                         }
                         return Ok(());
                     }
@@ -312,7 +312,7 @@ fn error_class(errno: i32) -> &'static str {
     }
 }
 
-pub fn normalize_py_path(path: &Path) -> String {
+pub fn normalize_path(path: &Path) -> String {
     let text = path.to_string_lossy();
     let absolute = text.starts_with('/');
     let parts: Vec<&str> = text
@@ -333,7 +333,7 @@ pub fn normalize_py_path(path: &Path) -> String {
 }
 
 pub fn io_error_json(error: &std::io::Error, path: &Path) -> String {
-    let filename = normalize_py_path(path);
+    let filename = normalize_path(path);
     let errno = error.raw_os_error().unwrap_or(5);
     os_error_json(errno, error_class(errno), strerror(errno), &filename)
 }

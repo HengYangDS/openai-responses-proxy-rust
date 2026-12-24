@@ -1,5 +1,5 @@
 //! SSE relay with bounded pre-content recovery,.
-//! and `relay/sse.py::relay`.
+//! and `relay/sse.encoded::relay`.
 
 use std::cell::Cell;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use super::downstream::{
 };
 use super::exchange;
 use super::sse::{self, StreamResult};
-use super::{clock, operational_log, pyobj, telemetry, upstream};
+use super::{clock, encoded, operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 
 struct RelayOutcome {
@@ -79,9 +79,9 @@ fn relay_degraded_http_error(relay: &mut RelayContext<'_>, error: &str) -> Resul
         downstream::MAX_RESPONSES_JSON_BYTES,
     );
     let parsed = read.and_then(|payload| {
-        let code = pyobj::get_attr(&response, "code")?;
-        let status = pyobj::py_int(&code).unwrap_or(0) as i64;
-        let headers = pyobj::get_attr(&response, "headers")?;
+        let code = encoded::get_attr(&response, "code")?;
+        let status = encoded::as_int(&code).unwrap_or(0) as i64;
+        let headers = encoded::get_attr(&response, "headers")?;
         Ok((status, headers, payload))
     });
     let (status, headers, payload) = match parsed {
@@ -424,7 +424,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> Result
 }
 
 fn guarded(exchange: &mut Value, response: &Value) -> Result<(), String> {
-    let used_input_variant = pyobj::py_truthy(&exchange::get_attr(
+    let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
     )?);
@@ -434,11 +434,12 @@ fn guarded(exchange: &mut Value, response: &Value) -> Result<(), String> {
         false
     };
     let handler = exchange::get_attr(exchange, "handler")?;
-    let deadline = pyobj::py_float(&exchange::get_attr(exchange, "deadline")?).unwrap_or(f64::NAN);
+    let deadline =
+        encoded::as_float(&exchange::get_attr(exchange, "deadline")?).unwrap_or(f64::NAN);
     let request_id =
-        pyobj::py_int(&exchange::get_attr(exchange, "request_id")?).unwrap_or(0) as i64;
-    let path_value = pyobj::get_attr(&handler, "path")?;
-    let path = pyobj::str_text(&path_value).unwrap_or_default();
+        encoded::as_int(&exchange::get_attr(exchange, "request_id")?).unwrap_or(0) as i64;
+    let path_value = encoded::get_attr(&handler, "path")?;
+    let path = encoded::str_text(&path_value).unwrap_or_default();
     let mut context = RelayContext {
         exchange,
         handler: &handler,
@@ -456,7 +457,7 @@ fn guarded(exchange: &mut Value, response: &Value) -> Result<(), String> {
 
 /// `relay_sse(exchange, response)`: relay one Responses SSE stream with bounded recovery.
 pub fn relay_sse(exchange: &mut Value, response: Value) -> Result<(), String> {
-    let used_input_variant = pyobj::py_truthy(&exchange::get_attr(
+    let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
     )?);

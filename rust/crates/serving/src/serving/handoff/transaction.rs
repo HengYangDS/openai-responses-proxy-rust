@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
-use super::super::identity::{LoadedPayloadIdentity, py_eq};
+use super::super::identity::{LoadedPayloadIdentity, value_eq};
 use super::super::server::ResilientProxyServer;
 use super::protocol::{
     ChildProcessContext, HANDOFF_CHILD_EXIT_TIMEOUT_SECONDS, HANDOFF_PROTOCOL_VERSION,
@@ -195,7 +195,7 @@ pub fn disk_payload_matches_expected(expected: &JsonObject, context: &Context) -
     handoff.iter().all(|(key, value)| {
         expected
             .get(key)
-            .is_some_and(|expected_value| py_eq(expected_value, value))
+            .is_some_and(|expected_value| value_eq(expected_value, value))
     })
 }
 

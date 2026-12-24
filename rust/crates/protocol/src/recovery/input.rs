@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::replay::items::{self, ToolRelationships};
 use crate::replay::projection::sanitize_responses_body;
-use crate::replay::pyval::{as_dict, as_list, is_py_str, py_str_equals};
+use crate::replay::values::{as_dict, as_list, is_str_value, str_equals};
 
 use super::deps::{self, Deps};
 use super::json;
@@ -87,7 +87,7 @@ impl InputDiagnostic {
         }
     }
 
-    /// The bridge encoding of the `InputDiagnostic` dataclass instance.
+    /// The encoded form of the `InputDiagnostic` instance.
     pub fn to_value(&self) -> Value {
         let mut item_types = Map::new();
         for (key, value) in &self.item_types {
@@ -247,7 +247,7 @@ impl DiagnosticState {
         let Some(content) = content else {
             return;
         };
-        if is_py_str(content) {
+        if is_str_value(content) {
             bump(&mut self.content_types, "string");
         } else if let Some(blocks) = as_list(content) {
             for block in blocks {
@@ -346,8 +346,8 @@ pub fn build_recovery(
         return Ok(unchanged);
     }
     let mut candidate: Map<String, Value> = match &payload_dict {
-        crate::replay::pyval::DictRef::Map(map) => (*map).clone(),
-        crate::replay::pyval::DictRef::Pairs(_) => Map::new(),
+        crate::replay::values::DictRef::Map(map) => (*map).clone(),
+        crate::replay::values::DictRef::Pairs(_) => Map::new(),
     };
     candidate.insert("input".to_string(), Value::Array(dialogue.clone()));
     let Ok(encoded) = json::dumps(&Value::Object(candidate), false, true) else {
@@ -368,7 +368,7 @@ pub fn build_recovery(
         };
         if entries
             .get("type")
-            .is_some_and(|v| py_str_equals(v, "message"))
+            .is_some_and(|v| str_equals(v, "message"))
         {
             retained_messages += 1;
         }

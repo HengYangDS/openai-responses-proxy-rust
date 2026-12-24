@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::{DictRef, as_dict, py_str_points};
+use super::{DictRef, as_dict, string_points};
 
 #[derive(Clone)]
 enum Int {
@@ -146,10 +146,10 @@ pub fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
     }
     let b_entries = b.entries();
     for (ka, va) in a.entries() {
-        let Some((_, vb)) = b_entries.iter().find(|(kb, _)| py_eq(&ka, kb)) else {
+        let Some((_, vb)) = b_entries.iter().find(|(kb, _)| value_eq(&ka, kb)) else {
             return false;
         };
-        if !py_eq(va, vb) {
+        if !value_eq(va, vb) {
             return false;
         }
     }
@@ -157,7 +157,7 @@ pub fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
 }
 
 /// Equality over encoded values.
-pub fn py_eq(a: &Value, b: &Value) -> bool {
+pub fn value_eq(a: &Value, b: &Value) -> bool {
     if let (Some(x), Some(y)) = (numeric(a), numeric(b)) {
         return match (x, y) {
             (Num::Int(i), Num::Int(j)) => int_parts(&i) == int_parts(&j),
@@ -165,17 +165,17 @@ pub fn py_eq(a: &Value, b: &Value) -> bool {
             (Num::Int(i), Num::Float(f)) | (Num::Float(f), Num::Int(i)) => int_eq_float(&i, f),
         };
     }
-    if let (Some(x), Some(y)) = (py_str_points(a), py_str_points(b)) {
+    if let (Some(x), Some(y)) = (string_points(a), string_points(b)) {
         return x == y;
     }
     if let (Some(x), Some(y)) = (marker_array(a, "$tuple"), marker_array(b, "$tuple")) {
-        return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| py_eq(p, q));
+        return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| value_eq(p, q));
     }
     if marker_array(a, "$tuple").is_some() || marker_array(b, "$tuple").is_some() {
         return false;
     }
     if let (Some(x), Some(y)) = (marker_array(a, "$set"), marker_array(b, "$set")) {
-        return x.len() == y.len() && x.iter().all(|p| y.iter().any(|q| py_eq(p, q)));
+        return x.len() == y.len() && x.iter().all(|p| y.iter().any(|q| value_eq(p, q)));
     }
     if marker_array(a, "$set").is_some() || marker_array(b, "$set").is_some() {
         return false;
@@ -193,7 +193,7 @@ pub fn py_eq(a: &Value, b: &Value) -> bool {
         return false;
     }
     if let (Some((na, aa)), Some((nb, ab))) = (instance(a), instance(b)) {
-        return na == nb && py_eq(aa, ab);
+        return na == nb && value_eq(aa, ab);
     }
     if instance(a).is_some() || instance(b).is_some() {
         return false;
@@ -209,7 +209,7 @@ pub fn json_dumps_compact(value: &Value) -> Vec<u32> {
 }
 
 fn write_json(out: &mut Vec<u32>, value: &Value) {
-    if let Some(points) = py_str_points(value) {
+    if let Some(points) = string_points(value) {
         out.push(u32::from('"'));
         for c in points {
             match c {

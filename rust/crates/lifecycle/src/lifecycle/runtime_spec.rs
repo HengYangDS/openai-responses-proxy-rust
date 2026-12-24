@@ -9,8 +9,8 @@ use openai_responses_proxy_rust_runtime::config;
 use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::{InstallationContext, RuntimeContext};
+use super::encoded;
 use super::owned_files;
-use super::py;
 
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
 pub const SCHEMA_VERSION: i64 = 1;
@@ -115,11 +115,11 @@ pub fn write(ctx: &RuntimeContext) -> Result<PathBuf, String> {
 }
 
 fn project(value: &Value) -> Result<Map<String, Value>, String> {
-    let map = py::dict_view(value).cloned().unwrap_or_default();
+    let map = encoded::dict_view(value).cloned().unwrap_or_default();
     let install_dir = map.get("install_dir").cloned().unwrap_or(Value::Null);
     let log_dir = map.get("log_dir").cloned().unwrap_or(Value::Null);
     let (Value::String(install_dir), Value::String(log_dir)) = (install_dir, log_dir) else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration paths are invalid",
         ));
     };
@@ -128,7 +128,7 @@ fn project(value: &Value) -> Result<Map<String, Value>, String> {
     result.insert(config::state_home_env(), Value::String(log_dir.clone()));
     result.insert(
         config::proxy_port_env(),
-        Value::String(py::value_text(map.get("port").unwrap_or(&Value::Null))),
+        Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null))),
     );
     result.insert(
         config::proxy_log_env(),
@@ -176,14 +176,15 @@ fn project(value: &Value) -> Result<Map<String, Value>, String> {
     for (field, name) in fields {
         result.insert(
             name,
-            Value::String(py::value_text(map.get(field).unwrap_or(&Value::Null))),
+            Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null))),
         );
     }
     Ok(result)
 }
 
 fn owned_carrier_location(target: &Path, install_dir: &str) -> bool {
-    let store = py::realpath(&Path::new(install_dir).join(identity::PAYLOAD_GENERATIONS_DIRNAME));
+    let store =
+        encoded::realpath(&Path::new(install_dir).join(identity::PAYLOAD_GENERATIONS_DIRNAME));
     let Some(parent) = target.parent().and_then(Path::parent) else {
         return false;
     };
@@ -191,13 +192,13 @@ fn owned_carrier_location(target: &Path, install_dir: &str) -> bool {
         .file_name()
         .map(|name| name == FILENAME)
         .unwrap_or(false)
-        && py::realpath(parent) == store
+        && encoded::realpath(parent) == store
 }
 
 fn read(target: &Path) -> Result<Value, String> {
     let value = owned_files::read_canonical_json(target, "native runtime configuration", None)?;
-    let Some(map) = py::dict_view(&value) else {
-        return Err(py::install_error(
+    let Some(map) = encoded::dict_view(&value) else {
+        return Err(encoded::install_error(
             "native runtime configuration schema is unsupported; remove the installation with the release that wrote it, then install this release",
         ));
     };
@@ -206,44 +207,44 @@ fn read(target: &Path) -> Result<Value, String> {
     let schema = map.get("schema_version").cloned().unwrap_or(Value::Null);
     let keys_match =
         map.len() == required.len() && required.iter().all(|key| map.contains_key(*key));
-    if !py::py_eq(&schema, &json!(SCHEMA_VERSION)) || !keys_match {
-        return Err(py::install_error(
+    if !encoded::value_eq(&schema, &json!(SCHEMA_VERSION)) || !keys_match {
+        return Err(encoded::install_error(
             "native runtime configuration schema is unsupported; remove the installation with the release that wrote it, then install this release",
         ));
     }
     let install_dir = map.get("install_dir").cloned().unwrap_or(Value::Null);
     let log_dir = map.get("log_dir").cloned().unwrap_or(Value::Null);
     let Value::String(install_dir) = install_dir else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration install_dir is invalid",
         ));
     };
     if !install_dir.starts_with('/') {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration install_dir is invalid",
         ));
     }
     let Value::String(log_dir) = log_dir else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration log_dir is invalid",
         ));
     };
     if !log_dir.starts_with('/') {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration log_dir is invalid",
         ));
     }
     if !owned_carrier_location(target, &install_dir) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native runtime configuration is outside the installed payload layout",
         ));
     }
     let projected = project(&value)?;
     let source: HashMap<String, String> = projected
         .iter()
-        .map(|(key, item)| (key.clone(), py::value_text(item)))
+        .map(|(key, item)| (key.clone(), encoded::value_text(item)))
         .collect();
-    config::load(&source).map_err(py::install_error)?;
+    config::load(&source).map_err(encoded::install_error)?;
     Ok(value)
 }
 
@@ -260,7 +261,7 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
                 Some(Value::String(text)) => Ok(PathBuf::from(text)),
                 Some(Value::Object(bytes)) => {
                     let Some(Value::Array(items)) = bytes.get("$bytes") else {
-                        return Err(py::install_error(
+                        return Err(encoded::install_error(
                             "native executable is outside the installed payload layout",
                         ));
                     };
@@ -281,23 +282,23 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
                 }
                 _ => Err(format!(
                     "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-                    py::type_name(executable)
+                    encoded::type_name(executable)
                 )),
             }
         }
         other => Err(format!(
             "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-            py::type_name(other)
+            encoded::type_name(other)
         )),
     }
 }
 
 pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
     let path = path_from_value(executable)?;
-    let resolved = match std::fs::canonicalize(py::fs_path(&path)) {
+    let resolved = match std::fs::canonicalize(encoded::fs_path(&path)) {
         Ok(value) => value,
         Err(error) => {
-            return Err(digest::io_error_json(&error, &py::abspath(&path)));
+            return Err(digest::io_error_json(&error, &encoded::abspath(&path)));
         }
     };
     let parent_is_bin = resolved
@@ -306,12 +307,12 @@ pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
         .map(|name| name == "bin")
         .unwrap_or(false);
     if !parent_is_bin {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native executable is outside the installed payload layout",
         ));
     }
     let Some(root) = resolved.parent().and_then(Path::parent) else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "native executable is outside the installed payload layout",
         ));
     };
@@ -319,7 +320,7 @@ pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
 }
 
 pub fn normalized_path(path: &Path) -> String {
-    py::realpath(path).to_string_lossy().into_owned()
+    encoded::realpath(path).to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

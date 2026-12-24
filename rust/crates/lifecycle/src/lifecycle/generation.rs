@@ -7,9 +7,9 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::{InstallationContext, RuntimeContext};
+use super::encoded;
 use super::owned_files;
 use super::projection;
-use super::py;
 
 pub const SELECTOR_FILENAME: &str = identity::PAYLOAD_SELECTOR_FILENAME;
 pub const SELECTOR_SCHEMA: i64 = identity::PAYLOAD_SELECTOR_SCHEMA;
@@ -26,7 +26,9 @@ fn require_name(generation: &str) -> Result<(), String> {
     if identity::is_payload_generation_name_text(generation) {
         Ok(())
     } else {
-        Err(py::install_error("payload generation identity is invalid"))
+        Err(encoded::install_error(
+            "payload generation identity is invalid",
+        ))
     }
 }
 
@@ -49,23 +51,23 @@ pub fn context(ctx: &InstallationContext, generation: &str) -> Result<RuntimeCon
 }
 
 fn exists_or_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path))
+    std::fs::symlink_metadata(encoded::fs_path(path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false)
 }
 
 fn is_dir(path: &Path) -> bool {
-    std::fs::metadata(py::fs_path(path))
+    std::fs::metadata(encoded::fs_path(path))
         .map(|metadata| metadata.is_dir())
         .unwrap_or(false)
 }
 
 fn is_file(path: &Path) -> bool {
-    std::fs::metadata(py::fs_path(path))
+    std::fs::metadata(encoded::fs_path(path))
         .map(|metadata| metadata.is_file())
         .unwrap_or(false)
 }
@@ -76,10 +78,12 @@ pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
         return Ok(None);
     }
     if is_symlink(&selector) || !is_file(&selector) {
-        return Err(py::install_error("payload generation selector is invalid"));
+        return Err(encoded::install_error(
+            "payload generation selector is invalid",
+        ));
     }
     let selection = identity::read_payload_selection(&selector)
-        .map_err(|_| py::install_error("payload generation selector is invalid"))?;
+        .map_err(|_| encoded::install_error("payload generation selector is invalid"))?;
     for generation in [
         Some(selection.active.as_str()),
         selection.predecessor.as_deref(),
@@ -89,7 +93,7 @@ pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
         };
         let selected = path(ctx, generation)?;
         if is_symlink(&selected) || !is_dir(&selected) {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "selected payload generation is unavailable or invalid",
             ));
         }
@@ -108,7 +112,7 @@ pub fn selected_context(ctx: &InstallationContext) -> Result<Option<RuntimeConte
 }
 
 pub fn require_selected_context(ctx: &InstallationContext) -> Result<RuntimeContext, String> {
-    selected_context(ctx)?.ok_or_else(|| py::install_error(NO_SELECTION))
+    selected_context(ctx)?.ok_or_else(|| encoded::install_error(NO_SELECTION))
 }
 
 pub fn owned_contexts(ctx: &InstallationContext) -> Result<Vec<RuntimeContext>, String> {
@@ -117,12 +121,12 @@ pub fn owned_contexts(ctx: &InstallationContext) -> Result<Vec<RuntimeContext>, 
         return Ok(Vec::new());
     }
     if is_symlink(&generations) || !is_dir(&generations) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation store is unavailable or invalid",
         ));
     }
-    let entries = std::fs::read_dir(py::fs_path(&generations))
-        .map_err(|_| py::install_error("payload generation store is unreadable"))?;
+    let entries = std::fs::read_dir(encoded::fs_path(&generations))
+        .map_err(|_| encoded::install_error("payload generation store is unreadable"))?;
     let mut names: Vec<String> = Vec::new();
     for entry in entries.flatten() {
         names.push(entry.file_name().to_string_lossy().into_owned());
@@ -133,7 +137,9 @@ pub fn owned_contexts(ctx: &InstallationContext) -> Result<Vec<RuntimeContext>, 
         require_name(&name)?;
         let entry = generations.join(&name);
         if is_symlink(&entry) || !is_dir(&entry) {
-            return Err(py::install_error("payload generation store is invalid"));
+            return Err(encoded::install_error(
+                "payload generation store is invalid",
+            ));
         }
         contexts.push(context(ctx, &name)?);
     }
@@ -147,13 +153,13 @@ fn require_generation(
 ) -> Result<(), String> {
     let selected = path(ctx, generation)?;
     if is_symlink(&selected) || !is_dir(&selected) {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{role} payload generation is unavailable or invalid"
         )));
     }
     let projected = context(ctx, generation)?;
     if identity::committed_payload(Path::new(&projected.executable)).is_none() {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{role} payload generation identity is invalid"
         )));
     }
@@ -169,7 +175,9 @@ pub fn select(
     if let Some(predecessor) = predecessor {
         require_generation(ctx, predecessor, "predecessor")?;
         if predecessor == active {
-            return Err(py::install_error("payload generation selector is invalid"));
+            return Err(encoded::install_error(
+                "payload generation selector is invalid",
+            ));
         }
     }
     let value = json!({
@@ -188,14 +196,14 @@ pub fn select(
 pub fn clear(ctx: &InstallationContext) -> Result<(), String> {
     let selector = selector_path(ctx);
     if is_symlink(&selector) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation selector is a symbolic link",
         ));
     }
-    match std::fs::remove_file(py::fs_path(&selector)) {
+    match std::fs::remove_file(encoded::fs_path(&selector)) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(_) => Err(py::install_error(
+        Err(_) => Err(encoded::install_error(
             "payload generation selector removal failed",
         )),
     }
@@ -220,39 +228,41 @@ pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> Res
     if let Some(selection) = &selection
         && (generation == selection.active || selection.predecessor.as_deref() == Some(generation))
     {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "selected payload generation cannot be removed",
         ));
     }
     let target = path(ctx, generation)?;
     let generations = root(ctx);
     if is_symlink(&generations) || (exists_or_symlink(&generations) && !is_dir(&generations)) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation store is unavailable or invalid",
         ));
     }
     if is_symlink(&target) {
-        return Err(py::install_error("payload generation is a symbolic link"));
+        return Err(encoded::install_error(
+            "payload generation is a symbolic link",
+        ));
     }
     if exists_or_symlink(&target) {
         if !is_dir(&target) {
-            return Err(py::install_error("payload generation is invalid"));
+            return Err(encoded::install_error("payload generation is invalid"));
         }
         let remaining = projection::purge_owned_files(&target, files)?;
         let remaining = remaining_from_purge(&remaining);
         if !remaining.is_empty() {
-            return Err(py::install_error(format!(
+            return Err(encoded::install_error(format!(
                 "unknown generation content remains: {}",
                 remaining.join(", ")
             )));
         }
     }
     if is_dir(&generations) {
-        let empty = std::fs::read_dir(py::fs_path(&generations))
+        let empty = std::fs::read_dir(encoded::fs_path(&generations))
             .map(|mut entries| entries.next().is_none())
             .unwrap_or(false);
-        if empty && std::fs::remove_dir(py::fs_path(&generations)).is_err() {
-            return Err(py::install_error(
+        if empty && std::fs::remove_dir(encoded::fs_path(&generations)).is_err() {
+            return Err(encoded::install_error(
                 "empty payload generation store removal failed",
             ));
         }
@@ -291,7 +301,7 @@ pub fn prune(
 ) -> Result<(), String> {
     let generations = root(ctx);
     if is_symlink(&generations) || !is_dir(&generations) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation store is unavailable or invalid",
         ));
     }
@@ -300,8 +310,8 @@ pub fn prune(
         keep.push(predecessor.clone());
     }
     let mut discarded: Map<String, Value> = Map::new();
-    let Some(map) = py::dict_view(files) else {
-        return Err(py::attribute_error(files, "items"));
+    let Some(map) = encoded::dict_view(files) else {
+        return Err(encoded::attribute_error(files, "items"));
     };
     for (relative, expected) in map {
         let (root_name, rest) = relative.split_once('/').unwrap_or(("", ""));
@@ -310,28 +320,30 @@ pub fn prune(
             || root_name != GENERATIONS_DIRNAME
             || keep.iter().any(|name| name == generation_name)
         {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "payload generation disposal inventory is invalid",
             ));
         }
         require_name(generation_name)?;
         let mut group = discarded
             .get(generation_name)
-            .and_then(py::dict_view)
+            .and_then(encoded::dict_view)
             .cloned()
             .unwrap_or_default();
         group.insert(member.to_string(), expected.clone());
         discarded.insert(generation_name.to_string(), Value::Object(group));
     }
-    let entries = std::fs::read_dir(py::fs_path(&generations))
-        .map_err(|_| py::install_error("payload generation store is unreadable"))?;
+    let entries = std::fs::read_dir(encoded::fs_path(&generations))
+        .map_err(|_| encoded::install_error("payload generation store is unreadable"))?;
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if is_symlink(&entry.path()) || !is_dir(&entry.path()) {
-            return Err(py::install_error("payload generation store is invalid"));
+            return Err(encoded::install_error(
+                "payload generation store is invalid",
+            ));
         }
         if !keep.contains(&name) && !discarded.contains_key(&name) {
-            return Err(py::install_error("unknown generation content remains"));
+            return Err(encoded::install_error("unknown generation content remains"));
         }
     }
     let mut names: Vec<String> = discarded.keys().cloned().collect();

@@ -9,7 +9,7 @@ use super::downstream::{self, error_label};
 use super::exchange;
 use super::operational_log::{self, Throttle};
 use super::responses_exchange::{build_exchange, relay_catalog, write_deadline_begin};
-use super::{admission, cooldown, pyobj, settings, telemetry, upstream};
+use super::{admission, cooldown, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as replay_response;
 use crate::protocol::replay::projection as replay_request;
 
@@ -24,8 +24,8 @@ fn cooldown_active(
     target: &addressing::Target,
 ) -> Result<bool, String> {
     let remaining = cooldown::remaining(&cooldown::unavailable_key(&target.origin), None);
-    if pyobj::py_float(&remaining).unwrap_or(0.0) > 0.0 {
-        let seconds = ((pyobj::py_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
+    if encoded::as_float(&remaining).unwrap_or(0.0) > 0.0 {
+        let seconds = ((encoded::as_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
         telemetry::record_counter("provider_unavailable_cooldown_hits", 1);
         telemetry::record_failure("provider_unavailable_cooldown");
         let payload = replay_response::error_payload(
@@ -52,10 +52,10 @@ fn cooldown_active(
         return Ok(true);
     }
     let remaining = cooldown::remaining(&cooldown::rate_limit_key(&target.origin), None);
-    if pyobj::py_float(&remaining).unwrap_or(0.0) <= 0.0 {
+    if encoded::as_float(&remaining).unwrap_or(0.0) <= 0.0 {
         return Ok(false);
     }
-    let seconds = ((pyobj::py_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
+    let seconds = ((encoded::as_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
     telemetry::record_counter("provider_rate_limit_cooldown_hits", 1);
     telemetry::record_failure("provider_rate_limit_cooldown");
     let payload = replay_response::error_payload(
@@ -83,8 +83,8 @@ fn cooldown_active(
 }
 
 pub(super) fn handler_path(handler: &Value) -> Result<String, String> {
-    let path = pyobj::get_attr(handler, "path")?;
-    Ok(pyobj::str_text(&path).unwrap_or_default())
+    let path = encoded::get_attr(handler, "path")?;
+    Ok(encoded::str_text(&path).unwrap_or_default())
 }
 
 fn send_refusal(handler: &Value, status: i64, code: &str, message: &str) -> Result<(), String> {
@@ -136,13 +136,13 @@ fn refuse_non_local(handler: &Value, request_id: i64) -> Result<(), String> {
 }
 
 fn request_headers(handler: &Value) -> Result<Value, String> {
-    let headers = pyobj::get_attr(handler, "headers")?;
+    let headers = encoded::get_attr(handler, "headers")?;
     let fields = downstream::end_to_end_fields(&headers)?;
     let mut map = Map::new();
     for field in fields {
         let pair = field.get("$tuple").and_then(Value::as_array);
         if let Some([name, value]) = pair.map(Vec::as_slice)
-            && let Some(key) = pyobj::str_text(name)
+            && let Some(key) = encoded::str_text(name)
         {
             map.insert(key, value.clone());
         }
@@ -152,7 +152,7 @@ fn request_headers(handler: &Value) -> Result<Value, String> {
 }
 
 fn message_get_all(headers: &Value, _name: &str) -> Result<Vec<Value>, String> {
-    Err(pyobj::attr_error(headers, "get_all"))
+    Err(encoded::attr_error(headers, "get_all"))
 }
 
 fn request_header_values(
@@ -171,7 +171,7 @@ fn request_header_values(
 }
 
 fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), String> {
-    let headers = pyobj::get_attr(handler, "headers")?;
+    let headers = encoded::get_attr(handler, "headers")?;
     if !request_header_values(handler, &headers, "Transfer-Encoding")?.is_empty() {
         return Ok((None, "unsupported_transfer_encoding".to_string()));
     }
@@ -184,8 +184,8 @@ fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), Str
     }
     let value = lengths
         .first()
-        .and_then(pyobj::str_text)
-        .map(|s| pyobj::py_strip(&s))
+        .and_then(encoded::str_text)
+        .map(|s| encoded::strip_space(&s))
         .unwrap_or_default();
     if !value.is_ascii() || !value.chars().all(|c| c.is_ascii_digit()) {
         return Ok((None, "invalid_content_length".to_string()));
@@ -212,14 +212,14 @@ fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), Str
                 .collect::<Vec<u8>>(),
         )
     });
-    let reason = parts.get(1).and_then(pyobj::str_text).unwrap_or_default();
+    let reason = parts.get(1).and_then(encoded::str_text).unwrap_or_default();
     Ok((bytes, reason))
 }
 
 /// `relay(handler, method)`: relay one data request from a native local client.
 pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
     let request_id = admission::next_request_id();
-    let client_address = pyobj::get_attr(handler, "client_address")?;
+    let client_address = encoded::get_attr(handler, "client_address")?;
     let first = match &client_address {
         Value::Array(items) => items
             .first()
@@ -234,12 +234,12 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
         other => {
             return Err(format!(
                 "TypeError: '{}' object is not subscriptable",
-                pyobj::type_name(other)
+                encoded::type_name(other)
             ));
         }
     };
-    let address = pyobj::str_text(&first).unwrap_or_default();
-    let request_headers_value = pyobj::get_attr(handler, "headers")?;
+    let address = encoded::str_text(&first).unwrap_or_default();
+    let request_headers_value = encoded::get_attr(handler, "headers")?;
     if !admission::is_local_client(&address, &request_headers_value)? {
         refuse_non_local(handler, request_id)?;
         return Ok(());
@@ -365,10 +365,10 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
         let Some(response) = exchange::open_upstream(exchange_value.clone())? else {
             return Ok(());
         };
-        let response_headers = pyobj::get_attr(&response, "headers")?;
+        let response_headers = encoded::get_attr(&response, "headers")?;
         let content_value = upstream::header_value(&response_headers, "Content-Type", "")?;
-        let content_type = pyobj::str_text(&content_value)
-            .ok_or_else(|| pyobj::attr_error(&content_value, "lower"))?;
+        let content_type = encoded::str_text(&content_value)
+            .ok_or_else(|| encoded::attr_error(&content_value, "lower"))?;
         if content_type.to_lowercase().contains("text/event-stream") {
             super::relay_stream::relay_sse(&mut exchange_value, response)
         } else {

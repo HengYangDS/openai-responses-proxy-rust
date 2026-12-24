@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 
-use openai_responses_proxy_rust_relay::protocol::protocol::pyencode::py_float_repr;
+use openai_responses_proxy_rust_relay::protocol::protocol::encode::float_repr;
 
 pub type JsonObject = Map<String, Value>;
 
@@ -86,7 +86,7 @@ fn encode_ascii_json(value: &Value, out: &mut String) {
         Value::Bool(false) => out.push_str("false"),
         Value::Number(n) => {
             if n.is_f64() {
-                out.push_str(&py_float_repr(n.as_f64().unwrap_or(0.0)));
+                out.push_str(&float_repr(n.as_f64().unwrap_or(0.0)));
             } else if let Some(i) = n.as_i64() {
                 out.push_str(&i.to_string());
             } else {

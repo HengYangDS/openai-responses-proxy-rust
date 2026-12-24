@@ -4,7 +4,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::replay::items;
-use crate::replay::pyval::{as_dict, as_list, is_py_str, py_str_equals, py_str_points};
+use crate::replay::values::{as_dict, as_list, is_str_value, str_equals, string_points};
 
 const SHAPE_DEPTH_LIMIT: usize = 6;
 const SHAPE_ENTRY_LIMIT: usize = 32;
@@ -26,7 +26,7 @@ pub(super) fn known_item_types() -> Vec<String> {
         .map(|names| {
             names
                 .iter()
-                .filter_map(py_str_points)
+                .filter_map(string_points)
                 .map(|p| p.into_iter().filter_map(char::from_u32).collect::<String>())
                 .collect()
         })
@@ -35,12 +35,12 @@ pub(super) fn known_item_types() -> Vec<String> {
 
 pub(super) fn closed_label(value: Option<&Value>, known: &[String]) -> String {
     if let Some(value) = value
-        && is_py_str(value)
-        && known.iter().any(|name| py_str_equals(value, name))
+        && is_str_value(value)
+        && known.iter().any(|name| str_equals(value, name))
     {
         return known
             .iter()
-            .find(|name| py_str_equals(value, name))
+            .find(|name| str_equals(value, name))
             .cloned()
             .unwrap_or_else(|| "unknown".to_string());
     }
@@ -49,14 +49,14 @@ pub(super) fn closed_label(value: Option<&Value>, known: &[String]) -> String {
 
 pub(super) fn unknown_label(value: Option<&Value>) -> String {
     match value {
-        Some(value) if is_py_str(value) => "unknown".to_string(),
+        Some(value) if is_str_value(value) => "unknown".to_string(),
         Some(value) => value_kind(value).to_string(),
         None => "null".to_string(),
     }
 }
 
 pub(super) fn value_kind(value: &Value) -> &'static str {
-    if py_str_points(value).is_some() {
+    if string_points(value).is_some() {
         return "str";
     }
     if as_dict(value).is_some() {
@@ -109,14 +109,14 @@ pub(super) enum Shape {
 }
 
 impl Shape {
-    fn py_repr(&self) -> String {
+    fn repr_text(&self) -> String {
         match self {
             Shape::Str(text) => format!("'{text}'"),
             Shape::Tuple(items) => {
                 if items.is_empty() {
                     return "()".to_string();
                 }
-                let inner: Vec<String> = items.iter().map(Shape::py_repr).collect();
+                let inner: Vec<String> = items.iter().map(Shape::repr_text).collect();
                 if items.len() == 1 {
                     format!("({},)", inner.join(", "))
                 } else {
@@ -136,7 +136,7 @@ impl Shape {
 
 pub(super) fn bounded(entries: std::collections::BTreeSet<Shape>) -> Shape {
     let mut ordered: Vec<Shape> = entries.into_iter().collect();
-    ordered.sort_by_key(Shape::py_repr);
+    ordered.sort_by_key(Shape::repr_text);
     let truncated = ordered.len() > SHAPE_ENTRY_LIMIT;
     ordered.truncate(SHAPE_ENTRY_LIMIT);
     Shape::Tuple(vec![
@@ -169,7 +169,7 @@ pub(super) fn shape(value: &Value, depth: usize, known_items: &[String]) -> Shap
     let mut entries: std::collections::BTreeSet<Shape> = std::collections::BTreeSet::new();
     let mut known_fields: usize = 0;
     for (key, item) in dict.entries() {
-        let key_text = py_str_points(&key)
+        let key_text = string_points(&key)
             .map(|p| p.into_iter().filter_map(char::from_u32).collect::<String>())
             .unwrap_or_default();
         if key_text == "type" || key_text == "role" {
@@ -185,7 +185,7 @@ pub(super) fn shape(value: &Value, depth: usize, known_items: &[String]) -> Shap
         } else if key_text == "role" {
             let role = ROLES
                 .iter()
-                .find(|role| py_str_equals(item, role))
+                .find(|role| str_equals(item, role))
                 .map(|role| (*role).to_string())
                 .unwrap_or_else(|| "unknown".to_string());
             Shape::Tuple(vec![Shape::Str("role".to_string()), Shape::Str(role)])

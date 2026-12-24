@@ -154,7 +154,7 @@ pub fn reject_unowned_collisions(
             continue;
         }
         let path = owned_files::path(install, relative);
-        if std::fs::symlink_metadata(super::py::fs_path(&path)).is_ok() {
+        if std::fs::symlink_metadata(super::encoded::fs_path(&path)).is_ok() {
             return Err(invalid(&format!("candidate unowned collision: {relative}")));
         }
     }

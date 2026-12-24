@@ -6,7 +6,7 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use serde_json::{Value, json};
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 
 const RATE_LIMIT_FALLBACK_SECONDS: i64 = 5;
 const RATE_LIMIT_MAX_SECONDS: i64 = 300;
@@ -57,10 +57,11 @@ pub fn remaining(key: &str, now: Option<f64>) -> Value {
 }
 
 pub fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> Result<i64, String> {
-    let raw_value = pyobj::dict_get_opt(headers, "Retry-After")?
+    let raw_value = encoded::dict_get_opt(headers, "Retry-After")?
         .unwrap_or_else(|| Value::String(String::new()));
-    let raw = pyobj::str_text(&raw_value).ok_or_else(|| pyobj::attr_error(&raw_value, "strip"))?;
-    let raw = pyobj::py_strip(&raw);
+    let raw =
+        encoded::str_text(&raw_value).ok_or_else(|| encoded::attr_error(&raw_value, "strip"))?;
+    let raw = encoded::strip_space(&raw);
     let seconds = if raw.is_ascii() && raw.chars().all(|c| c.is_ascii_digit()) && !raw.is_empty() {
         let significant = raw.trim_start_matches('0');
         if significant.len() > RATE_LIMIT_MAX_SECONDS.to_string().len() {

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
 
-use openai_responses_proxy_rust_lifecycle::lifecycle::py;
+use openai_responses_proxy_rust_lifecycle::lifecycle::encoded;
 use openai_responses_proxy_rust_runtime::{identity, json_value};
 
 use super::json;
@@ -49,7 +49,7 @@ pub fn command_line(arguments: &[&str]) -> String {
 }
 
 pub fn next_action(command: &str, evidence: &Value) -> Result<Option<String>, String> {
-    let state = py::dict_get(evidence, "state")?.unwrap_or(Value::Null);
+    let state = encoded::dict_get(evidence, "state")?.unwrap_or(Value::Null);
     let state_text = if json::truthy(&state) {
         json::text(&state)
     } else {
@@ -67,7 +67,7 @@ pub fn next_action(command: &str, evidence: &Value) -> Result<Option<String>, St
         return Ok(arguments.map(|arguments| command_line(&arguments)));
     }
     if command == "doctor" {
-        let named = py::dict_get(evidence, "next")?.unwrap_or(Value::Null);
+        let named = encoded::dict_get(evidence, "next")?.unwrap_or(Value::Null);
         return Ok(match named {
             Value::String(text) => Some(text),
             _ => None,

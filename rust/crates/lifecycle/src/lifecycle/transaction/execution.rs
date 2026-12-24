@@ -9,7 +9,7 @@ use openai_responses_proxy_rust_serving::serving::{identity as payload_identity,
 
 use super::super::{
     artifact::AdmittedArtifact, candidate, command, context::InstallationContext,
-    context::RuntimeContext, generation, owned_files, projection, py, records, runtime_spec,
+    context::RuntimeContext, encoded, generation, owned_files, projection, records, runtime_spec,
 };
 use super::completion;
 use super::support::{
@@ -176,17 +176,17 @@ impl PayloadTransaction {
         }
         let journal = self.owned_journal(false)?;
         let root = records::transaction_root(&self.ctx);
-        std::fs::create_dir(py::fs_path(&root))
+        std::fs::create_dir(encoded::fs_path(&root))
             .map_err(|_| install_error("payload transaction root is unavailable"))?;
         let _ = std::fs::set_permissions(
-            py::fs_path(&root),
+            encoded::fs_path(&root),
             std::os::unix::fs::PermissionsExt::from_mode(0o700),
         );
         let rollback = root.join("rollback");
-        std::fs::create_dir(py::fs_path(&rollback))
+        std::fs::create_dir(encoded::fs_path(&rollback))
             .map_err(|_| install_error("payload transaction rollback store is unavailable"))?;
         let _ = std::fs::set_permissions(
-            py::fs_path(&rollback),
+            encoded::fs_path(&rollback),
             std::os::unix::fs::PermissionsExt::from_mode(0o700),
         );
         let mut mutated = false;
@@ -428,7 +428,7 @@ pub fn begin(
     let previous_predecessor = current_selection
         .as_ref()
         .and_then(|selection| selection.predecessor.clone());
-    let transaction_id = py::uuid_hex32();
+    let transaction_id = encoded::uuid_hex32();
     let candidate_ctx = generation::context(ctx, &transaction_id)?;
     let manifest = candidate::manifest_for(&artifact)?;
     let mut candidate_files: HashMap<String, String> = artifact

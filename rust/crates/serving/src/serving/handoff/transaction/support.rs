@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::super::super::identity::py_eq;
+use super::super::super::identity::value_eq;
 use super::super::protocol::HANDOFF_CHILD_EXIT_TIMEOUT_SECONDS;
 use super::{
     HANDOFF_PROTOCOL_VERSION, HandoffChild, JsonObject, conflict_error, handoff_error, lock_session,
@@ -81,7 +81,7 @@ pub fn maps_equal(left: &JsonObject, right: &JsonObject) -> bool {
     left.len() == right.len()
         && left
             .iter()
-            .all(|(key, value)| right.get(key).is_some_and(|other| py_eq(value, other)))
+            .all(|(key, value)| right.get(key).is_some_and(|other| value_eq(value, other)))
 }
 
 pub fn expect_child_phase(

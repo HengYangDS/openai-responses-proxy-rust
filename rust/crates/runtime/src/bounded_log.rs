@@ -44,7 +44,7 @@ fn is_space(c: char) -> bool {
 fn is_word(c: char) -> bool {
     // Word characters are Unicode categories L* and N*. Rust's `is_alphanumeric()` also holds
     // Other_Alphabetic marks, so a mark adjacent to a keyword counts as a word character here;
-    // recorded inputs never contain that shape.
+    // inputs never contain that shape.
     c.is_alphanumeric() || c == '_'
 }
 

@@ -7,8 +7,8 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::InstallationContext;
+use super::encoded;
 use super::owned_files;
-use super::py;
 
 mod versions;
 pub use self::versions::{compare_versions, is_version, is_version_text, version_key};
@@ -18,7 +18,7 @@ pub const TRANSACTION_JOURNAL_SCHEMA: i64 = 7;
 pub const TERMINAL_STATES: [&str; 4] = ["closed", "rolled_back", "finalized", "purged"];
 
 pub fn transaction_root(ctx: &InstallationContext) -> PathBuf {
-    PathBuf::from(py::py_path_string(Path::new(&format!(
+    PathBuf::from(encoded::path_string(Path::new(&format!(
         "{}.transaction",
         ctx.install_dir
     ))))
@@ -31,7 +31,7 @@ pub fn installed_path(ctx: &InstallationContext) -> PathBuf {
 pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
     PathBuf::from(format!(
         "{}.json",
-        py::py_path_string(&transaction_root(ctx))
+        encoded::path_string(&transaction_root(ctx))
     ))
 }
 
@@ -42,23 +42,23 @@ fn error_message(error: &str) -> &str {
 }
 
 fn exists_or_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path)).is_ok()
+    std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
 fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(py::fs_path(path))
+    std::fs::symlink_metadata(encoded::fs_path(path))
         .map(|metadata| metadata.file_type().is_symlink())
         .unwrap_or(false)
 }
 
 fn is_file(path: &Path) -> bool {
-    std::fs::metadata(py::fs_path(path))
+    std::fs::metadata(encoded::fs_path(path))
         .map(|metadata| metadata.is_file())
         .unwrap_or(false)
 }
 
 fn is_dir(path: &Path) -> bool {
-    std::fs::metadata(py::fs_path(path))
+    std::fs::metadata(encoded::fs_path(path))
         .map(|metadata| metadata.is_dir())
         .unwrap_or(false)
 }
@@ -92,7 +92,7 @@ pub fn status(ctx: &InstallationContext) -> Result<Option<Value>, String> {
         "phase",
     ];
     let mut result = Map::new();
-    if let Some(map) = py::dict_view(&journal) {
+    if let Some(map) = encoded::dict_view(&journal) {
         for key in allowed {
             if let Some(value) = map.get(key) {
                 result.insert(key.to_string(), value.clone());
@@ -103,56 +103,58 @@ pub fn status(ctx: &InstallationContext) -> Result<Option<Value>, String> {
 }
 
 fn journal_invalid() -> String {
-    py::install_error("payload transaction journal fields are invalid")
+    encoded::install_error("payload transaction journal fields are invalid")
 }
 
 pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
     let root = transaction_root(ctx);
     if is_symlink(&root) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction root is a symbolic link",
         ));
     }
     if exists_or_symlink(&root) && !is_dir(&root) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction root is not a directory",
         ));
     }
     let path = journal_path(ctx);
     if is_symlink(&path) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction journal is a symbolic link",
         ));
     }
     if !exists_or_symlink(&path) {
-        return Err(py::install_error("payload transaction journal is missing"));
+        return Err(encoded::install_error(
+            "payload transaction journal is missing",
+        ));
     }
     if !is_file(&path) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction journal is not a regular file",
         ));
     }
-    let content = std::fs::read(py::fs_path(&path))
-        .map_err(|_| py::install_error("payload transaction journal could not be read"))?;
+    let content = std::fs::read(encoded::fs_path(&path))
+        .map_err(|_| encoded::install_error("payload transaction journal could not be read"))?;
     let text = String::from_utf8(content.clone())
-        .map_err(|_| py::install_error("payload transaction journal is malformed JSON"))?;
+        .map_err(|_| encoded::install_error("payload transaction journal is malformed JSON"))?;
     let journal: Value = serde_json::from_str(&text)
-        .map_err(|_| py::install_error("payload transaction journal is malformed JSON"))?;
-    if py::dict_view(&journal).is_none() {
+        .map_err(|_| encoded::install_error("payload transaction journal is malformed JSON"))?;
+    if encoded::dict_view(&journal).is_none() {
         return Err(journal_invalid());
     }
     let canonical = digest::canonical_json(journal.clone()).map_err(|_| journal_invalid())?;
     if canonical != content {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction journal is not canonical JSON",
         ));
     }
-    let map = py::dict_view(&journal).cloned().unwrap_or_default();
-    if !py::py_eq(
+    let map = encoded::dict_view(&journal).cloned().unwrap_or_default();
+    if !encoded::value_eq(
         map.get("schema_version").unwrap_or(&Value::Null),
         &json!(TRANSACTION_JOURNAL_SCHEMA),
     ) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction journal schema is unsupported",
         ));
     }
@@ -236,7 +238,7 @@ pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
     let state = state_text.unwrap_or("");
     if state == "purged" {
         if is_dir(&root) {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "payload removal has an unexpected transaction directory",
             ));
         }
@@ -253,18 +255,18 @@ pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
                 transaction_id.as_str().unwrap_or("")
             );
             if files.keys().any(|name| !name.starts_with(&prefix)) {
-                return Err(py::install_error(
+                return Err(encoded::install_error(
                     "payload transaction disposal generation is invalid",
                 ));
             }
         }
     } else if !matches!(state, "closed" | "finalized") {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction disposal inventory is missing",
         ));
     }
     if !is_dir(&root) && !TERMINAL_STATES.contains(&state) && state != "prepared" {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload transaction root is not a directory",
         ));
     }
@@ -272,13 +274,17 @@ pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
 }
 
 fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
-    let files = py::dict_get(journal, "files")?.unwrap_or(Value::Null);
-    let state = py::dict_get_or_null(journal, "state")?;
-    let Some(map) = py::dict_view(&files) else {
-        return Err(py::install_error("payload removal inventory is invalid"));
+    let files = encoded::dict_get(journal, "files")?.unwrap_or(Value::Null);
+    let state = encoded::dict_get_or_null(journal, "state")?;
+    let Some(map) = encoded::dict_view(&files) else {
+        return Err(encoded::install_error(
+            "payload removal inventory is invalid",
+        ));
     };
-    if map.is_empty() && py::py_eq(&state, &json!("purged")) {
-        return Err(py::install_error("payload removal inventory is invalid"));
+    if map.is_empty() && encoded::value_eq(&state, &json!("purged")) {
+        return Err(encoded::install_error(
+            "payload removal inventory is invalid",
+        ));
     }
     let mut result = Map::new();
     for (name, expected) in map {
@@ -290,10 +296,14 @@ fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
         };
         let member = if head == identity::PAYLOAD_GENERATIONS_DIRNAME {
             let Some((generation_name, member_part)) = rest.split_once('/') else {
-                return Err(py::install_error("payload removal generation is invalid"));
+                return Err(encoded::install_error(
+                    "payload removal generation is invalid",
+                ));
             };
             if !identity::is_payload_generation_name_text(generation_name) {
-                return Err(py::install_error("payload removal generation is invalid"));
+                return Err(encoded::install_error(
+                    "payload removal generation is invalid",
+                ));
             }
             member_part
         } else {
@@ -305,7 +315,7 @@ fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
         if (!is_metadata && !is_state_name && !inventory::is_runtime_file(member))
             || !digest::is_sha256(expected)
         {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "payload removal file identity is invalid",
             ));
         }
@@ -389,15 +399,15 @@ pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String
         return Ok(None);
     }
     if is_symlink(&path) || !is_file(&path) {
-        return Err(py::install_error("installed release state is invalid"));
+        return Err(encoded::install_error("installed release state is invalid"));
     }
     let state = owned_files::read_canonical_json(&path, "installed release state", None)?;
-    let map = py::dict_view(&state).cloned().unwrap_or_default();
-    if !py::py_eq(
+    let map = encoded::dict_view(&state).cloned().unwrap_or_default();
+    if !encoded::value_eq(
         map.get("schema_version").unwrap_or(&Value::Null),
         &json!(INSTALLED_RELEASE_STATE_SCHEMA),
     ) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed release state schema is unsupported",
         ));
     }
@@ -406,9 +416,9 @@ pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String
     let runtime = map.get("runtime").cloned().unwrap_or(Value::Null);
     if !matches!(transaction_id, Value::String(ref text) if !text.is_empty())
         || !digest::is_sha256(&receipt)
-        || py::dict_view(&runtime).is_none()
+        || encoded::dict_view(&runtime).is_none()
     {
-        return Err(py::install_error("installed release state is invalid"));
+        return Err(encoded::install_error("installed release state is invalid"));
     }
     require_version(&state)?;
     require_command(&state)?;
@@ -416,20 +426,20 @@ pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String
 }
 
 pub fn require_version(state: &Value) -> Result<String, String> {
-    let version = py::dict_get(state, "version")?.unwrap_or(Value::Null);
+    let version = encoded::dict_get(state, "version")?.unwrap_or(Value::Null);
     match version {
         Value::String(text) if is_version_text(&text) => Ok(text),
-        _ => Err(py::install_error(
+        _ => Err(encoded::install_error(
             "installed release state version is invalid",
         )),
     }
 }
 
 pub fn require_command(state: &Value) -> Result<String, String> {
-    let command = py::dict_get(state, "command")?.unwrap_or(Value::Null);
+    let command = encoded::dict_get(state, "command")?.unwrap_or(Value::Null);
     match command {
         Value::String(text) if !text.is_empty() && text.starts_with('/') => Ok(text),
-        _ => Err(py::install_error(
+        _ => Err(encoded::install_error(
             "installed release state command path is invalid",
         )),
     }

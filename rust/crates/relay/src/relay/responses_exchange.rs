@@ -7,7 +7,7 @@ use super::downstream::{self, error_label};
 use super::exchange;
 use super::operational_log;
 use super::responses::handler_path;
-use super::{pyobj, settings, telemetry};
+use super::{encoded, settings, telemetry};
 
 pub(super) fn relay_catalog(
     handler: &Value,
@@ -44,9 +44,9 @@ pub(super) fn relay_catalog(
             return Ok(());
         }
     };
-    let status = pyobj::get_attr(&response, "status")
+    let status = encoded::get_attr(&response, "status")
         .ok()
-        .and_then(|v| pyobj::py_int(&v))
+        .and_then(|v| encoded::as_int(&v))
         .unwrap_or(0);
     if status >= 400 {
         telemetry::record_failure(&format!("catalog_http_{status}"));
@@ -160,8 +160,8 @@ pub(super) fn write_deadline_begin(handler: &Value) -> Result<(), String> {
     if super::transport::handler_transport(handler).is_some() {
         return Ok(());
     }
-    let _ = pyobj::get_attr(handler, "wfile")?;
-    let connection = pyobj::get_attr(handler, "connection")?;
-    let _ = pyobj::get_attr(&connection, "gettimeout")?;
+    let _ = encoded::get_attr(handler, "wfile")?;
+    let connection = encoded::get_attr(handler, "connection")?;
+    let _ = encoded::get_attr(&connection, "gettimeout")?;
     Ok(())
 }

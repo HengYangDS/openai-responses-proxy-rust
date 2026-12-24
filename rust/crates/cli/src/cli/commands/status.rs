@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_lifecycle::lifecycle::{
-    command as lifecycle_command, context, deployment, generation,
+    command as lifecycle_command, context, deployment, encoded, generation,
     native::{self, process},
-    projection, py, records,
+    projection, records,
 };
 use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
@@ -66,14 +66,14 @@ pub(super) fn load_retained_or_none(
     let root = generation::root(ctx);
     if selection.is_none() {
         if lexists(&root) {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "payload generation store exists without a durable selector",
             ));
         }
         return Ok(None);
     }
     if is_symlink(&root) || !root.is_dir() {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation store is unavailable or invalid",
         ));
     }
@@ -85,26 +85,26 @@ pub(super) fn load_retained_or_none(
     if let Some(predecessor) = &selection.predecessor {
         expected.insert(predecessor.clone());
     }
-    let entries = std::fs::read_dir(py::fs_path(&root))
-        .map_err(|_| py::install_error("payload generation store is unreadable"))?;
+    let entries = std::fs::read_dir(encoded::fs_path(&root))
+        .map_err(|_| encoded::install_error("payload generation store is unreadable"))?;
     let mut names = BTreeSet::new();
     for entry in entries {
         let entry =
-            entry.map_err(|_| py::install_error("payload generation store is unreadable"))?;
+            entry.map_err(|_| encoded::install_error("payload generation store is unreadable"))?;
         if entry
             .file_type()
             .map(|kind| kind.is_symlink())
             .unwrap_or(false)
             || !entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false)
         {
-            return Err(py::install_error(
+            return Err(encoded::install_error(
                 "payload generation store is not closed over its selector",
             ));
         }
         names.insert(entry.file_name().to_string_lossy().into_owned());
     }
     if names != expected {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "payload generation store is not closed over its selector",
         ));
     }
@@ -115,11 +115,11 @@ pub(super) fn load_retained_or_none(
     let predecessor_ctx = generation::context(ctx, &predecessor_id)?;
     let successor = payload_identity::committed_payload(Path::new(&active_ctx.executable))
         .ok_or_else(|| {
-            py::install_error("retained rollback successor generation identity is invalid")
+            encoded::install_error("retained rollback successor generation identity is invalid")
         })?;
     let predecessor = payload_identity::committed_payload(Path::new(&predecessor_ctx.executable))
         .ok_or_else(|| {
-        py::install_error("retained rollback predecessor generation identity is invalid")
+        encoded::install_error("retained rollback predecessor generation identity is invalid")
     })?;
     let installed = records::read_installed(ctx)?;
     let bound = installed
@@ -133,7 +133,7 @@ pub(super) fn load_retained_or_none(
                 && map.get("command").and_then(Value::as_str) == Some(ctx.command.as_str())
         });
     if !bound {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "retained rollback installed binding is invalid",
         ));
     }

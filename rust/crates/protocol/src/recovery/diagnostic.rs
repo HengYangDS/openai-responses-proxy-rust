@@ -1,10 +1,10 @@
-//! `format_diagnostic` over bridge-encoded `InputDiagnostic` instances.
+//! `format_diagnostic` over encoded `InputDiagnostic` instances.
 
-use crate::replay::pyval::{DictRef, as_dict, py_str_points, py_truthy};
+use crate::replay::values::{DictRef, as_dict, string_points, truthy};
 use serde_json::Value;
 
 use super::deps::type_name;
-use super::json::py_float_repr;
+use super::json::float_repr;
 
 const FLAGS: [&str; 8] = [
     "matched_pairs",
@@ -38,12 +38,15 @@ pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
         })
     };
     let mut fields = vec![
-        join_field("input_items_bucket", py_str(field("input_items_bucket")?)?),
+        join_field(
+            "input_items_bucket",
+            text_points(field("input_items_bucket")?)?,
+        ),
         join_field("item_types", format_counts(field("item_types")?)?),
         join_field("content_types", format_counts(field("content_types")?)?),
     ];
     for flag in FLAGS {
-        let value = if py_truthy(field(flag)?) {
+        let value = if truthy(field(flag)?) {
             "present"
         } else {
             "absent"
@@ -51,13 +54,16 @@ pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
         fields.push(join_field(flag, pts(value)));
     }
     let reason = field("first_incompatible_reason")?;
-    let reason = if py_truthy(reason) {
-        py_str(reason)?
+    let reason = if truthy(reason) {
+        text_points(reason)?
     } else {
         pts("-")
     };
     fields.push(join_field("first_incompatible_reason", reason));
-    fields.push(join_field("shape_sha256", py_str(field("shape_sha256")?)?));
+    fields.push(join_field(
+        "shape_sha256",
+        text_points(field("shape_sha256")?)?,
+    ));
 
     let mut joined = fields.join(&[u32::from(' ')][..]);
     joined.truncate(768);
@@ -78,8 +84,8 @@ fn instance(value: &Value) -> Option<(String, DictRef<'_>)> {
     let Value::Object(outer) = value else {
         return None;
     };
-    // The bridge wraps a plain dict whose keys look like a marker under `$object`; the nested
-    // instance shape is the decoded InputDiagnostic a recorded string-form marker stands for.
+    // A plain dict whose keys look like a marker is wrapped under `$object`; the nested
+    // instance shape is the decoded `InputDiagnostic` that a string-form marker stands for.
     let nested = outer.len() == 1 && outer.contains_key("$object");
     let o = match (nested, outer.get("$object")) {
         (false, _) => outer,
@@ -112,7 +118,7 @@ fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
     let mut entries: Vec<(Vec<u32>, &Value)> = dict
         .entries()
         .into_iter()
-        .map(|(key, item)| (py_str_points(&key).unwrap_or_default(), item))
+        .map(|(key, item)| (string_points(&key).unwrap_or_default(), item))
         .collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     if entries.is_empty() {
@@ -125,16 +131,16 @@ fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
         }
         out.extend(key.iter().copied());
         out.push(u32::from(':'));
-        out.extend(py_str(item)?);
+        out.extend(text_points(item)?);
     }
     Ok(out)
 }
 
-fn py_str(value: &Value) -> Result<Vec<u32>, String> {
-    if let Some(points) = py_str_points(value) {
+fn text_points(value: &Value) -> Result<Vec<u32>, String> {
+    if let Some(points) = string_points(value) {
         return Ok(points);
     }
-    Ok(py_repr(value))
+    Ok(repr_points(value))
 }
 
 fn joined_seq(open: char, close: char, items: &[Value], trailing_comma: bool) -> Vec<u32> {
@@ -143,7 +149,7 @@ fn joined_seq(open: char, close: char, items: &[Value], trailing_comma: bool) ->
         if index > 0 {
             push(&mut out, ", ");
         }
-        out.extend(py_repr(item));
+        out.extend(repr_points(item));
     }
     if trailing_comma {
         out.push(u32::from(','));
@@ -152,8 +158,8 @@ fn joined_seq(open: char, close: char, items: &[Value], trailing_comma: bool) ->
     out
 }
 
-fn py_repr(value: &Value) -> Vec<u32> {
-    if let Some(points) = py_str_points(value) {
+fn repr_points(value: &Value) -> Vec<u32> {
+    if let Some(points) = string_points(value) {
         return str_repr(&points);
     }
     if let Some(dict) = as_dict(value) {
@@ -166,9 +172,9 @@ fn py_repr(value: &Value) -> Vec<u32> {
             if index > 0 {
                 push(&mut out, ", ");
             }
-            out.extend(py_repr(key));
+            out.extend(repr_points(key));
             push(&mut out, ": ");
-            out.extend(py_repr(item));
+            out.extend(repr_points(item));
         }
         out.push(u32::from('}'));
         return out;
@@ -192,7 +198,7 @@ fn py_repr(value: &Value) -> Vec<u32> {
             } else if f.is_infinite() {
                 pts(if f > 0.0 { "inf" } else { "-inf" })
             } else {
-                pts(&py_float_repr(f))
+                pts(&float_repr(f))
             }
         }
         Value::Number(n) => pts(&n.to_string()),
@@ -210,7 +216,7 @@ fn py_repr(value: &Value) -> Vec<u32> {
                             "Infinity" => "inf".to_string(),
                             "-Infinity" => "-inf".to_string(),
                             "-0" => "-0.0".to_string(),
-                            other => py_float_repr(other.parse().unwrap_or(0.0)),
+                            other => float_repr(other.parse().unwrap_or(0.0)),
                         };
                         return pts(&text);
                     }
@@ -219,7 +225,7 @@ fn py_repr(value: &Value) -> Vec<u32> {
                             .as_str()
                             .and_then(|s| s.parse::<f64>().ok())
                             .unwrap_or(0.0);
-                        return pts(&py_float_repr(f));
+                        return pts(&float_repr(f));
                     }
                     "$bytes" => {
                         let bytes: Vec<String> = inner
@@ -234,7 +240,7 @@ fn py_repr(value: &Value) -> Vec<u32> {
                             .unwrap_or_default();
                         return pts(&format!("b'{}'", bytes.join("")));
                     }
-                    "$object" => return py_repr(inner),
+                    "$object" => return repr_points(inner),
                     _ => {}
                 }
             }

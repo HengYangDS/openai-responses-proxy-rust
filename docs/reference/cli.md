@@ -30,5 +30,5 @@ The installed runtime configuration owns the listener port once a generation is 
 explicitly passed.
 
 Product-scoped environment variables use the `OPENAI_RESPONSES_PROXY_RUST_` prefix. The default
-loopback port is `8792`. `--json` emits stable JSON; the command grammar and exit codes follow the
-recorded CLI cases.
+loopback port is `8792`. `--json` emits stable JSON; the command grammar and exit codes follow
+the CLI contract.

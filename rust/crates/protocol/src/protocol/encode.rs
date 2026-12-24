@@ -1,12 +1,12 @@
-//! The recorder's value encoding for parsed JSON: markers for non-JSON values, and `$object`
-//! around a dict whose keys read like a marker.
+//! Value encoding for parsed JSON: markers for non-JSON values, and `$object` around a dict
+//! whose keys read like a marker.
 
 use serde_json::{Map, Number, Value, json};
 
-use super::pyjson::JVal;
-use super::pyval::{DictRef, as_dict, py_str_points};
+use super::json::JVal;
+use super::request_id::{DictRef, as_dict, string_points};
 
-/// The keys the recorder writes as markers; a dict that reads like one crosses under `$object`.
+/// The keys the value encoding uses as markers; a dict that reads like one crosses under `$object`.
 const MARKERS: &[&str] = &[
     "$bytes",
     "$codepoints",
@@ -121,7 +121,7 @@ pub fn encode_value(value: &JVal) -> Value {
 }
 
 /// Shortest round-trip digits for a float, with a decimal point or exponent.
-pub fn py_float_repr(f: f64) -> String {
+pub fn float_repr(f: f64) -> String {
     if f == 0.0 {
         return (if f.is_sign_negative() { "-0.0" } else { "0.0" }).to_string();
     }
@@ -196,7 +196,7 @@ fn write_value(
     ensure_ascii: bool,
     allow_nan: bool,
 ) -> Result<(), EncodeError> {
-    if let Some(points) = py_str_points(value) {
+    if let Some(points) = string_points(value) {
         return write_string(out, &points, ensure_ascii);
     }
     if let Some(dict) = as_dict(value) {
@@ -220,7 +220,7 @@ fn write_value(
             if index > 0 {
                 out.push(',');
             }
-            let Some(points) = py_str_points(&key) else {
+            let Some(points) = string_points(&key) else {
                 return Err(EncodeError);
             };
             write_string(out, &points, ensure_ascii)?;
@@ -245,7 +245,7 @@ fn write_value(
             "-0" => out.push_str("-0.0"),
             other => {
                 let f: f64 = other.parse().map_err(|_| EncodeError)?;
-                out.push_str(&py_float_repr(f));
+                out.push_str(&float_repr(f));
             }
         }
         return Ok(());
@@ -260,7 +260,7 @@ fn write_value(
         } else if f.is_infinite() {
             out.push_str(if f > 0.0 { "Infinity" } else { "-Infinity" });
         } else {
-            out.push_str(&py_float_repr(f));
+            out.push_str(&float_repr(f));
         }
         return Ok(());
     }
@@ -270,7 +270,7 @@ fn write_value(
         Value::Number(n) => {
             if n.is_f64() {
                 let f = n.as_f64().ok_or(EncodeError)?;
-                out.push_str(&py_float_repr(f));
+                out.push_str(&float_repr(f));
             } else if let Some(i) = n.as_i64() {
                 out.push_str(&i.to_string());
             } else if let Some(u) = n.as_u64() {

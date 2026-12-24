@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::Value;
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 use super::settings;
 
 pub struct Throttle {
@@ -103,30 +103,30 @@ pub fn safe_exception_label(exc: Option<&Value>) -> String {
     match exc {
         None => "UnknownError".to_string(),
         Some(Value::Null) => "UnknownError".to_string(),
-        Some(value) => pyobj::type_name(value),
+        Some(value) => encoded::type_name(value),
     }
 }
 
 fn looks_like_exception(value: &Value) -> bool {
-    pyobj::instance_name(value).is_some_and(|name| {
+    encoded::instance_name(value).is_some_and(|name| {
         name.ends_with("Error") || name.ends_with("Exception") || name == "BaseException"
     })
 }
 
 fn int_attribute(value: &Value, name: &str) -> Option<i128> {
-    let found = pyobj::get_attr(value, name).ok()?;
-    pyobj::py_int(&found)
+    let found = encoded::get_attr(value, name).ok()?;
+    encoded::as_int(&found)
 }
 
 pub fn safe_exception_context(exc: Option<&Value>) -> String {
     let mut fields = vec![format!("exception={}", safe_exception_label(exc))];
-    let reason = exc.and_then(|value| pyobj::get_attr(value, "reason").ok());
+    let reason = exc.and_then(|value| encoded::get_attr(value, "reason").ok());
     let mut target = exc;
     let mut prefix = "";
     if let Some(reason) = &reason
         && looks_like_exception(reason)
     {
-        fields.push(format!("reason_exception={}", pyobj::type_name(reason)));
+        fields.push(format!("reason_exception={}", encoded::type_name(reason)));
         target = Some(reason);
         prefix = "reason_";
     }

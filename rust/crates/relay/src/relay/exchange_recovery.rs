@@ -3,10 +3,10 @@
 use serde_json::{Value, json};
 
 use super::exchange::{
-    attr, attr_bytes, attr_truthy, bytes_value, dict_bool, dict_int, exchange_log, py_bool_str,
-    set, tuple_pair,
+    attr, attr_bytes, attr_truthy, bool_text, bytes_value, dict_bool, dict_int, exchange_log, set,
+    tuple_pair,
 };
-use super::{downstream, pyobj, settings, telemetry};
+use super::{downstream, encoded, settings, telemetry};
 use crate::protocol::recovery::input as input_recovery;
 use crate::protocol::replay::projection as replay_projection;
 
@@ -28,7 +28,7 @@ pub fn accepted_recovery(exchange: &Value) -> Result<(), String> {
         if !metrics.is_null() {
             telemetry::record_counter(RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED, 1);
             let stages = attr(exchange, "response_failed_stages")?;
-            let stages = pyobj::py_int(&stages).unwrap_or(0);
+            let stages = encoded::as_int(&stages).unwrap_or(0);
             let detail = format!(
                 "bytes={}->{} retained_messages={} dropped_input_items={} pair_safe_stages={stages} ",
                 dict_int(&metrics, "original_bytes")?,
@@ -67,7 +67,7 @@ pub fn accepted_recovery(exchange: &Value) -> Result<(), String> {
 
 pub fn input_variant_accepted(exchange: &Value) -> Result<(), String> {
     if !(attr_truthy(exchange, "used_input_variant_dialogue")?
-        && pyobj::py_truthy(&attr(exchange, "input_variant_metrics")?))
+        && encoded::truthy(&attr(exchange, "input_variant_metrics")?))
     {
         return Ok(());
     }
@@ -134,7 +134,7 @@ pub fn apply_provider_bound_degradation(exchange: &mut Value) -> Result<bool, St
     let (Some(body), Some(markers)) = (body, markers) else {
         return Ok(false);
     };
-    let markers = pyobj::py_int(&markers).unwrap_or(0);
+    let markers = encoded::as_int(&markers).unwrap_or(0);
     set(exchange, "_provider_bound_body", Value::Null)?;
     set(
         exchange,
@@ -203,7 +203,7 @@ pub(super) fn recover_input_variant(exchange: &mut Value) -> Result<bool, String
             metrics.recovery_bytes,
             metrics.retained_messages,
             metrics.dropped_input_items,
-            py_bool_str(metrics.prompt_cache_key_removed),
+            bool_text(metrics.prompt_cache_key_removed),
         ),
     )?;
     Ok(true)
@@ -218,7 +218,7 @@ pub(super) fn recover_response_failed(
         return Ok(false);
     }
     let stages_value = attr(exchange, "response_failed_stages")?;
-    let stages = pyobj::py_int(&stages_value).unwrap_or(0) as i64;
+    let stages = encoded::as_int(&stages_value).unwrap_or(0) as i64;
     if stages < settings::response_failed_max_stages() {
         let result = crate::protocol::recovery::compact_request(
             attr_bytes(exchange, "attempt_body")?,
@@ -253,8 +253,8 @@ pub(super) fn recover_response_failed(
                     dict_int(&metrics, "budget_bytes")?,
                     dict_int(&metrics, "removed_inputs")?,
                     dict_int(&metrics, "retained_inputs")?,
-                    py_bool_str(dict_bool(&metrics, "prompt_cache_key_removed", false)?),
-                    py_bool_str(budget_met),
+                    bool_text(dict_bool(&metrics, "prompt_cache_key_removed", false)?),
+                    bool_text(budget_met),
                 ),
             )?;
             return Ok(true);
@@ -286,7 +286,7 @@ pub(super) fn recover_response_failed(
             dict_int(&metrics, "recovery_bytes")?,
             dict_int(&metrics, "retained_messages")?,
             dict_int(&metrics, "dropped_input_items")?,
-            py_bool_str(dict_bool(&metrics, "prompt_cache_key_removed", false)?),
+            bool_text(dict_bool(&metrics, "prompt_cache_key_removed", false)?),
         ),
     )?;
     Ok(true)
@@ -335,7 +335,7 @@ pub(super) fn recover_provider_bound_degradation(exchange: &mut Value) -> Result
 pub(super) fn exhaust_response_failed(exchange: &mut Value) -> Result<(), String> {
     telemetry::record_counter("response_failed_recovery_exhausted", 1);
     telemetry::record_failure("response_failed_recovery_exhausted");
-    let stages = pyobj::py_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
+    let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
     let dialogue = attr_truthy(exchange, "used_response_failed_dialogue")?;
     let attempts = stages + i64::from(dialogue) + 1;
     let payload = crate::protocol::recovery::exhausted_payload(attempts)?;
@@ -353,7 +353,7 @@ pub(super) fn exhaust_response_failed(exchange: &mut Value) -> Result<(), String
         "response_failed_recovery_exhausted",
         &format!(
             "attempts={attempts} pair_safe_stages={stages} dialogue_recovery={} upstream_status=400 ",
-            py_bool_str(dialogue),
+            bool_text(dialogue),
         ),
     )
 }

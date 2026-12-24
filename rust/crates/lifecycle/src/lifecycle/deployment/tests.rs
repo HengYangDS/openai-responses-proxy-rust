@@ -58,11 +58,11 @@ use serde_json::json;
 
 use crate::lifecycle::artifact::{AdmittedArtifact, ArtifactFile};
 use crate::lifecycle::native::ServiceError;
-use crate::lifecycle::{generation, py, records, transaction::execution};
+use crate::lifecycle::{encoded, generation, records, transaction::execution};
 use openai_responses_proxy_rust_serving::serving::{digest as serving_digest, inventory};
 
 fn temp_context() -> InstallationContext {
-    let root = std::env::temp_dir().join(format!("orpr-deploy-{}", py::uuid_hex32()));
+    let root = std::env::temp_dir().join(format!("orpr-deploy-{}", encoded::uuid_hex32()));
     InstallationContext {
         install_dir: root.join("install").to_string_lossy().into_owned(),
         command: root

@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use crate::replay::input::project_input;
 use crate::replay::items::{self, CurrentTurn};
-use crate::replay::pyval::{
-    as_dict, as_list, is_nonempty_py_str, is_py_str, py_str_equals, py_str_points, py_truthy,
+use crate::replay::values::{
+    as_dict, as_list, is_nonempty_str, is_str_value, str_equals, string_points, truthy,
 };
 use serde_json::{Map, Value, json};
 
@@ -97,12 +97,12 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
         let Some(items) = as_list(&include) else {
             return rejected("invalid_include");
         };
-        if !items.iter().all(is_py_str) {
+        if !items.iter().all(is_str_value) {
             return rejected("invalid_include");
         }
         let trimmed: Vec<Value> = items
             .iter()
-            .filter(|item| !py_str_equals(item, ENCRYPTED_INCLUDE))
+            .filter(|item| !str_equals(item, ENCRYPTED_INCLUDE))
             .cloned()
             .collect();
         include_trimmed = trimmed.len() != items.len();
@@ -112,8 +112,8 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
     let mut metrics_any = false;
     let mut input_dependencies = empty_deps();
     match dict_get(&candidate, "input").cloned() {
-        Some(raw_input) if py_str_points(&raw_input).is_some() => {
-            if py_str_points(&raw_input).is_some_and(|points| points.is_empty()) {
+        Some(raw_input) if string_points(&raw_input).is_some() => {
+            if string_points(&raw_input).is_some_and(|points| points.is_empty()) {
                 return rejected("empty_input");
             }
         }
@@ -132,7 +132,7 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
                     let deps = parts.and_then(|p| p.get(2)).cloned().unwrap_or(Value::Null);
                     set(&mut candidate, "input", projected);
                     if let Some(metrics_dict) = as_dict(&metrics) {
-                        metrics_any = metrics_dict.entries().iter().any(|(_, v)| py_truthy(v));
+                        metrics_any = metrics_dict.entries().iter().any(|(_, v)| truthy(v));
                     }
                     input_dependencies = deps;
                 }
@@ -232,18 +232,18 @@ fn classify(code: i64, err_body: &[u8]) -> Option<&'static str> {
         && deps::str_is(error_code, "validation_error")
         && deps::str_is(error.get("param"), "")
         && message
-            .and_then(py_str_points)
+            .and_then(string_points)
             .is_some_and(|points| capacity_message(&points))
     {
         return Some("capacity");
     }
-    if deps::str_is(error_code, "response_failed") && error_type.is_some_and(is_nonempty_py_str) {
+    if deps::str_is(error_code, "response_failed") && error_type.is_some_and(is_nonempty_str) {
         return Some("full");
     }
     if deps::str_is(error_code, "invalid_prompt")
         && deps::str_is(error_type, "invalid_request_error")
         && message
-            .and_then(py_str_points)
+            .and_then(string_points)
             .is_some_and(|points| starts_with_str(&points, "Request blocked."))
     {
         return Some("full");
@@ -477,7 +477,7 @@ fn try_build(
         let Some(entries) = entries_of(item) else {
             return Err(deps::attr_error(&deps::type_name(item), "get"));
         };
-        if dict_get(&entries, "type").is_some_and(|v| py_str_equals(v, "message")) {
+        if dict_get(&entries, "type").is_some_and(|v| str_equals(v, "message")) {
             retained_messages += 1;
         }
     }

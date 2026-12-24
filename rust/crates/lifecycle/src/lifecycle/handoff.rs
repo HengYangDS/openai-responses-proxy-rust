@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use openai_responses_proxy_rust_serving::serving::digest;
 use openai_responses_proxy_rust_serving::serving::handoff::transaction as handoff_transaction;
 
-use super::py;
+use super::encoded;
 
 pub const HANDOFF_PROTOCOL_VERSION: i64 = 2;
 pub const RUNTIME_DIGEST_FIELDS: [&str; 3] = [
@@ -21,18 +21,18 @@ pub const RUNTIME_IDENTITY_FIELDS: [&str; 4] = [
 ];
 
 pub fn fields_match(actual: &Value, expected: &Value) -> Result<bool, String> {
-    let Some(expected_map) = py::dict_view(expected) else {
-        return Err(py::attribute_error(expected, "items"));
+    let Some(expected_map) = encoded::dict_view(expected) else {
+        return Err(encoded::attribute_error(expected, "items"));
     };
-    let Some(actual_map) = py::dict_view(actual) else {
+    let Some(actual_map) = encoded::dict_view(actual) else {
         if expected_map.is_empty() {
             return Ok(true);
         }
-        return Err(py::attribute_error(actual, "get"));
+        return Err(encoded::attribute_error(actual, "get"));
     };
     for (field, value) in expected_map {
         let present = actual_map.get(field).cloned().unwrap_or(Value::Null);
-        if !py::py_eq(&present, value) {
+        if !encoded::value_eq(&present, value) {
             return Ok(false);
         }
     }
@@ -80,7 +80,7 @@ fn available_transaction(state: Option<&Value>, transaction_id: Option<&Value>) 
 }
 
 fn identity_is_valid(runtime: &Value) -> Result<bool, String> {
-    let Some(map) = py::dict_view(runtime) else {
+    let Some(map) = encoded::dict_view(runtime) else {
         return Ok(false);
     };
     let digests_valid = RUNTIME_DIGEST_FIELDS
@@ -108,10 +108,10 @@ pub fn runtime_supports_handoff(runtime: Option<&Value>) -> Result<bool, String>
     let Some(runtime) = runtime else {
         return Ok(false);
     };
-    if py::dict_view(runtime).is_none() || !identity_is_valid(runtime)? {
+    if encoded::dict_view(runtime).is_none() || !identity_is_valid(runtime)? {
         return Ok(false);
     }
-    let Some(map) = py::dict_view(runtime) else {
+    let Some(map) = encoded::dict_view(runtime) else {
         return Ok(false);
     };
     let Some(Value::Array(capabilities)) = map.get("handoff_capabilities") else {

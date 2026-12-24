@@ -53,7 +53,7 @@ fn encoded_type_name(value: &Value) -> &'static str {
         Value::Array(_) => "list",
         Value::Object(o) => match o.get("$object") {
             Some(Value::String(name)) if o.contains_key("attrs") => {
-                // The class names that reach this bridge are fixed; unknown classes are rare.
+                // The class names that reach this encoding are fixed; unknown classes are rare.
                 match name.as_str() {
                     "OSError" => "OSError",
                     _ => "object",

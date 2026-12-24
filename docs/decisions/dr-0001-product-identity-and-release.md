@@ -13,11 +13,11 @@ relations:
 
 ## Context
 
-The first Rust build inherited the earlier product's `openai-responses-proxy` name and `8.0.11` version so recorded CLI cases would match. That made the independent product collide with the earlier service identifiers and duplicate a release line already published by the earlier repository.
+The first Rust build inherited the earlier product's `openai-responses-proxy` name and `8.0.11` version so existing CLI cases would match. That made the independent product collide with the earlier service identifiers and duplicate a release line already published by the earlier repository.
 
 ## Decision
 
-Use the standalone `openai-responses-proxy-rust` product identity for the executable, display name, environment prefix, service identifier, and release namespace, and start at version `0.1.0`. Withdraw the inherited `v8.0.11` release and publish `v0.1.0` with platform packages. Recorded CLI cases and current documentation follow the new identity.
+Use the standalone `openai-responses-proxy-rust` product identity for the executable, display name, environment prefix, service identifier, and release namespace, and start at version `0.1.0`. Withdraw the inherited `v8.0.11` release and publish `v0.1.0` with platform packages. CLI cases and current documentation follow the new identity.
 
 ## Alternatives Rejected
 
@@ -26,8 +26,8 @@ Use the standalone `openai-responses-proxy-rust` product identity for the execut
 
 ## Consequences and Boundary
 
-Configuration uses `OPENAI_RESPONSES_PROXY_RUST_`; the earlier product's source stays in
-`reference/` only. At the time of this decision the native service installer was a bounded implementation
+Configuration uses `OPENAI_RESPONSES_PROXY_RUST_`; the earlier product is not part of this
+repository. At the time of this decision the native service installer was a bounded implementation
 boundary and package verification covered artifact integrity, extraction, and execution. DR-0002
 later implemented the signed native installation transaction; that record supersedes this
 boundary.

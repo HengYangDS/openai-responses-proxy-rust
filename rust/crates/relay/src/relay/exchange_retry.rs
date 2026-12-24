@@ -11,7 +11,7 @@ use super::exchange_recovery::{
     accepted_recovery, exhaust_response_failed, input_variant_exhausted, recover_capacity,
     recover_input_variant, recover_provider_bound_degradation, recover_response_failed,
 };
-use super::{cooldown, downstream, pyobj, settings, telemetry, upstream};
+use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 
 pub fn is_exchange_deadline(error: &str) -> bool {
@@ -32,9 +32,9 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
         other => other,
     };
     let deadline = attr_f64(exchange, "deadline")?;
-    let code_value = pyobj::get_attr(error, "code")?;
-    let status_code = pyobj::py_int(&code_value).unwrap_or(0) as i64;
-    let headers = pyobj::get_attr(error, "headers")?;
+    let code_value = encoded::get_attr(error, "code")?;
+    let status_code = encoded::as_int(&code_value).unwrap_or(0) as i64;
+    let headers = encoded::get_attr(error, "headers")?;
     let read = upstream::read_body(error, deadline, downstream::MAX_RESPONSES_JSON_BYTES);
     let payload = match read {
         Ok(payload) => payload,
@@ -73,7 +73,7 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
         telemetry::classify_upstream_failure(status_code, &payload, &disposition, exact);
     telemetry::record_upstream_classification(&classification);
     let target = attr(exchange, "target")?;
-    let origin = pyobj::str_text(&pyobj::get_attr(&target, "origin")?).unwrap_or_default();
+    let origin = encoded::str_text(&encoded::get_attr(&target, "origin")?).unwrap_or_default();
     if rate_limited {
         let seconds = cooldown::retry_after_seconds(&headers, None)?;
         cooldown::remember_failure(&cooldown::rate_limit_key(&origin), 1024, seconds, None);
@@ -127,7 +127,7 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
         return Ok("terminal".to_string());
     }
     let retry_ceiling = MAX_ATTEMPTS - 1;
-    let stages = pyobj::py_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
+    let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
     let transient_retries_used = attempt - stages;
     let retryable = !disposition.is_empty() && status_code != 400;
     if retryable && transient_retries_used < retry_ceiling {
@@ -208,7 +208,7 @@ fn transport_error(exchange: &mut Value, error: &str, attempt: i64) -> Result<St
         }
         return Ok("terminal".to_string());
     }
-    let stages = pyobj::py_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
+    let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
     let transient_retries_used = attempt - stages;
     if transient_retries_used < MAX_ATTEMPTS - 1 {
         exchange_log(

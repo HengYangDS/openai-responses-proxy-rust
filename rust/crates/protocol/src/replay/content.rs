@@ -2,8 +2,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::pyval::{
-    DictRef, as_dict, as_list, is_py_str, py_eq, py_str_equals, py_str_points, str_to_value,
+use super::values::{
+    DictRef, as_dict, as_list, is_str_value, str_equals, str_to_value, string_points, value_eq,
 };
 
 mod url;
@@ -25,7 +25,7 @@ fn reject_value(reason: &str) -> String {
 }
 
 fn is_str(value: Option<&Value>, text: &str) -> bool {
-    value.is_some_and(|v| py_str_equals(v, text))
+    value.is_some_and(|v| str_equals(v, text))
 }
 
 fn is_in(value: Option<&Value>, choices: &[&str]) -> bool {
@@ -39,7 +39,7 @@ fn text_block_value(typed: &DictRef, block_type: Option<&Value>) -> Result<Vec<u
         }
         if let Some(breakpoint) = typed.get("prompt_cache_breakpoint")
             && !breakpoint.is_null()
-            && !py_eq(breakpoint, &json!({"mode": "explicit"}))
+            && !value_eq(breakpoint, &json!({"mode": "explicit"}))
         {
             return reject("invalid_text_block");
         }
@@ -59,7 +59,7 @@ fn text_block_value(typed: &DictRef, block_type: Option<&Value>) -> Result<Vec<u
             return reject("invalid_text_block");
         }
     }
-    let Some(text) = typed.get("text").and_then(py_str_points) else {
+    let Some(text) = typed.get("text").and_then(string_points) else {
         return reject("invalid_text_block");
     };
     Ok(text)
@@ -119,7 +119,7 @@ pub(super) fn project_input_content(
     encrypted_marker: bool,
     root_ciphertext: i64,
 ) -> Result<InputContent, String> {
-    if let Some(points) = py_str_points(value)
+    if let Some(points) = string_points(value)
         && !points.is_empty()
     {
         return Ok(InputContent {
@@ -130,7 +130,7 @@ pub(super) fn project_input_content(
             local_images: 0,
         });
     }
-    if value.is_null() || is_py_str(value) {
+    if value.is_null() || is_str_value(value) {
         if root_ciphertext != 0 && encrypted_marker {
             return Ok(InputContent {
                 projected: json!([{"type": "input_text", "text": OPAQUE_CONTENT_MARKER}]),
@@ -140,7 +140,7 @@ pub(super) fn project_input_content(
                 local_images: 0,
             });
         }
-        return reject(if is_py_str(value) {
+        return reject(if is_str_value(value) {
             "empty_text_content"
         } else {
             "invalid_content"
@@ -169,7 +169,7 @@ pub(super) fn project_input_content(
                 || !is_str(block_type, "input_text");
         } else if is_str(block_type, "refusal") {
             if !typed.keys_equal(&["type", "refusal"])
-                || !typed.get("refusal").is_some_and(is_py_str)
+                || !typed.get("refusal").is_some_and(is_str_value)
             {
                 return reject("invalid_refusal_block");
             }
@@ -238,7 +238,7 @@ pub(super) fn project_assistant_text(
     encrypted_marker: bool,
     root_ciphertext: i64,
 ) -> Result<AssistantText, String> {
-    if let Some(points) = py_str_points(value) {
+    if let Some(points) = string_points(value) {
         if !points.is_empty() {
             if root_ciphertext != 0 && encrypted_marker {
                 let mut text = points;
@@ -293,7 +293,7 @@ pub(super) fn project_assistant_text(
             text.extend(text_block_value(&typed, block_type)?);
             changed = true;
         } else if is_str(block_type, "refusal") {
-            let refusal = typed.get("refusal").and_then(py_str_points);
+            let refusal = typed.get("refusal").and_then(string_points);
             if !typed.keys_equal(&["type", "refusal"]) {
                 return reject("invalid_refusal_block");
             }

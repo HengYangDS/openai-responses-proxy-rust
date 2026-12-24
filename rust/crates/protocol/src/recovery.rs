@@ -1,4 +1,4 @@
-//! The Rust port of `src/openai_responses_proxy/protocol/recovery/`.
+//! Request recovery: envelope sanitizing, compaction, and dialogue fallback.
 //!
 //! Recovery is pure request policy: it admits only the observed validation and capacity
 //! failures, and each fallback is a strictly smaller request-local projection that preserves
@@ -70,8 +70,8 @@ pub fn diagnose(raw: Vec<u8>) -> Value {
 }
 
 ///
-/// Returns `(recovery, metrics)` as the bridge encodes the original tuple; the updated
-/// dependencies are available from `input::build_recovery`.
+/// Returns `(recovery, metrics)` in encoded form; the updated dependencies are available
+/// from `input::build_recovery`.
 pub fn build_recovery(
     raw: Vec<u8>,
     budget: i64,
@@ -97,14 +97,14 @@ mod tests {
 
     #[test]
     fn float_repr_is_shortest_round_trip() {
-        assert_eq!(json::py_float_repr(1.0), "1.0");
-        assert_eq!(json::py_float_repr(-0.0), "-0.0");
-        assert_eq!(json::py_float_repr(1e16), "1e+16");
-        assert_eq!(json::py_float_repr(1e15), "1000000000000000.0");
-        assert_eq!(json::py_float_repr(1e-4), "0.0001");
-        assert_eq!(json::py_float_repr(1e-5), "1e-05");
-        assert_eq!(json::py_float_repr(0.1 + 0.2), "0.30000000000000004");
-        assert_eq!(json::py_float_repr(1.5e-7), "1.5e-07");
+        assert_eq!(json::float_repr(1.0), "1.0");
+        assert_eq!(json::float_repr(-0.0), "-0.0");
+        assert_eq!(json::float_repr(1e16), "1e+16");
+        assert_eq!(json::float_repr(1e15), "1000000000000000.0");
+        assert_eq!(json::float_repr(1e-4), "0.0001");
+        assert_eq!(json::float_repr(1e-5), "1e-05");
+        assert_eq!(json::float_repr(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(json::float_repr(1.5e-7), "1.5e-07");
     }
 
     #[test]

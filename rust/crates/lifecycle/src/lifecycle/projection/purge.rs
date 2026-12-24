@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use openai_responses_proxy_rust_serving::serving::digest;
 
+use super::super::encoded;
 use super::super::owned_files;
-use super::super::py;
 
 fn disposal_identity(root: &Path, target: &Path) -> Result<Vec<(u64, u64)>, std::io::Error> {
     use std::os::unix::fs::MetadataExt;
@@ -15,15 +15,15 @@ fn disposal_identity(root: &Path, target: &Path) -> Result<Vec<(u64, u64)>, std:
     let text = relative.to_string_lossy();
     let mut current = root.to_path_buf();
     let mut identities = Vec::new();
-    let root_meta = std::fs::symlink_metadata(py::fs_path(&current))?;
+    let root_meta = std::fs::symlink_metadata(encoded::fs_path(&current))?;
     identities.push((root_meta.dev(), root_meta.ino()));
     let parts: Vec<&str> = text.split('/').collect();
     for part in &parts[..parts.len().saturating_sub(1)] {
         current.push(part);
-        let metadata = std::fs::symlink_metadata(py::fs_path(&current))?;
+        let metadata = std::fs::symlink_metadata(encoded::fs_path(&current))?;
         identities.push((metadata.dev(), metadata.ino()));
     }
-    let metadata = std::fs::symlink_metadata(py::fs_path(target))?;
+    let metadata = std::fs::symlink_metadata(encoded::fs_path(target))?;
     identities.push((metadata.dev(), metadata.ino()));
     Ok(identities)
 }
@@ -33,33 +33,33 @@ fn disposal_failure(relative: &str, error: &std::io::Error) -> String {
         Some(code) => format!(" (OS error {code})"),
         None => String::new(),
     };
-    py::install_error(format!(
+    encoded::install_error(format!(
         "installed payload purge failed: {relative}{detail}"
     ))
 }
 
 fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
-    let Ok(_metadata) = std::fs::symlink_metadata(py::fs_path(install)) else {
+    let Ok(_metadata) = std::fs::symlink_metadata(encoded::fs_path(install)) else {
         return Ok(Vec::new());
     };
-    let link = std::fs::symlink_metadata(py::fs_path(install))
+    let link = std::fs::symlink_metadata(encoded::fs_path(install))
         .map(|value| value.file_type().is_symlink())
         .unwrap_or(false);
-    let directory = std::fs::metadata(py::fs_path(install))
+    let directory = std::fs::metadata(encoded::fs_path(install))
         .map(|value| value.is_dir())
         .unwrap_or(false);
     if link || !directory {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed payload root is not a real directory",
         ));
     }
     let mut remaining = Vec::new();
     let mut stack = vec![install.to_path_buf()];
     while let Some(current) = stack.pop() {
-        let entries = match std::fs::read_dir(py::fs_path(&current)) {
+        let entries = match std::fs::read_dir(encoded::fs_path(&current)) {
             Ok(value) => value,
             Err(_) => {
-                return Err(py::install_error(
+                return Err(encoded::install_error(
                     "installed payload residue inventory failed",
                 ));
             }
@@ -77,8 +77,8 @@ fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
         }
     }
     remaining.sort();
-    if remaining.is_empty() && std::fs::remove_dir(py::fs_path(install)).is_err() {
-        return Err(py::install_error(
+    if remaining.is_empty() && std::fs::remove_dir(encoded::fs_path(install)).is_err() {
+        return Err(encoded::install_error(
             "empty installed payload root removal failed",
         ));
     }
@@ -86,18 +86,18 @@ fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
 }
 
 pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
-    let Some(map) = py::dict_view(files) else {
-        return Err(py::attribute_error(files, "items"));
+    let Some(map) = encoded::dict_view(files) else {
+        return Err(encoded::attribute_error(files, "items"));
     };
-    let link = std::fs::symlink_metadata(py::fs_path(root))
+    let link = std::fs::symlink_metadata(encoded::fs_path(root))
         .map(|value| value.file_type().is_symlink())
         .unwrap_or(false);
-    let exists = std::fs::symlink_metadata(py::fs_path(root)).is_ok();
-    let directory = std::fs::metadata(py::fs_path(root))
+    let exists = std::fs::symlink_metadata(encoded::fs_path(root)).is_ok();
+    let directory = std::fs::metadata(encoded::fs_path(root))
         .map(|value| value.is_dir())
         .unwrap_or(false);
     if link || (exists && !directory) {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed payload root is not a real directory",
         ));
     }
@@ -107,7 +107,7 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
         let canonical =
             owned_files::canonical_relative(&Value::String(relative.clone()), "payload purge")?;
         let target_path = owned_files::path(root, &canonical);
-        if std::fs::symlink_metadata(py::fs_path(&target_path)).is_err() {
+        if std::fs::symlink_metadata(encoded::fs_path(&target_path)).is_err() {
             continue;
         }
         let target = owned_files::regular_file(root, relative, "installed payload purge")?;
@@ -116,8 +116,8 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
         let actual = digest::sha256_file(&target)?;
         let after =
             disposal_identity(root, &target).map_err(|error| disposal_failure(relative, &error))?;
-        if !py::py_eq(&Value::String(actual), expected) || after != before {
-            return Err(py::install_error(format!(
+        if !encoded::value_eq(&Value::String(actual), expected) || after != before {
+            return Err(encoded::install_error(format!(
                 "installed payload purge identity changed: {relative}"
             )));
         }
@@ -131,7 +131,7 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
     });
     for relative in order {
         let present =
-            std::fs::symlink_metadata(py::fs_path(&owned_files::path(root, relative))).is_ok();
+            std::fs::symlink_metadata(encoded::fs_path(&owned_files::path(root, relative))).is_ok();
         if !present {
             continue;
         }
@@ -155,13 +155,13 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
         };
         if before != identity
             || after != identity
-            || !py::py_eq(&Value::String(digest_value), &expected)
+            || !encoded::value_eq(&Value::String(digest_value), &expected)
         {
-            return Err(py::install_error(format!(
+            return Err(encoded::install_error(format!(
                 "installed payload purge identity changed: {relative}"
             )));
         }
-        std::fs::remove_file(py::fs_path(&target))
+        std::fs::remove_file(encoded::fs_path(&target))
             .map_err(|error| disposal_failure(relative, &error))?;
     }
     let owned: Vec<String> = map.keys().cloned().collect();
@@ -169,12 +169,12 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
     let residual: Vec<String> = map
         .keys()
         .filter(|relative| {
-            std::fs::symlink_metadata(py::fs_path(&owned_files::path(root, relative))).is_ok()
+            std::fs::symlink_metadata(encoded::fs_path(&owned_files::path(root, relative))).is_ok()
         })
         .cloned()
         .collect();
     if !residual.is_empty() {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "installed payload remains after purge: {}",
             residual.join(", ")
         )));

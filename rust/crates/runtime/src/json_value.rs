@@ -45,7 +45,7 @@ pub fn is_json_object(value: Value) -> Result<Value, String> {
     Ok(Value::Bool(is_tagged_dict(&value) && is_json_value(&value)))
 }
 
-fn py_repr_string(text: &str) -> String {
+fn repr_string(text: &str) -> String {
     let has_single = text.contains('\'');
     let has_double = text.contains('"');
     let quote = if has_single && !has_double { '"' } else { '\'' };
@@ -71,7 +71,7 @@ fn py_repr_string(text: &str) -> String {
     out
 }
 
-fn py_repr_float(x: f64) -> String {
+fn repr_float(x: f64) -> String {
     if x.is_nan() {
         return "nan".to_string();
     }
@@ -91,7 +91,7 @@ fn py_repr_float(x: f64) -> String {
     raw
 }
 
-fn py_repr(value: &Value) -> String {
+fn repr_value(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
         Value::Bool(true) => "True".to_string(),
@@ -100,12 +100,12 @@ fn py_repr(value: &Value) -> String {
             Some(i) if !n.is_f64() => i.to_string(),
             _ => match n.as_u64() {
                 Some(u) if !n.is_f64() => u.to_string(),
-                _ => py_repr_float(n.as_f64().unwrap_or(f64::NAN)),
+                _ => repr_float(n.as_f64().unwrap_or(f64::NAN)),
             },
         },
-        Value::String(s) => py_repr_string(s),
+        Value::String(s) => repr_string(s),
         Value::Array(items) => {
-            let inner: Vec<String> = items.iter().map(py_repr).collect();
+            let inner: Vec<String> = items.iter().map(repr_value).collect();
             format!("[{}]", inner.join(", "))
         }
         Value::Object(o) => {
@@ -114,7 +114,7 @@ fn py_repr(value: &Value) -> String {
             }
             let inner: Vec<String> = o
                 .iter()
-                .map(|(k, v)| format!("{}: {}", py_repr_string(k), py_repr(v)))
+                .map(|(k, v)| format!("{}: {}", repr_string(k), repr_value(v)))
                 .collect();
             format!("{{{}}}", inner.join(", "))
         }
@@ -126,7 +126,7 @@ fn frozen_repr(value: &Value) -> String {
         Value::Object(o) => {
             let inner: Vec<String> = o
                 .iter()
-                .map(|(k, v)| format!("{}: {}", py_repr_string(k), frozen_repr(v)))
+                .map(|(k, v)| format!("{}: {}", repr_string(k), frozen_repr(v)))
                 .collect();
             format!("mappingproxy({{{}}})", inner.join(", ")) // The mappingproxy repr prefix is part of the encoded repr contract
         }
@@ -138,7 +138,7 @@ fn frozen_repr(value: &Value) -> String {
                 _ => format!("({})", inner.join(", ")),
             }
         }
-        other => py_repr(other),
+        other => repr_value(other),
     }
 }
 

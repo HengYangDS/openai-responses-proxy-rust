@@ -101,7 +101,7 @@ fn archive_files_refuses_traversal_duplicates_and_digest_mismatch() {
 
 #[test]
 fn admit_refuses_foreign_platform_and_invalid_signature() {
-    let directory = std::env::temp_dir().join(format!("orpr-admit-{}", py::uuid_hex32()));
+    let directory = std::env::temp_dir().join(format!("orpr-admit-{}", encoded::uuid_hex32()));
     std::fs::create_dir_all(&directory).unwrap();
     let other = if host_platform().unwrap() == "macos-arm64" {
         "linux-x86_64"

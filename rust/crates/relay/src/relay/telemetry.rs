@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
-use crate::protocol::protocol::pyencode::encode_value;
-use crate::protocol::protocol::pyjson::{decode_json_bytes, parse_json};
+use crate::protocol::protocol::encode::encode_value;
+use crate::protocol::protocol::json::{decode_json_bytes, parse_json};
 use serde_json::{Map, Value, json};
 
 use super::clock;
-use super::pyobj;
+use super::encoded;
 
 const COUNTER_NAMES: [&str; 29] = [
     "responses_received",
@@ -134,10 +134,10 @@ pub fn classify_upstream_failure(
         if let Some(Value::Object(map)) = &error_field
             && map
                 .get("type")
-                .is_some_and(|v| pyobj::str_equals(v, "invalid_request_error"))
+                .is_some_and(|v| encoded::str_equals(v, "invalid_request_error"))
             && map
                 .get("code")
-                .is_some_and(|v| pyobj::str_equals(v, "invalid_encrypted_content"))
+                .is_some_and(|v| encoded::str_equals(v, "invalid_encrypted_content"))
         {
             return "provider_bound_encrypted_content".to_string();
         }
@@ -146,13 +146,13 @@ pub fn classify_upstream_failure(
     let blocked = match &error {
         Some(Value::Object(map)) => {
             map.get("type")
-                .is_some_and(|v| pyobj::str_equals(v, "invalid_request_error"))
+                .is_some_and(|v| encoded::str_equals(v, "invalid_request_error"))
                 && map
                     .get("code")
-                    .is_some_and(|v| pyobj::str_equals(v, "invalid_prompt"))
+                    .is_some_and(|v| encoded::str_equals(v, "invalid_prompt"))
                 && map
                     .get("message")
-                    .and_then(pyobj::str_text)
+                    .and_then(encoded::str_text)
                     .is_some_and(|text| text.starts_with("Request blocked."))
         }
         _ => false,
@@ -253,7 +253,7 @@ fn mapping_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
     {
         return None;
     }
-    pyobj::dict_entries(value)
+    encoded::dict_entries(value)
 }
 
 fn iterable_items(value: &Value) -> Option<Vec<Value>> {
@@ -271,13 +271,13 @@ fn iterable_items(value: &Value) -> Option<Vec<Value>> {
                     _ => None,
                 };
             }
-            if pyobj::instance_name_of(map).is_some() {
+            if encoded::instance_name_of(map).is_some() {
                 return None;
             }
             if map.len() == 2 && map.contains_key("$repr") && map.contains_key("text") {
                 return None;
             }
-            let entries = pyobj::dict_entries(value)?;
+            let entries = encoded::dict_entries(value)?;
             Some(entries.into_iter().map(|(key, _)| key).collect())
         }
         _ => None,
@@ -298,7 +298,7 @@ fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
     let Some(items) = iterable_items(value) else {
         return Err(format!(
             "TypeError: '{}' object is not iterable",
-            pyobj::type_name(value)
+            encoded::type_name(value)
         ));
     };
     let mut entries = Vec::with_capacity(items.len());
@@ -333,7 +333,7 @@ fn unhashable_key(key: &Value) -> Option<&'static str> {
             if map.len() == 2 && map.contains_key("$repr") && map.contains_key("text") {
                 return Some("object");
             }
-            if pyobj::instance_name_of(map).is_some() {
+            if encoded::instance_name_of(map).is_some() {
                 return None;
             }
             Some("dict")
@@ -348,7 +348,10 @@ fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
         if let Some(kind) = unhashable_key(&key) {
             return Err(format!("TypeError: unhashable type: '{kind}'"));
         }
-        if let Some((_, existing)) = merged.iter_mut().find(|(old, _)| pyobj::py_eq(old, &key)) {
+        if let Some((_, existing)) = merged
+            .iter_mut()
+            .find(|(old, _)| encoded::value_eq(old, &key))
+        {
             *existing = value;
         } else {
             merged.push((key, value));
@@ -376,7 +379,10 @@ fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> Result<
         if let Some(kind) = unhashable_key(&key) {
             return Err(format!("TypeError: unhashable type: '{kind}'"));
         }
-        if let Some((_, existing)) = snapshot.iter_mut().find(|(old, _)| pyobj::py_eq(old, &key)) {
+        if let Some((_, existing)) = snapshot
+            .iter_mut()
+            .find(|(old, _)| encoded::value_eq(old, &key))
+        {
             *existing = item;
         } else {
             snapshot.push((key, item));

@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::super::py;
+use super::super::encoded;
 
 fn version_segments(value: &str) -> Option<Vec<String>> {
     if !is_version_text(value) {
@@ -29,12 +29,12 @@ fn compare_digit_strings(left: &str, right: &str) -> std::cmp::Ordering {
 
 pub fn compare_versions(left: &str, right: &str) -> Result<i64, String> {
     let Some(left_parts) = version_segments(left) else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed release state version is invalid",
         ));
     };
     let Some(right_parts) = version_segments(right) else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed release state version is invalid",
         ));
     };
@@ -70,7 +70,7 @@ pub fn is_version_text(value: &str) -> bool {
     })
 }
 
-fn py_int(text: &str) -> Value {
+fn int_value(text: &str) -> Value {
     let trimmed = text.trim_start_matches('0');
     let digits = if trimmed.is_empty() { "0" } else { trimmed };
     if let Ok(value) = digits.parse::<i64>()
@@ -83,13 +83,13 @@ fn py_int(text: &str) -> Value {
 
 pub fn version_key(value: &str) -> Result<Value, String> {
     let Some(parts) = version_segments(value) else {
-        return Err(py::install_error(
+        return Err(encoded::install_error(
             "installed release state version is invalid",
         ));
     };
     Ok(json!({"$tuple": [
-        py_int(&parts[0]),
-        py_int(&parts[1]),
-        py_int(&parts[2])
+        int_value(&parts[0]),
+        int_value(&parts[1]),
+        int_value(&parts[2])
     ]}))
 }

@@ -6,9 +6,9 @@ use super::content::{
     empty_assistant_placeholder, project_assistant_text, project_input_content, reject,
 };
 use super::items::{Strategy, ToolRelationships, classify_input_item};
-use super::pyval::{
-    DictRef, as_dict, as_list, dict_eq, is_nonempty_py_str, is_py_str, json_dumps_compact, py_dict,
-    py_int, py_str_equals, py_str_points, str_to_value,
+use super::values::{
+    DictRef, as_dict, as_list, dict_eq, dict_from_map, int_value, is_nonempty_str, is_str_value,
+    json_dumps_compact, str_equals, str_to_value, string_points,
 };
 
 mod outputs;
@@ -106,7 +106,7 @@ pub fn unknown_fields(item: &DictRef, allowed: &[&str], reason: &str) -> Result<
 pub fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
     choices
         .iter()
-        .any(|c| value.is_some_and(|v| py_str_equals(v, c)))
+        .any(|c| value.is_some_and(|v| str_equals(v, c)))
 }
 
 pub fn valid_caller(value: Option<&Value>) -> bool {
@@ -117,12 +117,12 @@ pub fn valid_caller(value: Option<&Value>) -> bool {
         return false;
     };
     let caller_type = caller.get("type");
-    if caller_type.is_some_and(|v| py_str_equals(v, "direct")) {
+    if caller_type.is_some_and(|v| str_equals(v, "direct")) {
         return caller.keys_equal(&["type"]);
     }
-    caller_type.is_some_and(|v| py_str_equals(v, "program"))
+    caller_type.is_some_and(|v| str_equals(v, "program"))
         && caller.keys_equal(&["type", "caller_id"])
-        && caller.get("caller_id").is_some_and(is_nonempty_py_str)
+        && caller.get("caller_id").is_some_and(is_nonempty_str)
 }
 
 pub fn same_dict(original: &DictRef, projected: &Value) -> bool {
@@ -191,7 +191,7 @@ impl Metrics {
             ("empty_tool_outputs", self.empty_tool_outputs),
             ("changed_items", self.changed_items),
         ] {
-            out.insert(key.to_string(), py_int(value));
+            out.insert(key.to_string(), int_value(value));
         }
         Value::Object(out)
     }
@@ -201,10 +201,10 @@ fn project_message(item: &DictRef) -> Result<(Option<Value>, ItemMetrics), Strin
     unknown_fields(item, MESSAGE_FIELDS, "unknown_message_field")?;
     let role = item.get("role");
     let phase = item.get("phase").filter(|v| !v.is_null());
-    if !role.is_some_and(is_py_str) || !in_list(role, VALID_ROLES) {
+    if !role.is_some_and(is_str_value) || !in_list(role, VALID_ROLES) {
         return reject("invalid_message_role");
     }
-    let is_assistant = role.is_some_and(|r| py_str_equals(r, "assistant"));
+    let is_assistant = role.is_some_and(|r| str_equals(r, "assistant"));
     if let Some(phase) = phase
         && (!is_assistant || !in_list(Some(phase), VALID_PHASES))
     {
@@ -258,7 +258,7 @@ fn agent_ciphertext(item: &DictRef) -> Result<i128, String> {
             if let Some(typed) = as_dict(block)
                 && typed
                     .get("type")
-                    .is_some_and(|t| py_str_equals(t, "encrypted_content"))
+                    .is_some_and(|t| str_equals(t, "encrypted_content"))
             {
                 if !typed.keys_equal(&["type", "encrypted_content"]) {
                     return reject("invalid_encrypted_content");
@@ -267,7 +267,7 @@ fn agent_ciphertext(item: &DictRef) -> Result<i128, String> {
             }
         }
     }
-    if ciphertext.iter().any(|v| !is_nonempty_py_str(v)) {
+    if ciphertext.iter().any(|v| !is_nonempty_str(v)) {
         return reject("invalid_encrypted_content");
     }
     Ok(ciphertext.len() as i128)
@@ -282,7 +282,7 @@ fn project_agent_message(
     let recipient = item.get("recipient");
     let default_phase = Value::String("commentary".to_string());
     let phase = item.get("phase").unwrap_or(&default_phase);
-    if !author.is_some_and(is_nonempty_py_str) || !recipient.is_some_and(is_nonempty_py_str) {
+    if !author.is_some_and(is_nonempty_str) || !recipient.is_some_and(is_nonempty_str) {
         return reject("invalid_agent_message");
     }
     if !in_list(Some(phase), VALID_PHASES) {
@@ -297,15 +297,15 @@ fn project_agent_message(
             .entries()
             .into_iter()
             .filter(|(k, _)| {
-                !py_str_equals(k, "internal_chat_message_metadata_passthrough")
-                    && !py_str_equals(k, "status")
+                !str_equals(k, "internal_chat_message_metadata_passthrough")
+                    && !str_equals(k, "status")
             })
             .map(|(k, v)| (k, v.clone()))
             .collect::<Vec<_>>();
-        let native = if entries.iter().all(|(k, _)| py_str_points(k).is_some()) {
+        let native = if entries.iter().all(|(k, _)| string_points(k).is_some()) {
             let map: Map<String, Value> = entries
                 .into_iter()
-                .filter_map(|(k, v)| py_str_points(&k).map(|p| (p, v)))
+                .filter_map(|(k, v)| string_points(&k).map(|p| (p, v)))
                 .map(|(p, v)| {
                     (
                         p.iter()
@@ -315,7 +315,7 @@ fn project_agent_message(
                     )
                 })
                 .collect();
-            py_dict(map)
+            dict_from_map(map)
         } else {
             let pairs: Vec<Value> = entries.into_iter().map(|(k, v)| json!([k, v])).collect();
             json!({"$dict": pairs})
@@ -349,7 +349,7 @@ fn project_call(
     relationships: &mut ToolRelationships,
 ) -> Result<(Value, ItemMetrics), String> {
     let item_type = item.get("type").cloned().unwrap_or(Value::Null);
-    let is_function = py_str_equals(&item_type, "function_call");
+    let is_function = str_equals(&item_type, "function_call");
     let argument_field = if is_function { "arguments" } else { "input" };
     let mut allowed = CALL_FIELDS.to_vec();
     allowed.push(argument_field);
@@ -365,11 +365,11 @@ fn project_call(
     if !relationships.observe_item(item).is_empty() {
         return reject("invalid_call_id");
     }
-    if !name.is_some_and(is_nonempty_py_str) || !argument.is_some_and(is_py_str) {
+    if !name.is_some_and(is_nonempty_str) || !argument.is_some_and(is_str_value) {
         return reject("invalid_call");
     }
     if let Some(namespace) = namespace
-        && !is_nonempty_py_str(namespace)
+        && !is_nonempty_str(namespace)
     {
         return reject("invalid_namespace");
     }
@@ -381,7 +381,7 @@ fn project_call(
         let valid = item
             .get("encrypted_function_args")
             .and_then(as_list)
-            .is_some_and(|list| list.iter().all(is_nonempty_py_str));
+            .is_some_and(|list| list.iter().all(is_nonempty_str));
         if !valid {
             return reject("invalid_encrypted_function_args");
         }
@@ -426,7 +426,7 @@ pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Resul
             return reject("invalid_item");
         };
         let Some(policy) = classify_input_item(&item) else {
-            return reject("unknown_item_type"); // verbatim from protocol/replay/input.py
+            return reject("unknown_item_type"); // verbatim from protocol/replay/input.encoded
         };
         let strategy = policy.projection;
         let projection = match strategy {

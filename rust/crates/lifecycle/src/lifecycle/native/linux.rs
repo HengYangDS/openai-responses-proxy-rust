@@ -273,8 +273,10 @@ mod tests {
 
     #[test]
     fn configured_executable_accepts_the_rendered_generation_unit() {
-        let directory =
-            std::env::temp_dir().join(format!("orpr-unit-{}", crate::lifecycle::py::uuid_hex32()));
+        let directory = std::env::temp_dir().join(format!(
+            "orpr-unit-{}",
+            crate::lifecycle::encoded::uuid_hex32()
+        ));
         let ctx = context::InstallationContext {
             user_home: directory.to_string_lossy().into_owned(),
             ..runtime().context.clone()
@@ -297,8 +299,10 @@ mod tests {
 
     #[test]
     fn configured_executable_rejects_a_foreign_unit() {
-        let directory =
-            std::env::temp_dir().join(format!("orpr-unit-{}", crate::lifecycle::py::uuid_hex32()));
+        let directory = std::env::temp_dir().join(format!(
+            "orpr-unit-{}",
+            crate::lifecycle::encoded::uuid_hex32()
+        ));
         let ctx = context::InstallationContext {
             user_home: directory.to_string_lossy().into_owned(),
             ..runtime().context.clone()

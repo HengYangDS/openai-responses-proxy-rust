@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use openai_responses_proxy_rust_runtime::{config, identity};
 
-use super::py;
+use super::encoded;
 
 pub const SERVICE_ID: &str = identity::SERVICE_ID;
 pub const DEFAULT_PORT: i64 = config::DEFAULT_PORT;
@@ -54,11 +54,11 @@ fn process_environment() -> HashMap<String, String> {
 }
 
 pub fn service_id(install_dir: &str) -> String {
-    let installed = py::abspath(std::path::Path::new(install_dir))
+    let installed = encoded::abspath(std::path::Path::new(install_dir))
         .to_string_lossy()
         .into_owned();
     let environment = process_environment();
-    let canonical = py::abspath(std::path::Path::new(&config::default_data_dir(Some(
+    let canonical = encoded::abspath(std::path::Path::new(&config::default_data_dir(Some(
         &environment,
     ))))
     .to_string_lossy()
@@ -104,7 +104,9 @@ impl RuntimeContext {
 
 pub fn validate_port(port: i64) -> Result<i64, String> {
     if !(1..=config::MAX_TCP_PORT).contains(&port) {
-        return Err(py::install_error("port must be an integer in 1..65535"));
+        return Err(encoded::install_error(
+            "port must be an integer in 1..65535",
+        ));
     }
     Ok(port)
 }
@@ -116,7 +118,7 @@ pub fn validate_log_retention(
     maximum: i64,
 ) -> Result<i64, String> {
     if !(minimum..=maximum).contains(&value) {
-        return Err(py::install_error(format!(
+        return Err(encoded::install_error(format!(
             "{name} must be an integer in {minimum}..{maximum}"
         )));
     }
@@ -195,7 +197,7 @@ impl InstallationContext {
                 }
             }
         }
-        let settings = config::load(&projected).map_err(py::install_error)?;
+        let settings = config::load(&projected).map_err(encoded::install_error)?;
         context.request_body_max_bytes = settings.request_body_max_bytes;
         context.request_body_timeout = settings.request_body_timeout;
         context.sse_buffer_max_bytes = settings.sse_buffer_max_bytes;

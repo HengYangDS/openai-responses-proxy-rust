@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::clock;
-use super::{operational_log, pyobj, settings, upstream};
+use super::{encoded, operational_log, settings, upstream};
 
 pub(super) const MAX_ATTEMPTS: i64 = 4;
 const BACKOFFS: [f64; 3] = [0.4, 1.0, 2.0];
@@ -13,35 +13,35 @@ pub(super) const RESPONSE_FAILED_DIALOGUE_SLOTS: i64 = 1;
 pub(super) const INPUT_VARIANT_DIALOGUE_SLOTS: i64 = 1;
 pub(super) const PROVIDER_BOUND_DEGRADATION_SLOTS: i64 = 1;
 
-pub fn py_bool_str(value: bool) -> &'static str {
+pub fn bool_text(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
 pub(super) fn attr(exchange: &Value, name: &str) -> Result<Value, String> {
-    pyobj::get_attr(exchange, name)
+    encoded::get_attr(exchange, name)
 }
 
 pub(super) fn set(exchange: &mut Value, name: &str, value: Value) -> Result<(), String> {
-    pyobj::set_attr(exchange, name, value)
+    encoded::set_attr(exchange, name, value)
 }
 
 fn attr_text(exchange: &Value, name: &str) -> Result<String, String> {
     let value = attr(exchange, name)?;
-    pyobj::str_text(&value).ok_or_else(|| pyobj::attr_error(&value, "encode"))
+    encoded::str_text(&value).ok_or_else(|| encoded::attr_error(&value, "encode"))
 }
 
 pub(super) fn attr_f64(exchange: &Value, name: &str) -> Result<f64, String> {
     let value = attr(exchange, name)?;
-    pyobj::py_float(&value).ok_or_else(|| {
+    encoded::as_float(&value).ok_or_else(|| {
         format!(
             "TypeError: unsupported operand for {}",
-            pyobj::type_name(&value)
+            encoded::type_name(&value)
         )
     })
 }
 
 pub(super) fn attr_truthy(exchange: &Value, name: &str) -> Result<bool, String> {
-    Ok(pyobj::py_truthy(&attr(exchange, name)?))
+    Ok(encoded::truthy(&attr(exchange, name)?))
 }
 
 pub(super) fn decode_bytes(value: &Value) -> Result<Vec<u8>, String> {
@@ -57,7 +57,7 @@ pub(super) fn decode_bytes(value: &Value) -> Result<Vec<u8>, String> {
     }
     Err(format!(
         "TypeError: a bytes-like object is required, not '{}'",
-        pyobj::type_name(value)
+        encoded::type_name(value)
     ))
 }
 
@@ -86,16 +86,16 @@ pub(super) fn tuple_pair(value: &Value) -> (Option<Vec<u8>>, Option<Value>) {
 }
 
 pub(super) fn dict_int(map: &Value, key: &str) -> Result<i64, String> {
-    let found = pyobj::dict_get_opt(map, key)?;
-    match found.and_then(|v| pyobj::py_int(&v)) {
+    let found = encoded::dict_get_opt(map, key)?;
+    match found.and_then(|v| encoded::as_int(&v)) {
         Some(value) => Ok(value as i64),
         None => Err(format!("KeyError: '{key}'")),
     }
 }
 
 pub(super) fn dict_bool(map: &Value, key: &str, default: bool) -> Result<bool, String> {
-    match pyobj::dict_get_opt(map, key)? {
-        Some(value) => Ok(pyobj::py_truthy(&value)),
+    match encoded::dict_get_opt(map, key)? {
+        Some(value) => Ok(encoded::truthy(&value)),
         None => Ok(default),
     }
 }
@@ -180,10 +180,10 @@ pub fn exchange_upstream(
 fn validate_request(url: &str, headers: &Value) -> Result<(), String> {
     let base = url.split('#').next().unwrap_or(url);
     let _scheme = request_scheme_text(base, url)?;
-    let _items = pyobj::dict_items(headers)?;
+    let _items = encoded::dict_items(headers)?;
     for (key, _value) in _items {
-        if !pyobj::is_str(&key) {
-            return Err(pyobj::attr_error(&key, "capitalize"));
+        if !encoded::is_str(&key) {
+            return Err(encoded::attr_error(&key, "capitalize"));
         }
     }
     let _ = unparse_host(base)?;
@@ -195,7 +195,7 @@ pub fn request_scheme_text(base: &str, full: &str) -> Result<String, String> {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => {
             Ok(base[..colon].to_lowercase())
         }
-        _ => Err(format!("ValueError: unknown url type: {}", py_repr(full))),
+        _ => Err(format!("ValueError: unknown url type: {}", repr_text(full))),
     }
 }
 
@@ -229,7 +229,7 @@ fn unparse_host(url: &str) -> Result<Option<String>, String> {
 }
 
 /// Single-quoted string representation for the common quoting cases.
-pub fn py_repr(text: &str) -> String {
+pub fn repr_text(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
@@ -280,15 +280,15 @@ pub fn exchange_pause(exchange: &Value, delay: f64) -> Result<(), String> {
 /// `Exchange.log(event, detail)`.
 pub fn exchange_log(exchange: &Value, event: &str, detail: &str) -> Result<(), String> {
     let handler = attr(exchange, "handler")?;
-    let path_value = pyobj::get_attr(&handler, "path")?;
-    let path = match pyobj::str_text(&path_value) {
+    let path_value = encoded::get_attr(&handler, "path")?;
+    let path = match encoded::str_text(&path_value) {
         Some(text) => operational_log::safe_request_path(&text),
         None => "/invalid-path".to_string(),
     };
     let target = attr(exchange, "target")?;
-    let origin_value = pyobj::get_attr(&target, "origin")?;
-    let origin = pyobj::str_text(&origin_value).unwrap_or_default();
-    let request_id = match pyobj::py_int(&attr(exchange, "request_id")?) {
+    let origin_value = encoded::get_attr(&target, "origin")?;
+    let origin = encoded::str_text(&origin_value).unwrap_or_default();
+    let request_id = match encoded::as_int(&attr(exchange, "request_id")?) {
         Some(id) => id.to_string(),
         None => "0".to_string(),
     };

@@ -9,7 +9,7 @@ use serde_json::Value;
 use openai_responses_proxy_rust_runtime::config as runtime_config;
 use openai_responses_proxy_rust_runtime::identity;
 
-use super::super::super::identity::py_eq;
+use super::super::super::identity::value_eq;
 use super::{
     ChildProcessContext, HANDOFF_CHILD_EXIT_TIMEOUT_SECONDS, HANDOFF_CONTROL_MAX_BYTES,
     HANDOFF_PROTOCOL_VERSION, HandoffChild, JsonObject, Listener, decode_control_message,
@@ -190,9 +190,11 @@ pub fn probe_health(
         }
         let health = read_health(port, remaining.min(1.0)).ok();
         if let Some(health) = health {
-            let matches = expected
-                .iter()
-                .all(|(field, value)| health.get(field).is_some_and(|other| py_eq(other, value)));
+            let matches = expected.iter().all(|(field, value)| {
+                health
+                    .get(field)
+                    .is_some_and(|other| value_eq(other, value))
+            });
             if matches {
                 return Ok(health);
             }

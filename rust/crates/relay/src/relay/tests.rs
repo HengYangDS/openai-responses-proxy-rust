@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{addressing, clock, pyobj, upstream, upstream_idna};
+use super::{addressing, clock, encoded, upstream, upstream_idna};
 
 #[test]
 fn resolve_accepts_loopback_http_and_remote_https() {
@@ -83,20 +83,20 @@ fn remaining_until_rejects_expired_deadline() {
 }
 
 #[test]
-fn pyobj_conversions_follow_recorded_markers() {
+fn encoded_conversions_follow_markers() {
     assert_eq!(
-        pyobj::py_int(&json!({"$int": "9223372036854775807"})),
+        encoded::as_int(&json!({"$int": "9223372036854775807"})),
         Some(9223372036854775807)
     );
-    assert_eq!(pyobj::py_int(&json!("12")), None);
+    assert_eq!(encoded::as_int(&json!("12")), None);
     assert_eq!(
-        pyobj::py_float(&json!({"$num": "Infinity"})),
+        encoded::as_float(&json!({"$num": "Infinity"})),
         Some(f64::INFINITY)
     );
-    assert!(!pyobj::py_truthy(&json!({"$undefined": true})));
-    assert_eq!(pyobj::py_strip("\u{3000} x \u{00a0}"), "x");
+    assert!(!encoded::truthy(&json!({"$undefined": true})));
+    assert_eq!(encoded::strip_space("\u{3000} x \u{00a0}"), "x");
     assert!(
-        pyobj::dict_items(&json!("ab"))
+        encoded::dict_items(&json!("ab"))
             .unwrap_err()
             .contains("has no attribute 'items'")
     );

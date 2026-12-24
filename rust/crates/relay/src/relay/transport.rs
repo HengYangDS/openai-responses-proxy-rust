@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use serde_json::Value;
 
-use super::pyobj;
+use super::encoded;
 
 pub const HANDLER_TRANSPORT_ATTR: &str = "$rust_handler_transport";
 
@@ -43,8 +43,8 @@ pub fn unregister(id: u64) {
 }
 
 fn transport_id(handler: &Value) -> Option<u64> {
-    let value = pyobj::get_attr(handler, HANDLER_TRANSPORT_ATTR).ok()?;
-    u64::try_from(pyobj::py_int(&value)?).ok()
+    let value = encoded::get_attr(handler, HANDLER_TRANSPORT_ATTR).ok()?;
+    u64::try_from(encoded::as_int(&value)?).ok()
 }
 
 pub fn handler_transport(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {

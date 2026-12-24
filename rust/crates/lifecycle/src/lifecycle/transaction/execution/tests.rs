@@ -13,7 +13,7 @@ fn sha256_bytes_is_lowercase_hex() {
 }
 
 fn temp_context() -> InstallationContext {
-    let root = std::env::temp_dir().join(format!("orpr-tx-{}", py::uuid_hex32()));
+    let root = std::env::temp_dir().join(format!("orpr-tx-{}", encoded::uuid_hex32()));
     InstallationContext {
         install_dir: root.join("install").to_string_lossy().into_owned(),
         command: root
@@ -101,7 +101,9 @@ fn fresh_transaction_finalizes_and_rollback_restores_absence() {
     assert_eq!(records::require_version(&installed).unwrap(), "0.1.0");
     let selection = generation::read(&ctx).unwrap().unwrap();
     assert_eq!(selection.active, transaction_id);
-    assert!(std::fs::symlink_metadata(py::fs_path(std::path::Path::new(&ctx.command))).is_ok());
+    assert!(
+        std::fs::symlink_metadata(encoded::fs_path(std::path::Path::new(&ctx.command))).is_ok()
+    );
     assert!(records::status(&ctx).unwrap().is_none());
     let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
 
@@ -115,7 +117,7 @@ fn fresh_transaction_finalizes_and_rollback_restores_absence() {
     assert!(generation::read(&ctx).unwrap().is_none());
     assert!(records::status(&ctx).unwrap().is_none());
     assert!(
-        std::fs::symlink_metadata(py::fs_path(
+        std::fs::symlink_metadata(encoded::fs_path(
             &std::path::Path::new(&ctx.install_dir)
                 .join("generations")
                 .join(transaction_id)
@@ -209,7 +211,7 @@ fn recover_cleans_a_partial_prepared_generation() {
     std::fs::write(&candidate.executable, content).unwrap();
     completion::recover(&ctx).unwrap();
     assert!(
-        std::fs::symlink_metadata(py::fs_path(
+        std::fs::symlink_metadata(encoded::fs_path(
             &std::path::Path::new(&ctx.install_dir)
                 .join("generations")
                 .join(tx.transaction_id())
@@ -347,7 +349,7 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     records::write_journal(
         &ctx,
         records::JournalWrite {
-            transaction_id: py::uuid_hex32(),
+            transaction_id: encoded::uuid_hex32(),
             version: "0.1.0".to_string(),
             receipt_sha256: "a".repeat(64),
             state: "purged".to_string(),
@@ -363,7 +365,8 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     .unwrap();
     completion::recover(&ctx).unwrap();
     assert!(
-        std::fs::symlink_metadata(py::fs_path(std::path::Path::new(&ctx.install_dir))).is_err()
+        std::fs::symlink_metadata(encoded::fs_path(std::path::Path::new(&ctx.install_dir)))
+            .is_err()
     );
     let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
 }

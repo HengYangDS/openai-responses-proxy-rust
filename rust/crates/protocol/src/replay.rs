@@ -6,7 +6,7 @@ mod content;
 pub mod input;
 pub mod items;
 pub mod projection;
-pub mod pyval;
+pub mod values;
 
 use serde_json::{Value, json};
 
@@ -35,9 +35,9 @@ pub fn project_input_content(
     Ok(tuple(vec![
         out.projected,
         Value::Bool(out.changed),
-        pyval::py_int(out.encrypted),
-        pyval::py_int(out.markers),
-        pyval::py_int(out.local_images),
+        values::int_value(out.encrypted),
+        values::int_value(out.markers),
+        values::int_value(out.local_images),
     ]))
 }
 
@@ -50,10 +50,10 @@ pub fn project_assistant_text(
 ) -> Result<serde_json::Value, String> {
     let out = content::project_assistant_text(&value, encrypted_marker, root_ciphertext)?;
     Ok(tuple(vec![
-        pyval::str_to_value(&out.text),
+        values::str_to_value(&out.text),
         Value::Bool(out.changed),
-        pyval::py_int(out.encrypted),
-        pyval::py_int(out.markers),
+        values::int_value(out.encrypted),
+        values::int_value(out.markers),
     ]))
 }
 
