@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::pyobj;
 
-pub const USER_AGENT: &str = "Python-urllib/3.14"; // CPython urllib default header
+pub const USER_AGENT: &str = "Python-urllib/3.14"; // User-Agent value sent upstream
 
 pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
     let normalized = py_casefold(name);
@@ -17,7 +17,7 @@ pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value,
     Ok(Value::String(default.to_string()))
 }
 
-/// Python `str.casefold()` for the characters whose folding differs from lower-casing.
+/// Case folding for the characters whose folding differs from lower-casing.
 fn py_casefold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.to_lowercase().chars() {
@@ -84,7 +84,7 @@ pub fn deadline_opener(deadline: &Value, context: &Value) -> Value {
             ],
         )
     };
-    // The original takes these class names from CPython's urllib classes.
+    // These error class names are part of the upstream error contract.
     struct UnknownHandler;
     struct HTTPDefaultErrorHandler;
     struct FTPHandler;

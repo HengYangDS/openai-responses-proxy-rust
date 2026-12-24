@@ -179,8 +179,8 @@ fn lookup_native(host: &str, port: i64) -> Result<Vec<Value>, String> {
     if host.contains('\0') {
         return Err("ValueError: getaddrinfo() host must not contain null characters".to_string());
     }
-    // Python's getaddrinfo still runs name resolution for an out-of-range port,
-    // so keep the lookup pending like the original and report the same gaierror.
+    // Name resolution still runs for an out-of-range port, so keep the lookup pending
+    // and report the same address error.
     let service = if (0..=65535).contains(&port) {
         port as u16
     } else {

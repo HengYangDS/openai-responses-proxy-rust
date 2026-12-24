@@ -284,7 +284,7 @@ pub fn state_dir(source: &HashMap<String, String>) -> String {
     posix_join(&base, PRODUCT_SLUG)
 }
 
-fn parse_python_int(raw: &str) -> Option<i64> {
+fn parse_decimal_int(raw: &str) -> Option<i64> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
@@ -315,7 +315,7 @@ fn integer(
         .get(key)
         .cloned()
         .unwrap_or_else(|| default.to_string());
-    let value = parse_python_int(&raw)
+    let value = parse_decimal_int(&raw)
         .ok_or_else(|| format!("{key} must be an integer in {minimum}..{maximum}"))?;
     if !(minimum..=maximum).contains(&value) {
         return Err(format!("{key} must be an integer in {minimum}..{maximum}"));

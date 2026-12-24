@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
-- Removed the rust-anything migration scaffolding (`rust/DECISIONS.md`, `GLOSSARY.md`, `HANDOFF.md`, `MAP.md`, `app-cases/`, obligation files, `research/`, workspace metadata, and identifier source) and the Python port-provenance comments from Rust sources. The native-install and Linux-acceptance decisions now live in `docs/decisions/` as DR-0002 and DR-0003.
+- Removed the rust-anything migration scaffolding (`rust/DECISIONS.md`, `GLOSSARY.md`, `HANDOFF.md`, `MAP.md`, `app-cases/`, obligation files, `research/`, workspace metadata, and identifier source) and the port-provenance comments from Rust sources. The native-install and Linux-acceptance decisions now live in `docs/decisions/` as DR-0002 and DR-0003.
 - Merged the duplicated `posix_join` and `protocol` value helpers into their existing owners (`runtime::config` and `replay::pyval`), and corrected the product name in the OpenSpec specs.
 - Documented the request projection, replay validation refusals, and upstream failure recovery in `docs/reference/compatibility.md`.
 - Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
@@ -31,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Added
 
-- First standalone pure Rust release of `openai-responses-proxy-rust`. One native binary carries the lifecycle CLI and the loopback proxy server, keeps the Responses wire contract and Codex collaboration and tool-call behavior, and needs no Python runtime or fallback.
+- First standalone pure Rust release of `openai-responses-proxy-rust`. One native binary carries the lifecycle CLI and the loopback proxy server, keeps the Responses wire contract and Codex collaboration and tool-call behavior, and needs no external runtime or fallback.
 - Platform release packages for `macos-arm64` and `linux-x86_64` with manifests, `SHA256SUMS`, a signed checksum inventory, and an allowed-signers trust anchor.
 - The `docs/` documentation home covering architecture, decisions, governance, installation, and reference material.
 
@@ -41,9 +41,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
 - Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Renamed the product, executable, display name, environment prefix, service identifier, and release namespace from the inherited `openai-responses-proxy` identity to `openai-responses-proxy-rust`. Settings now use the `OPENAI_RESPONSES_PROXY_RUST_` prefix, and this is a breaking change from the first standalone release.
-- Reset the standalone product version from the inherited Python release line `8.0.11` to `0.1.0`; the initial `v8.0.11` release is withdrawn and replaced by `v0.1.0`.
+- Reset the standalone product version from the inherited release line `8.0.11` to `0.1.0`; the initial `v8.0.11` release is withdrawn and replaced by `v0.1.0`.
 - Declared the `main` and `dev` branches and `v*` tags as protected refs, and require the documentation registry and Rust layout checks in Proof.
 
 ### Fixed
 
-- Recorded CLI cases and current documentation now describe the Rust product identity and version rather than the Python original's.
+- Recorded CLI cases and current documentation now describe the standalone product identity and version rather than the inherited ones.

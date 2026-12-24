@@ -34,7 +34,7 @@ pub(super) fn lexists(path: &Path) -> bool {
     std::fs::symlink_metadata(py::fs_path(path)).is_ok()
 }
 
-pub(super) fn python_relative_to(root: &Path, value: &str) -> String {
+pub(super) fn relative_to_text(root: &Path, value: &str) -> String {
     let _ = root;
     let path = Path::new(value);
     py::py_path_string(path)

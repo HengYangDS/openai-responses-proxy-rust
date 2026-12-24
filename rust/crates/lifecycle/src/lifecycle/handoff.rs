@@ -146,7 +146,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fields_match_uses_python_equality() {
+    fn fields_match_uses_encoded_equality() {
         assert!(fields_match(&json!({"a": true}), &json!({"a": 1})).unwrap());
         assert!(fields_match(&json!({"a": 1.0}), &json!({"a": 1})).unwrap());
         assert!(!fields_match(&json!({"a": "1"}), &json!({"a": 1})).unwrap());

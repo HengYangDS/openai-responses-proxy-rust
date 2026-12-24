@@ -1,4 +1,4 @@
-//! Python-dict helpers over ordered key/value entries.
+//! Dict helpers over ordered key/value entries.
 
 use crate::replay::pyval::{as_dict, py_eq, py_str_equals};
 use serde_json::{Map, Value, json as sj_json};

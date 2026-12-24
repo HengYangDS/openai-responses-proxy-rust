@@ -1,4 +1,4 @@
-//! Python `json.loads` / `json.dumps` over bridge-encoded values.
+//! JSON decoding and encoding over encoded values.
 
 use crate::protocol::pyencode::encode_value;
 use crate::protocol::pyjson::{JVal, decode_json_bytes, parse_json};
@@ -9,8 +9,7 @@ fn parse(raw: &[u8]) -> Option<JVal> {
     parse_json(&chars).ok()
 }
 
-/// `json.loads(raw)`; None where Python raises TypeError, ValueError, RecursionError or
-/// UnicodeError.
+/// Decodes JSON bytes into an encoded value; None on any decoding failure.
 pub fn loads(raw: &[u8]) -> Option<Value> {
     parse(raw).map(|parsed| encode_value(&parsed))
 }
@@ -32,8 +31,8 @@ fn has_non_finite(value: &JVal) -> bool {
     }
 }
 
-/// `json.dumps(value, ensure_ascii=..., separators=(",", ":"), allow_nan=...)` followed by
-/// `.encode()`; Err where Python raises TypeError, ValueError or UnicodeEncodeError.
+/// Encodes an encoded value as compact JSON bytes with optional ASCII escaping and NaN
+/// allowance; Err when the value cannot be encoded.
 pub fn dumps(
     value: &Value,
     ensure_ascii: bool,
@@ -42,17 +41,17 @@ pub fn dumps(
     crate::protocol::pyencode::dumps(value, ensure_ascii, allow_nan)
 }
 
-/// Python's `repr(float)`: shortest round-trip digits, with a decimal point or exponent.
+/// Shortest round-trip digits for a float, with a decimal point or exponent.
 pub fn py_float_repr(f: f64) -> String {
     crate::protocol::pyencode::py_float_repr(f)
 }
 
-/// A Python `bytes` as the bridge writes it.
+/// A byte string encoded as the `$bytes` marker.
 pub fn bytes_value(data: &[u8]) -> Value {
     json!({"$bytes": data})
 }
 
-/// A Python dict as the bridge writes it (marker-shaped maps cross under `$object`).
+/// A dict in encoded form (marker-shaped maps cross under `$object`).
 pub fn dict_value(map: Map<String, Value>) -> Value {
     crate::replay::pyval::py_dict(map)
 }

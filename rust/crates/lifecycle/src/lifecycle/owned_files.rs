@@ -9,7 +9,7 @@ use openai_responses_proxy_rust_serving::serving::inventory;
 use super::py;
 
 mod io;
-use self::io::{is_dir, is_symlink, lexists, python_relative_to};
+use self::io::{is_dir, is_symlink, lexists, relative_to_text};
 pub use self::io::{
     read_bytes, read_canonical_json, read_json_object, regular_file, remove_stale_temporaries,
     stale_temporary_target, write_bytes,
@@ -37,7 +37,7 @@ pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> 
     if text.starts_with('/')
         || has_windows_drive
         || text.starts_with("//")
-        || python_relative_to(Path::new("."), text) != py::py_path_string(Path::new(text))
+        || relative_to_text(Path::new("."), text) != py::py_path_string(Path::new(text))
         || text.ends_with('/')
         || text.contains('\\')
         || text.contains('\0')

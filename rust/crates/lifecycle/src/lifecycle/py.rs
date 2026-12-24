@@ -1,4 +1,4 @@
-//! Python value, path, and error semantics shared by the lifecycle modules.
+//! Encoded value, path, and error semantics shared by the lifecycle modules.
 
 use std::path::{Path, PathBuf};
 
@@ -56,7 +56,7 @@ pub fn type_name(value: &Value) -> &'static str {
     }
 }
 
-/// The Python dict a value stands for, or `None` when it is another Python type.
+/// The dict a value stands for, or `None` when it is another encoded type.
 pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     let Value::Object(map) = value else {
         return None;
@@ -199,7 +199,7 @@ pub fn uuid_hex32() -> String {
     format!("{:032x}", nanos ^ (pid << 64))
 }
 
-pub fn python_str(value: &Value) -> String {
+pub fn value_text(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
         Value::Bool(true) => "True".to_string(),
@@ -212,7 +212,7 @@ pub fn python_str(value: &Value) -> String {
                 .iter()
                 .map(|item| match item {
                     Value::String(text) => format!("'{text}'"),
-                    other => python_str(other),
+                    other => value_text(other),
                 })
                 .collect::<Vec<_>>()
                 .join(", ")

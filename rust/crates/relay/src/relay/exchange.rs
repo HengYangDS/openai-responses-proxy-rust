@@ -228,7 +228,7 @@ fn unparse_host(url: &str) -> Result<Option<String>, String> {
     Ok((!host.is_empty()).then(|| host.to_string()))
 }
 
-/// Python `repr(str)` for the common quoting cases.
+/// Single-quoted string representation for the common quoting cases.
 pub fn py_repr(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'

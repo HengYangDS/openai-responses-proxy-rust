@@ -7,7 +7,7 @@ use super::handoff::transaction;
 use super::{control, digest, identity, inventory};
 
 #[test]
-fn canonical_json_sorts_nested_keys_and_formats_python_values() {
+fn canonical_json_sorts_nested_keys_and_formats_encoded_values() {
     let encoded = digest::canonical_json(json!({"b": 1, "a": [true, null, {"z": "é"}]})).unwrap();
     assert_eq!(
         String::from_utf8(encoded).unwrap(),

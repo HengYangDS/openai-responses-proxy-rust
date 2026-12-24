@@ -4,7 +4,7 @@ A single-binary, pure Rust local compatibility proxy for third-party OpenAI Resp
 
 ## Product
 
-`openai-responses-proxy-rust` is the independent Rust product. It has no Python source, runtime dependency, or fallback path. One executable carries both the public command grammar and the loopback proxy server; the listener is local-client-only, defaults to `127.0.0.1:8792`, and keeps product-scoped settings under the `OPENAI_RESPONSES_PROXY_RUST_` environment prefix.
+`openai-responses-proxy-rust` is a standalone Rust product with no external runtime dependency. One executable carries both the public command grammar and the loopback proxy server; the listener is local-client-only, defaults to `127.0.0.1:8792`, and keeps product-scoped settings under the `OPENAI_RESPONSES_PROXY_RUST_` environment prefix.
 
 ## Install
 

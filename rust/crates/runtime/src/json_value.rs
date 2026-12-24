@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::errors::marker;
 
-/// Whether a `serde_json::Value` stands for a Python value that `is_json_value` accepts.
+/// Whether a `serde_json::Value` is a value that `is_json_value` accepts.
 fn is_json_value(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(_) | Value::String(_) => true,
@@ -30,7 +30,7 @@ fn is_json_value(value: &Value) -> bool {
     }
 }
 
-fn is_python_dict(value: &Value) -> bool {
+fn is_tagged_dict(value: &Value) -> bool {
     match value {
         Value::Object(o) => match marker(o) {
             Some(("$object", inner)) if inner.is_object() => true,
@@ -42,7 +42,7 @@ fn is_python_dict(value: &Value) -> bool {
 }
 
 pub fn is_json_object(value: Value) -> Result<Value, String> {
-    Ok(Value::Bool(is_python_dict(&value) && is_json_value(&value)))
+    Ok(Value::Bool(is_tagged_dict(&value) && is_json_value(&value)))
 }
 
 fn py_repr_string(text: &str) -> String {
@@ -85,7 +85,7 @@ fn py_repr_float(x: f64) -> String {
             let sign = if exp >= 0 { "+" } else { "-" };
             return format!("{mantissa}e{sign}{:02}", exp.abs());
         }
-        // Python writes plain decimals in this range.
+        // Plain decimals are written without an exponent in this range.
         return format!("{x}");
     }
     raw
@@ -128,7 +128,7 @@ fn frozen_repr(value: &Value) -> String {
                 .iter()
                 .map(|(k, v)| format!("{}: {}", py_repr_string(k), frozen_repr(v)))
                 .collect();
-            format!("mappingproxy({{{}}})", inner.join(", ")) // MappingProxyType's repr prefix comes from CPython
+            format!("mappingproxy({{{}}})", inner.join(", ")) // The mappingproxy repr prefix is part of the encoded repr contract
         }
         Value::Array(items) => {
             let inner: Vec<String> = items.iter().map(frozen_repr).collect();
@@ -143,11 +143,11 @@ fn frozen_repr(value: &Value) -> String {
 }
 
 pub fn freeze_object(value: Value) -> Result<Value, String> {
-    if !(is_python_dict(&value) && is_json_value(&value)) {
+    if !(is_tagged_dict(&value) && is_json_value(&value)) {
         return Err("TypeError: expected a finite JSON object with string keys".to_string());
     }
     let text = frozen_repr(&value);
-    Ok(serde_json::json!({"$repr": "mappingproxy", "text": text})) // MappingProxyType's type name comes from CPython
+    Ok(serde_json::json!({"$repr": "mappingproxy", "text": text})) // The mappingproxy type name is part of the encoded repr contract
 }
 
 fn thaw(value: &Value) -> Value {
@@ -182,7 +182,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn json_values_and_objects_follow_the_python_checks() {
+    fn json_values_and_objects_follow_the_encoded_checks() {
         assert_eq!(
             is_json_object(json!({"a": [1, true, null]})).unwrap(),
             json!(true)

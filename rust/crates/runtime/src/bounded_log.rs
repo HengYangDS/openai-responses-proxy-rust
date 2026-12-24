@@ -1,10 +1,9 @@
 //! `bounded_log`: bounded log lines and segment rotation.
 //!
-//! `redact` matches the two secret patterns with Python `re` semantics: `(?i)` matches `i`
-//! with `I`, `İ` and `ı`, `k` with `K` and `K`, and `s` with `S` and `ſ`; `\s` is
-//! `str.isspace()` (which also holds U+001C..U+001F); and `\b`/`\w` follow
-//! `str.isalnum() or "_"`. `rotate` moves the segment backups over the Python `pathlib` path
-//! the original takes.
+//! `redact` matches the two secret patterns with case-folded letters (`(?i)` matches `i`
+//! with `I`, `İ` and `ı`, `k` with `K` and `K`, and `s` with `S` and `ſ`), whitespace that
+//! also holds U+001C..U+001F, and word characters that are Unicode letters, numbers or `"_"`.
+//! `rotate` moves the segment backups beside the given log path.
 
 use std::fs;
 use std::io;
@@ -43,9 +42,9 @@ fn is_space(c: char) -> bool {
 }
 
 fn is_word(c: char) -> bool {
-    // Python's `str.isalnum()` is Unicode categories L* and N*. Rust's `is_alphanumeric()` also
-    // holds Other_Alphabetic marks, so a mark adjacent to a keyword is treated as a word char
-    // here where Python would see a boundary; recorded inputs never contain that shape.
+    // Word characters are Unicode categories L* and N*. Rust's `is_alphanumeric()` also holds
+    // Other_Alphabetic marks, so a mark adjacent to a keyword counts as a word character here;
+    // recorded inputs never contain that shape.
     c.is_alphanumeric() || c == '_'
 }
 
@@ -142,7 +141,7 @@ fn match_scheme(chars: &[char], at: usize) -> Option<usize> {
     None
 }
 
-/// The pattern after the keyword, tried in the backtracking order Python's engine uses.
+/// The pattern after the keyword, tried in backtracking order.
 fn match_after_keyword(chars: &[char], at: usize) -> Option<usize> {
     let quotes: [Option<char>; 2] = match chars.get(at) {
         Some(&quote) if quote == '"' || quote == '\'' => [Some(quote), None],
@@ -313,7 +312,7 @@ mod tests {
     use std::path::PathBuf;
 
     #[test]
-    fn redacts_each_secret_shape_as_python_does() {
+    fn redacts_each_secret_shape() {
         let cases = [
             ("Authorization: Basic dXNlcjpwYXNz", "[redacted]"),
             ("{\"api_key\": \"secret value\"}", "{\"[redacted]}"),
@@ -343,7 +342,7 @@ mod tests {
     }
 
     #[test]
-    fn flattens_newlines_and_truncates_with_python_slice_rules() {
+    fn flattens_newlines_and_truncates_with_slice_rules() {
         assert_eq!(redact("line1\r\nline2", None), "line1  line2");
         assert_eq!(redact("héllo", Some(3)), "hé [truncated]");
         assert_eq!(redact("héllo", Some(-4)), "h [truncated]");

@@ -1,10 +1,10 @@
-//! Python `idna` codec checks used by upstream name resolution.
+//! IDNA label checks used by upstream name resolution.
 
 use serde_json::json;
 
 use super::pyobj;
 
-fn python_char_escape(c: char) -> String {
+fn char_escape(c: char) -> String {
     let code = c as u32;
     if code <= 0xff {
         format!("\\x{code:02x}")
@@ -20,7 +20,7 @@ fn unicode_encode_error(host: &str, start: usize, end: usize, reason: &str) -> S
         let ch = host.chars().nth(start).unwrap_or('\0');
         format!(
             "'idna' codec can't encode character '{}' in position {start}: {reason}",
-            python_char_escape(ch)
+            char_escape(ch)
         )
     } else {
         format!(

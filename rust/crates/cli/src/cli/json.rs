@@ -1,4 +1,4 @@
-//! Python value and JSON formatting semantics for the CLI surface.
+//! Encoded value and JSON formatting semantics for the CLI surface.
 
 use serde_json::{Map, Value};
 
@@ -19,7 +19,7 @@ pub fn truthy(value: &Value) -> bool {
 }
 
 pub fn text(value: &Value) -> String {
-    py::python_str(value)
+    py::value_text(value)
 }
 
 pub fn object(value: &Value) -> Option<&Map<String, Value>> {
@@ -107,7 +107,7 @@ fn dump(value: &Value, out: &mut String) {
     }
 }
 
-/// `json.dumps(value, sort_keys=True)` with Python's default separators.
+/// Canonical JSON with sorted keys and `", "` and `": "` separators.
 pub fn dumps(value: &Value) -> String {
     let mut out = String::new();
     dump(value, &mut out);

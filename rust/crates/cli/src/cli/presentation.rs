@@ -413,7 +413,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn general_format_matches_python_g() {
+    fn general_format_matches_general_notation() {
         assert_eq!(format_general(2147483648.0), "2.14748e+09");
         assert_eq!(format_general(1.0), "1");
         assert_eq!(format_general(1e6), "1e+06");

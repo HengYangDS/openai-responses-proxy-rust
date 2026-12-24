@@ -96,7 +96,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn float_repr_matches_python() {
+    fn float_repr_is_shortest_round_trip() {
         assert_eq!(json::py_float_repr(1.0), "1.0");
         assert_eq!(json::py_float_repr(-0.0), "-0.0");
         assert_eq!(json::py_float_repr(1e16), "1e+16");

@@ -120,7 +120,7 @@ pub fn encode_value(value: &JVal) -> Value {
     }
 }
 
-/// Python's `repr(float)`: shortest round-trip digits, with a decimal point or exponent.
+/// Shortest round-trip digits for a float, with a decimal point or exponent.
 pub fn py_float_repr(f: f64) -> String {
     if f == 0.0 {
         return (if f.is_sign_negative() { "-0.0" } else { "0.0" }).to_string();
@@ -178,12 +178,12 @@ pub fn py_float_repr(f: f64) -> String {
     out
 }
 
-/// The encoder reports one failure: Python would raise TypeError, ValueError or UnicodeEncodeError.
+/// The encoder reports one failure: a value it cannot encode or a non-finite number where none is allowed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EncodeError;
 
-/// `json.dumps(value, ensure_ascii=..., separators=(",", ":"), allow_nan=...)` followed by
-/// `.encode()`; Err where Python raises TypeError, ValueError or UnicodeEncodeError.
+/// Encodes a value as compact JSON with optional ASCII escaping and NaN allowance; Err when
+/// the value cannot be encoded.
 pub fn dumps(value: &Value, ensure_ascii: bool, allow_nan: bool) -> Result<Vec<u8>, EncodeError> {
     let mut out = String::new();
     write_value(&mut out, value, ensure_ascii, allow_nan)?;

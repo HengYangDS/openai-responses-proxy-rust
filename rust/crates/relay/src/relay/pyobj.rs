@@ -1,4 +1,4 @@
-//! Python values as the bridge encodes them: type names, dicts, attributes and errors.
+//! Encoded values: type names, dicts, attributes and errors.
 
 use crate::protocol::replay::pyval::py_str_points;
 use serde_json::{Map, Value, json};
@@ -11,7 +11,7 @@ pub fn py_strip(text: &str) -> String {
     text.trim_matches(is_py_space).to_string()
 }
 
-/// The text of a Python `str` value, including the lone-surrogate markers.
+/// The text of an encoded string value, including the lone-surrogate markers.
 pub fn str_text(value: &Value) -> Option<String> {
     let points = py_str_points(value)?;
     points.into_iter().map(char::from_u32).collect()
@@ -49,7 +49,7 @@ pub fn is_instance(value: &Value) -> bool {
     instance_name(value).is_some()
 }
 
-/// Python's `type(value).__name__`.
+/// The type name of an encoded value.
 pub fn type_name(value: &Value) -> String {
     match value {
         Value::Null => "NoneType".to_string(),
@@ -123,7 +123,7 @@ pub fn setattr_error(value: &Value, name: &str) -> String {
     )
 }
 
-/// Python attribute lookup on a bridge value: only encoded instance fields are readable.
+/// Attribute lookup on an encoded value: only encoded instance fields are readable.
 pub fn get_attr(value: &Value, name: &str) -> Result<Value, String> {
     if let Value::Object(map) = value
         && is_instance(value)
@@ -145,7 +145,7 @@ pub fn has_attr(value: &Value, name: &str) -> bool {
     false
 }
 
-/// Python `setattr`: an encoded instance has a dictionary; every other scalar has none.
+/// Attribute assignment: an encoded instance has a dictionary; every other scalar has none.
 pub fn set_attr(value: &mut Value, name: &str, item: Value) -> Result<(), String> {
     if is_instance(value)
         && let Value::Object(map) = value
@@ -157,7 +157,7 @@ pub fn set_attr(value: &mut Value, name: &str, item: Value) -> Result<(), String
     Err(setattr_error(value, name))
 }
 
-/// The entries of a Python dict-like value, in insertion order.
+/// The entries of a dict-like encoded value, in insertion order.
 pub fn dict_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
     let Value::Object(map) = value else {
         return None;
@@ -196,7 +196,7 @@ pub fn dict_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
     )
 }
 
-/// Python equality for the scalar keys that dictionary lookups compare.
+/// Equality for the scalar keys that dictionary lookups compare.
 pub fn py_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Null, Value::Null) => true,
@@ -224,7 +224,7 @@ pub fn dict_get_opt(value: &Value, key: &str) -> Result<Option<Value>, String> {
         .map(|(_, v)| v))
 }
 
-/// Python's `name in container` over a bridge value.
+/// Membership of `name` in an encoded container value.
 pub fn contains(value: &Value, name: &str) -> Result<bool, String> {
     if let Some(entries) = dict_entries(value) {
         let wanted = Value::String(name.to_string());

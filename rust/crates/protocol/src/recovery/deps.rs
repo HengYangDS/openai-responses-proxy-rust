@@ -1,4 +1,4 @@
-//! `InputDependencies` as the bridge encodes it, plus Python type names for error text.
+//! `InputDependencies` in encoded form, plus type names for error text.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -155,7 +155,7 @@ fn int_value(value: &Value) -> Option<i64> {
     }
 }
 
-/// Python's `type(value).__name__` for a bridge-encoded value.
+/// The type name of an encoded value.
 pub fn type_name(value: &Value) -> String {
     match value {
         Value::Null => "NoneType".to_string(),
@@ -202,7 +202,7 @@ pub fn type_name(value: &Value) -> String {
     }
 }
 
-/// `value` is a Python `str` equal to `text`.
+/// `value` is an encoded string equal to `text`.
 pub fn str_is(value: Option<&Value>, text: &str) -> bool {
     value.is_some_and(|v| py_str_equals(v, text))
 }

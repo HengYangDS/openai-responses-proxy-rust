@@ -1,4 +1,4 @@
-//! Python values as the bridge encodes them: dict views, strings, truthiness and equality.
+//! Encoded values: dict views, strings, truthiness and equality.
 
 use serde_json::{Map, Value, json};
 
@@ -38,7 +38,7 @@ fn is_marker(key: &str) -> bool {
     MARKERS.contains(&key)
 }
 
-/// A Python dict as the bridge encodes it: a plain map, an escaped `$object` map, or `$dict` pairs.
+/// A dict in encoded form: a plain map, an escaped `$object` map, or `$dict` pairs.
 pub enum DictRef<'a> {
     Map(&'a Map<String, Value>),
     Pairs(&'a [Value]),
@@ -111,7 +111,7 @@ impl<'a> DictRef<'a> {
     }
 }
 
-/// A Python dict as the bridge encodes it, or None for any other value.
+/// A dict in encoded form, or None for any other value.
 pub fn as_dict(value: &Value) -> Option<DictRef<'_>> {
     let Value::Object(o) = value else {
         return None;
@@ -143,7 +143,7 @@ pub fn as_dict(value: &Value) -> Option<DictRef<'_>> {
     Some(DictRef::Map(o))
 }
 
-/// A Python list as the bridge encodes it.
+/// A list in encoded form.
 pub fn as_list(value: &Value) -> Option<&[Value]> {
     match value {
         Value::Array(items) => Some(items),
@@ -168,7 +168,7 @@ pub fn py_dict(map: Map<String, Value>) -> Value {
     }
 }
 
-/// The dict as the bridge encodes a Python dict.
+/// The encoded form of a dict.
 pub fn dict_value(dict: &DictRef) -> Value {
     match dict {
         DictRef::Map(map) => py_dict((*map).clone()),
@@ -176,7 +176,7 @@ pub fn dict_value(dict: &DictRef) -> Value {
     }
 }
 
-/// A Python int as the recorder writes it: a JSON number inside ±2**53, else `$int`.
+/// An integer in encoded form: a JSON number inside ±2**53, else `$int`.
 pub fn py_int(value: i128) -> Value {
     const BIG: i128 = 1 << 53;
     if (-BIG..=BIG).contains(&value) {
@@ -205,7 +205,7 @@ fn utf16_units_to_points(units: &[u16]) -> Vec<u32> {
     out
 }
 
-/// A Python `str`'s code points, or None when the value is not a string.
+/// The code points of an encoded string, or None when the value is not a string.
 pub fn py_str_points(value: &Value) -> Option<Vec<u32>> {
     match value {
         Value::String(s) => Some(s.chars().map(u32::from).collect()),

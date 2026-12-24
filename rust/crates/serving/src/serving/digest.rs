@@ -29,8 +29,8 @@ pub fn is_sha256(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_sha256_text(text))
 }
 
-/// A Python dict crosses as a plain object, except a marker-shaped dict, which pyconv wraps
-/// under `$object`; unwrap that wrapper so the dict the original saw is read back.
+/// A dict crosses as a plain object, except a marker-shaped dict, which the value encoding
+/// wraps under `$object`; unwrap that wrapper so the underlying dict is read back.
 pub fn object_view(value: &Value) -> Option<&Map<String, Value>> {
     let Value::Object(map) = value else {
         return None;

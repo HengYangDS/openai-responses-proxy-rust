@@ -1,4 +1,4 @@
-//! Python equality and compact JSON for bridge-encoded values.
+//! Equality and compact JSON for encoded values.
 
 use serde_json::Value;
 
@@ -73,7 +73,7 @@ fn numeric(value: &Value) -> Option<Num> {
     }
 }
 
-/// Exact Python `int == float`: the double's mathematical value, not its rounding.
+/// Exact `int == float` comparison: the double's mathematical value, not its rounding.
 fn int_eq_float(int: &Int, f: f64) -> bool {
     if !f.is_finite() || f.fract() != 0.0 {
         return false;
@@ -156,7 +156,7 @@ pub fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
     true
 }
 
-/// Python `==` over bridge-encoded values.
+/// Equality over encoded values.
 pub fn py_eq(a: &Value, b: &Value) -> bool {
     if let (Some(x), Some(y)) = (numeric(a), numeric(b)) {
         return match (x, y) {

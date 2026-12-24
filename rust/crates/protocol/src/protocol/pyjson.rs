@@ -1,5 +1,5 @@
-//! Python `json.loads(bytes)` for the two protocol readers: the same encodings, constants,
-//! duplicate-key order, integer digit limit, nesting limit and string escapes.
+//! JSON byte decoding for the two protocol readers: the encodings, constants, duplicate-key
+//! order, integer digit limit, nesting limit and string escapes of the wire contract.
 
 /// A value `json.loads` can produce; strings keep code points so lone surrogates survive.
 pub enum JVal {
@@ -19,7 +19,7 @@ struct Parser<'a> {
 
 #[expect(
     clippy::result_unit_err,
-    reason = "the Python port raises on any invalid JSON, with no payload"
+    reason = "the decoder rejects invalid JSON with no payload"
 )]
 pub fn parse_json(chars: &[char]) -> Result<JVal, ()> {
     let mut parser = Parser { chars, i: 0 };
@@ -247,7 +247,7 @@ impl Parser<'_> {
 /// `json.detect_encoding` followed by the strict codec it names.
 #[expect(
     clippy::result_unit_err,
-    reason = "the Python port raises on any invalid encoding, with no payload"
+    reason = "the decoder rejects invalid encoding with no payload"
 )]
 pub fn decode_json_bytes(bytes: &[u8]) -> Result<Vec<char>, ()> {
     if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {

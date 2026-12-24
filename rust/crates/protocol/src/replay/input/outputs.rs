@@ -16,7 +16,7 @@ use super::{
     TOOL_CATALOG_FIELDS, count_id, in_list, same_dict, unknown_fields, valid_caller,
 };
 
-/// Whether a Python int value lies in `0..=2**64-1`; booleans and floats are not ints.
+/// Whether an encoded integer lies in `0..=2**64-1`; booleans and floats are not integers.
 fn timeout_in_range(value: &Value) -> bool {
     match value {
         Value::Bool(_) => false,

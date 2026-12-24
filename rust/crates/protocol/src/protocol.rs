@@ -1,7 +1,7 @@
-//! The Rust port of `src/openai_responses_proxy/protocol/`.
+//! Protocol encoding and validation for the Responses wire contract.
 //!
-//! `sse_event_data` and `validate_json_response` read JSON the way Python's `json.loads` reads
-//! bytes: the same encodings, constants, duplicate keys, integer limits and string escapes.
+//! `sse_event_data` and `validate_json_response` read JSON bytes with the same encodings,
+//! constants, duplicate keys, integer limits and string escapes as the product's JSON decoder.
 
 #![forbid(unsafe_code)]
 
@@ -226,7 +226,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn error_payload_escapes_like_python() {
+    fn error_payload_escapes_json() {
         let out = error_payload(
             "a\"b\\c\x7fé\u{1f600}".into(),
             "t".into(),
@@ -243,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn sse_event_data_reads_python_json() {
+    fn sse_event_data_reads_json() {
         let call = |raw: &[u8]| sse_event_data(raw.to_vec());
         assert_eq!(
             call(b"data: {\"a\": NaN}").unwrap(),

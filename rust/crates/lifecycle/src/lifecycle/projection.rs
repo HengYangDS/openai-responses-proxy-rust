@@ -48,7 +48,7 @@ fn serving_payload_sha256(file_digests: &Value) -> Result<String, ProjectionErro
     }
 }
 
-fn python_dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
+fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
     if let Some(map) = py::dict_view(value) {
         return Ok(map.clone());
     }
@@ -110,7 +110,7 @@ pub fn manifest_for_digests(
     file_digests: &Value,
     receipt_sha256: &str,
 ) -> Result<Value, String> {
-    let serving_files = python_dict_copy(file_digests)?;
+    let serving_files = dict_copy(file_digests)?;
     let serving_value = Value::Object(serving_files.clone());
     let aggregate = match serving_payload_sha256(&serving_value) {
         Ok(value) => value,
@@ -448,7 +448,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn manifest_bytes_matches_python_pretty_json() {
+    fn manifest_bytes_matches_pretty_json() {
         let value = json!({"unicode": "é", "nested": {"z": 1, "a": 2}});
         let bytes = manifest_bytes(&value).unwrap();
         assert_eq!(

@@ -1,4 +1,4 @@
-//! Replayable image URL checks: data URLs and `urlsplit` with Python's bracket and port rules.
+//! Replayable image URL checks: data URLs and URL splitting with bracket and port rules.
 
 use serde_json::Value;
 

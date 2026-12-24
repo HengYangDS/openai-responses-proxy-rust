@@ -1,4 +1,4 @@
-//! Request-id search over Python strings; value views come from the replay module.
+//! Request-id search over encoded strings; value views come from the replay module.
 
 pub(super) use crate::replay::pyval::{DictRef, as_dict, py_str_points};
 

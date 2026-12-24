@@ -2,9 +2,8 @@
 
 ## Purpose
 
-The Rust product replaces the Python `openai-responses-proxy` as a standalone executable that
-keeps the wire-visible Responses proxy contract and safety boundaries, and the port proves each
-unit against recorded behavior of the original.
+The product is a standalone executable that keeps the wire-visible Responses proxy contract
+and safety boundaries, and its test suite proves that contract.
 
 ## Requirements
 
@@ -43,7 +42,7 @@ and the loopback proxy server mode.
 The workspace SHALL pass formatting, lint, the full test suite, and the architecture layout gate
 before any change lands.
 
-#### Scenario: Tests pass without the Python product
+#### Scenario: Tests pass standalone
 
 - **WHEN** `cargo test --manifest-path rust/Cargo.toml --workspace --locked` runs
-- **THEN** every test passes with no Python runtime or fallback path
+- **THEN** every test passes with no external runtime or fallback path

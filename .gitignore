@@ -1,7 +1,7 @@
 # Cargo build output
 /rust/target/
 
-# Local reference copy of the earlier Python product (never committed)
+# Local reference copy of the earlier product (never committed)
 /reference/
 
 # Local quality evidence and build scratch

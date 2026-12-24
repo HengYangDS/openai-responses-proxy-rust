@@ -128,7 +128,7 @@ fn project(value: &Value) -> Result<Map<String, Value>, String> {
     result.insert(config::state_home_env(), Value::String(log_dir.clone()));
     result.insert(
         config::proxy_port_env(),
-        Value::String(py::python_str(map.get("port").unwrap_or(&Value::Null))),
+        Value::String(py::value_text(map.get("port").unwrap_or(&Value::Null))),
     );
     result.insert(
         config::proxy_log_env(),
@@ -176,7 +176,7 @@ fn project(value: &Value) -> Result<Map<String, Value>, String> {
     for (field, name) in fields {
         result.insert(
             name,
-            Value::String(py::python_str(map.get(field).unwrap_or(&Value::Null))),
+            Value::String(py::value_text(map.get(field).unwrap_or(&Value::Null))),
         );
     }
     Ok(result)
@@ -241,7 +241,7 @@ fn read(target: &Path) -> Result<Value, String> {
     let projected = project(&value)?;
     let source: HashMap<String, String> = projected
         .iter()
-        .map(|(key, item)| (key.clone(), py::python_str(item)))
+        .map(|(key, item)| (key.clone(), py::value_text(item)))
         .collect();
     config::load(&source).map_err(py::install_error)?;
     Ok(value)

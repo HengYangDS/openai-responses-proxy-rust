@@ -1,7 +1,7 @@
 //! Product error descriptions.
 //!
-//! Python exceptions arrive as `{"$object": "<class>", "attrs": {...}}` values; the class names
-//! and message text stay those of the original.
+//! Encoded exceptions arrive as `{"$object": "<class>", "attrs": {...}}` values; the class
+//! names and message text are the product's error contract.
 
 use serde_json::{Map, Value};
 
@@ -37,8 +37,8 @@ const OS_ERROR_CLASSES: &[&str] = &[
     "TimeoutError",
 ];
 
-/// Python `type(value).__name__` for a value the bridge encodes.
-fn python_type_name(value: &Value) -> &'static str {
+/// The type name of an encoded value.
+fn encoded_type_name(value: &Value) -> &'static str {
     match value {
         Value::Null => "NoneType",
         Value::Bool(_) => "bool",
@@ -86,7 +86,7 @@ pub(super) fn marker(o: &Map<String, Value>) -> Option<(&str, &Value)> {
     None
 }
 
-/// The `errno` attribute read from an encoded Python object.
+/// The `errno` attribute read from an encoded exception object.
 fn errno_of(error: &Value) -> Result<Option<Value>, String> {
     if let Value::Object(o) = error
         && let (Some(Value::String(class)), Some(Value::Object(attrs))) =
@@ -104,11 +104,11 @@ fn errno_of(error: &Value) -> Result<Option<Value>, String> {
     }
     Err(format!(
         "AttributeError: '{}' object has no attribute 'errno'",
-        python_type_name(error)
+        encoded_type_name(error)
     ))
 }
 
-fn is_python_int(value: &Value) -> Option<String> {
+fn encoded_int_text(value: &Value) -> Option<String> {
     match value {
         Value::Number(n) if !n.is_f64() => Some(n.to_string()),
         Value::Object(o) => match marker(o) {
@@ -121,7 +121,7 @@ fn is_python_int(value: &Value) -> Option<String> {
 
 pub fn os_error_detail(error: Value) -> Result<String, String> {
     let errno = errno_of(&error)?;
-    Ok(match errno.as_ref().and_then(is_python_int) {
+    Ok(match errno.as_ref().and_then(encoded_int_text) {
         Some(code) => format!(" (OS error {code})"),
         None => String::new(),
     })
@@ -140,7 +140,7 @@ pub fn failure_summary(error: Value) -> Result<String, String> {
         if OS_ERROR_CLASSES.contains(&class.as_str()) {
             let detail = errno_of(&error)?
                 .as_ref()
-                .and_then(is_python_int)
+                .and_then(encoded_int_text)
                 .map(|code| format!(" (OS error {code})"))
                 .unwrap_or_default();
             return Ok(format!("operating-system operation failed{detail}"));

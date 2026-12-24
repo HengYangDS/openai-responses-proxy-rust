@@ -9,10 +9,9 @@ pub fn reset_on_close() -> Vec<u8> {
 }
 
 ///
-/// The original takes a `urllib.request.Request`, which cannot cross the bridge as data, so the
-/// recording holds only values of other Python types reaching `request.host`. The port answers
-/// the same `AttributeError` for those; the socket behavior belongs to the pure Rust loopback
-/// client.
+/// A request object cannot cross as encoded data, so only other encoded value types reach
+/// `request.host` here; they answer the same `AttributeError`. The socket behavior belongs to
+/// the loopback client.
 pub fn connect_reset_on_close(
     request: serde_json::Value,
     timeout_seconds: f64,
@@ -20,11 +19,11 @@ pub fn connect_reset_on_close(
     let _ = timeout_seconds;
     Err(format!(
         "AttributeError: '{}' object has no attribute 'host'",
-        python_type_name(&request)
+        encoded_type_name(&request)
     ))
 }
 
-fn python_type_name(value: &serde_json::Value) -> &'static str {
+fn encoded_type_name(value: &serde_json::Value) -> &'static str {
     use serde_json::Value;
     match value {
         Value::Null => "NoneType",
