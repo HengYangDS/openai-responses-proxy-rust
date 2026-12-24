@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Documented the request projection, replay validation refusals, and upstream failure recovery in `docs/reference/compatibility.md`.
 - Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
 - Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Repaired repository paradigm documentation: DR-0001 now uses the canonical decision-record front matter and the decisions index table, and added the projected GitHub Actions verification workflow.
@@ -33,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Documented the request projection, replay validation refusals, and upstream failure recovery in `docs/reference/compatibility.md`.
 - Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
 - Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Renamed the product, executable, display name, environment prefix, service identifier, and release namespace from the inherited `openai-responses-proxy` identity to `openai-responses-proxy-rust`. Settings now use the `OPENAI_RESPONSES_PROXY_RUST_` prefix, and this is a breaking change from the first standalone release.

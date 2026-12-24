@@ -18,7 +18,7 @@ Start with the project README for the product purpose and workspace overview. Th
 | Governance   | [Governance](governance/README.md)         | Release refs, proof gates, and layout rules.                 |
 | Install      | [Install](guides/install.md)               | Download verification, extraction, PATH setup, and boundary. |
 | Use          | [Connect a client](guides/client-route.md) | Base-URL routing, port selection, and listener verification. |
-| Reference    | [Reference](reference/README.md)           | CLI surface, configuration, and release artifact format.     |
+| Reference    | [Reference](reference/README.md)           | CLI, configuration, compatibility, and release artifacts.    |
 | Contribution | [CONTRIBUTING](../CONTRIBUTING.md)         | Change and verification workflow.                            |
 | History      | [Changelog](../CHANGELOG.md)               | Published release history.                                   |
 

@@ -23,7 +23,7 @@ const ROOT_ENTRY_FILES: [&str; 9] = [
     ".gitignore",
 ];
 
-const REQUIRED_DOCS: [&str; 15] = [
+const REQUIRED_DOCS: [&str; 16] = [
     "docs/README.md",
     "docs/architecture/README.md",
     "docs/architecture/product.md",
@@ -39,6 +39,7 @@ const REQUIRED_DOCS: [&str; 15] = [
     "docs/reference/cli.md",
     "docs/reference/artifacts.md",
     "docs/reference/configuration.md",
+    "docs/reference/compatibility.md",
 ];
 
 fn internal_dependencies(manifest: &str) -> Vec<String> {
