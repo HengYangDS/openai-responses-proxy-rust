@@ -75,6 +75,17 @@ fn unknown_arguments_fail_with_usage() {
     );
 }
 
+#[test]
+fn unknown_command_fails_with_usage() {
+    let output = binary(&["bogus"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("unknown command: bogus")
+    );
+}
+
 fn hex_lower(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
