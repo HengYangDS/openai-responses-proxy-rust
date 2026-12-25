@@ -83,7 +83,7 @@ fn runtime_payload_matches_maps_manifest_field_names_and_none() {
     assert!(identity::runtime_payload_matches(&runtime, &expected).unwrap());
     assert!(identity::runtime_payload_matches(&json!({}), &json!({"release": null})).unwrap());
     let error = identity::runtime_payload_matches(&json!(0), &json!({})).unwrap_err();
-    assert!(error.contains("'int' object has no attribute 'get'"));
+    assert!(error.contains("value of type 'integer' has no attribute 'get'"));
 }
 
 #[test]

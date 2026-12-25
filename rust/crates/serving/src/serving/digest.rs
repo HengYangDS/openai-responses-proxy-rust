@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 use openai_responses_proxy_rust_relay::protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::errors;
-use openai_responses_proxy_rust_runtime::json_value::is_json_object;
+use openai_responses_proxy_rust_runtime::json_value::{is_json_object, type_name};
 
 pub const SHA256_HEX_LENGTH: usize = 64;
 pub fn payload_digest_error(message: &str) -> String {
@@ -195,23 +195,6 @@ pub fn canonical_json(value: Value) -> Result<Vec<u8>, String> {
     Ok(out.into_bytes())
 }
 
-fn type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float"
-            } else {
-                "int"
-            }
-        }
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Object(_) => "dict",
-    }
-}
-
 fn hex_lower(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -256,7 +239,10 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, Stri
     let Some(map) = object_view(&file_digests) else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", type_name(&file_digests)),
+            &format!(
+                "value of type '{}' is not iterable",
+                type_name(&file_digests)
+            ),
         ));
     };
     let mut entries = Vec::with_capacity(map.len());
@@ -267,7 +253,7 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, Stri
                 return Err(errors::labelled(
                     errors::INVALID_TYPE,
                     &format!(
-                        "expected string or bytes-like object, got '{}'",
+                        "expected a string or bytes, got a value of type '{}'",
                         type_name(other)
                     ),
                 ));

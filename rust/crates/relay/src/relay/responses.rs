@@ -222,9 +222,10 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
     let request_id = admission::next_request_id();
     let client_address = encoded::get_attr(handler, "client_address")?;
     let first = match &client_address {
-        Value::Array(items) => items.first().cloned().ok_or_else(|| {
-            errors::labelled(errors::INDEX_OUT_OF_RANGE, "list index out of range")
-        })?,
+        Value::Array(items) => items
+            .first()
+            .cloned()
+            .ok_or_else(|| errors::labelled(errors::INDEX_OUT_OF_RANGE, "index out of range"))?,
         Value::Object(map) if map.len() == 1 && map.contains_key("$tuple") => map
             .get("$tuple")
             .and_then(Value::as_array)
@@ -237,7 +238,7 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
             return Err(errors::labelled(
                 errors::INVALID_TYPE,
                 &format!(
-                    "'{}' object is not subscriptable",
+                    "value of type '{}' does not support indexing",
                     encoded::type_name(other)
                 ),
             ));

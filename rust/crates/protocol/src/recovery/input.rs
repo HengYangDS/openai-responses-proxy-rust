@@ -341,7 +341,7 @@ pub fn build_recovery(
         let Some(item) = input_items.get(index as usize) else {
             return Err(errors::labelled(
                 errors::INDEX_OUT_OF_RANGE,
-                "list index out of range",
+                "index out of range",
             ));
         };
         dialogue.push(item.clone());

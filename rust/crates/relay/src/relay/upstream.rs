@@ -176,7 +176,7 @@ fn lookup_native(host: &str, port: i64) -> Result<Vec<Value>, String> {
     if host.contains('\0') {
         return Err(errors::labelled(
             errors::INVALID_VALUE,
-            "getaddrinfo() host must not contain null characters",
+            "host name must not contain null characters",
         ));
     }
     // Name resolution still runs for an out-of-range port, so keep the lookup pending
@@ -244,13 +244,13 @@ fn wait_limits(remaining: f64) -> Result<(), String> {
     if remaining.is_nan() {
         return Err(errors::labelled(
             errors::INVALID_VALUE,
-            "Invalid value NaN (not a number)",
+            "wait duration must not be NaN",
         ));
     }
     if remaining.is_infinite() || (remaining * 1_000_000_000.0).round() > i64::MAX as f64 {
         return Err(errors::labelled(
             errors::OUT_OF_RANGE,
-            "timestamp out of range for C PyTime_t",
+            "wait duration is out of range",
         ));
     }
     Ok(())

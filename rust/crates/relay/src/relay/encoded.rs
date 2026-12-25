@@ -27,91 +27,20 @@ pub fn str_equals(value: &Value, text: &str) -> bool {
         .is_some_and(|points| points == text.chars().map(u32::from).collect::<Vec<_>>())
 }
 
-/// The class name of an encoded instance (`{"$object": Name, "attrs": {...}}`).
-pub fn instance_name_of(map: &Map<String, Value>) -> Option<String> {
-    if map.len() != 2 || !map.get("attrs").is_some_and(Value::is_object) {
-        return None;
-    }
-    match map.get("$object")? {
-        Value::String(name) => Some(name.clone()),
-        Value::Object(desc) => desc.get("name").and_then(Value::as_str).map(str::to_string),
-        _ => None,
-    }
-}
-
-pub fn instance_name(value: &Value) -> Option<String> {
-    match value {
-        Value::Object(map) => instance_name_of(map),
-        _ => None,
-    }
-}
+pub use crate::runtime::json_value::{instance_name, instance_name_of, type_name};
 
 pub fn is_instance(value: &Value) -> bool {
     instance_name(value).is_some()
 }
 
-/// The type name of an encoded value.
-pub fn type_name(value: &Value) -> String {
-    match value {
-        Value::Null => "NoneType".to_string(),
-        Value::Bool(_) => "bool".to_string(),
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float".to_string()
-            } else {
-                "int".to_string()
-            }
-        }
-        Value::String(_) => "str".to_string(),
-        Value::Array(_) => "list".to_string(),
-        Value::Object(map) => object_type_name(map),
-    }
-}
-
-fn object_type_name(map: &Map<String, Value>) -> String {
-    if let Some(name) = instance_name_of(map) {
-        return name;
-    }
-    if map.len() == 1 {
-        let Some((key, inner)) = map.iter().next() else {
-            return "dict".to_string();
-        };
-        return match key.as_str() {
-            "$tuple" => "tuple".to_string(),
-            "$set" => "set".to_string(),
-            "$bytes" => "bytes".to_string(),
-            "$dict" | "$object" | "$cycle" => "dict".to_string(),
-            "$int" => "int".to_string(),
-            "$num" | "$float" => "float".to_string(),
-            "$utf16" | "$codepoints" => "str".to_string(),
-            "$undefined" => "NoneType".to_string(),
-            "$datetime" => "datetime".to_string(),
-            "$date" => "date".to_string(),
-            "$time" => "time".to_string(),
-            "$timedelta" => "timedelta".to_string(),
-            "$decimal" => "Decimal".to_string(),
-            "$fraction" => "Fraction".to_string(),
-            "$uuid" => "UUID".to_string(),
-            "$complex" => "complex".to_string(),
-            "$range" => "range".to_string(),
-            "$path" => "PosixPath".to_string(),
-            "$repr" => inner.as_str().unwrap_or("object").to_string(),
-            _ => "dict".to_string(),
-        };
-    }
-    if map.len() == 2
-        && let (Some(Value::String(name)), Some(Value::String(_))) =
-            (map.get("$repr"), map.get("text"))
-    {
-        return name.clone();
-    }
-    "dict".to_string()
-}
-
 pub fn attr_error(value: &Value, name: &str) -> String {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
-        &format!("'{}' object has no attribute '{}'", type_name(value), name),
+        &format!(
+            "value of type '{}' has no attribute '{}'",
+            type_name(value),
+            name
+        ),
     )
 }
 
@@ -119,7 +48,7 @@ pub fn setattr_error(value: &Value, name: &str) -> String {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
-            "'{}' object has no attribute '{}' and no __dict__ for setting new attributes",
+            "value of type '{}' has no attribute '{}' and does not allow setting new attributes",
             type_name(value),
             name
         ),
@@ -256,7 +185,7 @@ pub fn contains(value: &Value, name: &str) -> Result<bool, String> {
 fn not_iterable(value: &Value) -> String {
     errors::labelled(
         errors::INVALID_TYPE,
-        &format!("argument of type '{}' is not iterable", type_name(value)),
+        &format!("value of type '{}' is not iterable", type_name(value)),
     )
 }
 

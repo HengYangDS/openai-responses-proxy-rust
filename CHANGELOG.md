@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ### Changed
 
+- Replaced the Python-style error messages and type names (`NoneType`, `dict`, `str`, `int`, `float`, `bool`, `PosixPath`, `object is not callable`, `<urlopen error ...>`, codec and `os.PathLike` wording) with product English and one shared `runtime::json_value::type_name`. `ConfigurationError` and `UnknownError` are now `runtime::errors` constants. This is a breaking change to message text.
 - Replaced the Python-style error class names in logs, HTTP error `reason` values, CLI problem text and encoded `$error.type` fields with product-native classes defined once in `runtime::errors` (for example `ValueError` becomes `InvalidValueError`, `urllib.error.HTTPError` becomes `UpstreamHttpError`, and `openai_responses_proxy_rust.errors.InstallError` becomes `InstallError`). `protocol` now depends on `runtime`. This is a breaking change to the labels only; messages and classifications are unchanged.
 
 ## [0.2.0] - 2026-12-25

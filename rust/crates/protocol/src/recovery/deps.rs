@@ -4,6 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::replay::values::{as_dict, as_list, str_equals};
 use openai_responses_proxy_rust_runtime::errors;
+pub use openai_responses_proxy_rust_runtime::json_value::type_name;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -20,7 +21,7 @@ pub enum Deps {
 pub fn attr_error(type_name: &str, attr: &str) -> String {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
-        &format!("'{type_name}' object has no attribute '{attr}'"),
+        &format!("value of type '{type_name}' has no attribute '{attr}'"),
     )
 }
 
@@ -156,53 +157,6 @@ fn int_value(value: &Value) -> Option<i64> {
         Value::Number(n) if !n.is_f64() => n.as_i64(),
         Value::Object(o) if o.len() == 1 => o.get("$int")?.as_str()?.parse().ok(),
         _ => None,
-    }
-}
-
-/// The type name of an encoded value.
-pub fn type_name(value: &Value) -> String {
-    match value {
-        Value::Null => "NoneType".to_string(),
-        Value::Bool(_) => "bool".to_string(),
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float".to_string()
-            } else {
-                "int".to_string()
-            }
-        }
-        Value::String(_) => "str".to_string(),
-        Value::Array(_) => "list".to_string(),
-        Value::Object(o) => {
-            if o.len() == 1
-                && let Some((key, inner)) = o.iter().next()
-            {
-                return match key.as_str() {
-                    "$int" => "int",
-                    "$num" | "$float" => "float",
-                    "$utf16" | "$codepoints" => "str",
-                    "$tuple" => "tuple",
-                    "$set" => "set",
-                    "$bytes" => "bytes",
-                    "$dict" => "dict",
-                    "$object" => match inner {
-                        Value::Object(_) => "dict",
-                        Value::String(name) => name.as_str(),
-                        _ => "object",
-                    },
-                    "$repr" => "object",
-                    _ => "dict",
-                }
-                .to_string();
-            }
-            if o.len() == 2
-                && let Some(object) = o.get("$object")
-                && o.contains_key("attrs")
-            {
-                return instance_name(object).unwrap_or_else(|| "object".to_string());
-            }
-            "dict".to_string()
-        }
     }
 }
 

@@ -36,7 +36,10 @@ pub fn call_method_value(object: &Value, name: &str) -> Result<Value, String> {
     let attr = encoded::get_attr(object, name)?;
     Err(errors::labelled(
         errors::INVALID_TYPE,
-        &format!("'{}' object is not callable", encoded::type_name(&attr)),
+        &format!(
+            "value of type '{}' is not callable",
+            encoded::type_name(&attr)
+        ),
     ))
 }
 
@@ -53,7 +56,10 @@ pub fn write_handler(handler: &Value, data: &[u8]) -> Result<(), String> {
     let _ = data;
     Err(errors::labelled(
         errors::INVALID_TYPE,
-        &format!("'{}' object is not callable", encoded::type_name(&write)),
+        &format!(
+            "value of type '{}' is not callable",
+            encoded::type_name(&write)
+        ),
     ))
 }
 

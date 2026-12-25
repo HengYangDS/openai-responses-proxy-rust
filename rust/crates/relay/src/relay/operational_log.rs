@@ -102,8 +102,7 @@ pub fn safe_request_path(value: &str) -> String {
 
 pub fn safe_exception_label(exc: Option<&Value>) -> String {
     match exc {
-        None => "UnknownError".to_string(),
-        Some(Value::Null) => "UnknownError".to_string(),
+        None | Some(Value::Null) => errors::UNKNOWN.to_string(),
         Some(value) => encoded::type_name(value),
     }
 }

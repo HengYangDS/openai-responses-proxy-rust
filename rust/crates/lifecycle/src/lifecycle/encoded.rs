@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use openai_responses_proxy_rust_runtime::errors;
+pub use openai_responses_proxy_rust_runtime::json_value::type_name;
 use openai_responses_proxy_rust_serving::serving::identity;
 
 const MARKERS: [&str; 24] = [
@@ -34,29 +35,6 @@ const MARKERS: [&str; 24] = [
     "$uuid",
 ];
 
-pub fn type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Object(map) => {
-            if map.len() == 1
-                && let Some((key, _)) = map.iter().next()
-            {
-                return match key.as_str() {
-                    "$tuple" => "tuple",
-                    "$set" => "set",
-                    "$bytes" => "bytes",
-                    "$dict" => "dict",
-                    "$path" => "PosixPath",
-                    "$int" => "int",
-                    "$float" | "$num" => "float",
-                    _ => "dict",
-                };
-            }
-            "dict"
-        }
-        _ => identity::type_name(value),
-    }
-}
-
 /// The dict a value stands for, or `None` when it is another encoded type.
 pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     let Value::Object(map) = value else {
@@ -79,7 +57,7 @@ pub fn attribute_error(value: &Value, attribute: &str) -> String {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
-            "'{}' object has no attribute '{attribute}'",
+            "value of type '{}' has no attribute '{attribute}'",
             type_name(value)
         ),
     )

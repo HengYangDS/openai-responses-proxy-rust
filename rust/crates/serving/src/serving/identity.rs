@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use openai_responses_proxy_rust_runtime::errors;
+use openai_responses_proxy_rust_runtime::json_value::type_name;
 use serde_json::{Map, Value};
 
 use super::{digest, inventory};
@@ -54,23 +55,6 @@ pub struct PayloadSelection {
     pub predecessor: Option<String>,
 }
 
-pub fn type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float"
-            } else {
-                "int"
-            }
-        }
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Object(_) => "dict",
-    }
-}
-
 pub fn value_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Null, Value::Null) => true,
@@ -117,7 +101,10 @@ fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
     let Some(map) = digest::object_view(value) else {
         return Err(errors::labelled(
             errors::MISSING_ATTRIBUTE,
-            &format!("'{}' object has no attribute 'get'", type_name(value)),
+            &format!(
+                "value of type '{}' has no attribute 'get'",
+                type_name(value)
+            ),
         ));
     };
     Ok(map.get(key).cloned())
@@ -162,7 +149,7 @@ type Manifest = Map<String, Value>;
 fn read_manifest(path: &Path) -> Result<Manifest, String> {
     let bytes = std::fs::read(path).map_err(|error| digest::io_error_json(&error, path))?;
     let text = String::from_utf8(bytes)
-        .map_err(|_| errors::labelled(errors::ENCODING, "'utf-8' codec can't decode bytes"))?;
+        .map_err(|_| errors::labelled(errors::ENCODING, "payload manifest is not valid UTF-8"))?;
     let value: Value = serde_json::from_str(&text)
         .map_err(|error| errors::labelled(errors::INVALID_JSON, &error.to_string()))?;
     match value {
@@ -276,7 +263,7 @@ fn runtime_root(executable: &Path) -> Result<PathBuf, String> {
     let Some(root) = resolved.parent().and_then(Path::parent) else {
         return Err(errors::labelled(
             errors::INDEX_OUT_OF_RANGE,
-            "list index out of range",
+            "index out of range",
         ));
     };
     if resolved != root.join(inventory::executable()) {

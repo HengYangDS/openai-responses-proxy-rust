@@ -94,7 +94,7 @@ fn client() -> Result<&'static ClientState, String> {
 fn url_error(reason: &str) -> String {
     encoded::error_json(
         errors::UPSTREAM_TRANSPORT,
-        &format!("<urlopen error {reason}>"),
+        &format!("upstream transport error: {reason}"),
         Some(json!([reason])),
     )
 }
@@ -112,7 +112,7 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
         return Err(errors::labelled(
             errors::INVALID_VALUE,
             &format!(
-                "unknown url type: '{}'",
+                "unsupported URL scheme: '{}'",
                 url.replace('\\', "\\\\").replace('\'', "\\'")
             ),
         ));
@@ -124,7 +124,7 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
                 "transport is not available for {scheme}"
             )));
         }
-        return Err(url_error(&format!("unknown url type: {scheme}")));
+        return Err(url_error(&format!("unsupported URL scheme: {scheme}")));
     }
     let Some(rest) = rest.strip_prefix("//") else {
         return Err(url_error("no host given"));
@@ -136,7 +136,7 @@ fn parse_url(url: &str) -> Result<ParsedUrl, String> {
         .map_or(authority, |(_, tail)| tail);
     let (host, port_text) = if let Some(after) = hostinfo.strip_prefix('[') {
         let Some((literal, tail)) = after.split_once(']') else {
-            return Err(url_error("invalid IPv6 URL"));
+            return Err(url_error("invalid IPv6 host in URL"));
         };
         (literal.to_string(), tail.strip_prefix(':').unwrap_or(""))
     } else {

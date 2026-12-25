@@ -31,7 +31,7 @@ pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
         errors::labelled(
             errors::MISSING_ATTRIBUTE,
             &format!(
-                "'{}' object has no attribute 'input_items_bucket'",
+                "value of type '{}' has no attribute 'input_items_bucket'",
                 type_name(diagnostic)
             ),
         )
@@ -40,7 +40,7 @@ pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
         attrs.get(name).ok_or_else(|| {
             errors::labelled(
                 errors::MISSING_ATTRIBUTE,
-                &format!("'{class_name}' object has no attribute '{name}'"),
+                &format!("value of type '{class_name}' has no attribute '{name}'"),
             )
         })
     };
@@ -119,7 +119,7 @@ fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
     let Some(dict) = as_dict(value) else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", type_name(value)),
+            &format!("value of type '{}' is not iterable", type_name(value)),
         ));
     };
     let mut entries: Vec<(Vec<u32>, &Value)> = dict

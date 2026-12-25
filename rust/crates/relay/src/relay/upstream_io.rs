@@ -53,7 +53,10 @@ fn read1_from(response: &Value, max_bytes: i64) -> Result<Vec<u8>, String> {
     let _ = max_bytes;
     Err(errors::labelled(
         errors::INVALID_TYPE,
-        &format!("'{}' object is not callable", encoded::type_name(&read1)),
+        &format!(
+            "value of type '{}' is not callable",
+            encoded::type_name(&read1)
+        ),
     ))
 }
 
@@ -137,7 +140,7 @@ pub fn open_request(
             return Err(errors::labelled(
                 errors::INVALID_VALUE,
                 &format!(
-                    "unknown url type: '{}'",
+                    "unsupported URL scheme: '{}'",
                     url.replace('\\', "\\\\").replace('\'', "\\'")
                 ),
             ));
@@ -166,7 +169,7 @@ pub fn open_url(url: &str, timeout: f64) -> Result<Value, String> {
             return Err(errors::labelled(
                 errors::INVALID_VALUE,
                 &format!(
-                    "unknown url type: '{}'",
+                    "unsupported URL scheme: '{}'",
                     url.replace('\\', "\\\\").replace('\'', "\\'")
                 ),
             ));
@@ -209,7 +212,7 @@ pub fn urlopen_direct(
         errors::labelled(
             errors::MISSING_ATTRIBUTE,
             &format!(
-                "'{}' object has no attribute 'lower'",
+                "value of type '{}' has no attribute 'lower'",
                 encoded::type_name(&protocol_value)
             ),
         )
@@ -222,7 +225,7 @@ pub fn urlopen_direct(
 fn url_error(reason: &str) -> String {
     encoded::error_json(
         errors::UPSTREAM_TRANSPORT,
-        &format!("<urlopen error {reason}>"),
+        &format!("upstream transport error: {reason}"),
         Some(json!([reason])),
     )
 }
@@ -238,7 +241,7 @@ fn open_request_protocol(
                 "transport is not available for {protocol}"
             )));
         }
-        return Err(url_error(&format!("unknown url type: {protocol}")));
+        return Err(url_error(&format!("unsupported URL scheme: {protocol}")));
     }
     if host.is_none_or(str::is_empty) {
         return Err(url_error("no host given"));

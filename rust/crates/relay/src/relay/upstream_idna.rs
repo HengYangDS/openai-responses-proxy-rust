@@ -20,12 +20,12 @@ fn unicode_encode_error(host: &str, start: usize, end: usize, reason: &str) -> S
     let message = if end == start + 1 {
         let ch = host.chars().nth(start).unwrap_or('\0');
         format!(
-            "'idna' codec can't encode character '{}' in position {start}: {reason}",
+            "host name cannot be IDNA-encoded: character '{}' at position {start}: {reason}",
             char_escape(ch)
         )
     } else {
         format!(
-            "'idna' codec can't encode characters in position {}-{}: {reason}",
+            "host name cannot be IDNA-encoded at positions {}-{}: {reason}",
             start,
             end.saturating_sub(1)
         )

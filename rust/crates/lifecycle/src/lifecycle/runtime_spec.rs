@@ -284,7 +284,7 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
                 _ => Err(errors::labelled(
                     errors::INVALID_TYPE,
                     &format!(
-                        "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                        "expected a string or path-like value, got a value of type '{}'",
                         encoded::type_name(executable)
                     ),
                 )),
@@ -293,7 +293,7 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
         other => Err(errors::labelled(
             errors::INVALID_TYPE,
             &format!(
-                "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                "expected a string or path-like value, got a value of type '{}'",
                 encoded::type_name(other)
             ),
         )),

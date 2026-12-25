@@ -123,7 +123,7 @@ pub fn read_bytes(target: &Path, root: &Path, label: &str) -> Result<Vec<u8>, St
         return Err(errors::labelled(
             errors::INVALID_VALUE,
             &format!(
-                "'{}' is not in the subpath of '{}'",
+                "path '{}' is not under '{}'",
                 encoded::path_string(target),
                 encoded::path_string(root)
             ),

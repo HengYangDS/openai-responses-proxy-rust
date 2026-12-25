@@ -36,7 +36,10 @@ pub(super) fn attr_f64(exchange: &Value, name: &str) -> Result<f64, String> {
     encoded::as_float(&value).ok_or_else(|| {
         errors::labelled(
             errors::INVALID_TYPE,
-            &format!("unsupported operand for {}", encoded::type_name(&value)),
+            &format!(
+                "value of type '{}' is not a number",
+                encoded::type_name(&value)
+            ),
         )
     })
 }
@@ -59,7 +62,7 @@ pub(super) fn decode_bytes(value: &Value) -> Result<Vec<u8>, String> {
     Err(errors::labelled(
         errors::INVALID_TYPE,
         &format!(
-            "a bytes-like object is required, not '{}'",
+            "expected bytes, got a value of type '{}'",
             encoded::type_name(value)
         ),
     ))
@@ -188,7 +191,7 @@ pub fn request_scheme_text(base: &str, full: &str) -> Result<String, String> {
         }
         _ => Err(errors::labelled(
             errors::INVALID_VALUE,
-            &format!("unknown url type: {}", repr_text(full)),
+            &format!("unsupported URL scheme: {}", repr_text(full)),
         )),
     }
 }
@@ -210,11 +213,17 @@ fn unparse_host(url: &str) -> Result<Option<String>, String> {
     let netloc = &after[..end];
     if let Some(open) = netloc.find('[') {
         let Some(close_rel) = netloc[open + 1..].find(']') else {
-            return Err(errors::labelled(errors::INVALID_VALUE, "Invalid IPv6 URL"));
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                "invalid IPv6 host in URL",
+            ));
         };
         let close = open + 1 + close_rel;
         if netloc[close + 1..].contains('[') {
-            return Err(errors::labelled(errors::INVALID_VALUE, "Invalid IPv6 URL"));
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                "invalid IPv6 host in URL",
+            ));
         }
     }
     let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, tail)| tail);

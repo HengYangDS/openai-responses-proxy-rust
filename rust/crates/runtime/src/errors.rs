@@ -28,6 +28,8 @@ pub const DOWNSTREAM_DEADLINE: &str = "DownstreamDeadlineError";
 pub const UPSTREAM_OUTCOME_UNKNOWN: &str = "UpstreamOutcomeUnknownError";
 pub const RESPONSE_SIZE: &str = "ResponseSizeError";
 pub const READ_TIMEOUT_UNAVAILABLE: &str = "ReadTimeoutUnavailableError";
+pub const CONFIGURATION: &str = "ConfigurationError";
+pub const UNKNOWN: &str = "UnknownError";
 
 /// The error text `"<class>: <message>"`.
 pub fn labelled(class: &str, message: &str) -> String {

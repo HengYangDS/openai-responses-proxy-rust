@@ -299,7 +299,10 @@ fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
     let Some(items) = iterable_items(value) else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", encoded::type_name(value)),
+            &format!(
+                "value of type '{}' is not iterable",
+                encoded::type_name(value)
+            ),
         ));
     };
     let mut entries = Vec::with_capacity(items.len());
@@ -307,14 +310,14 @@ fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
         let Some(parts) = sequence_items(item) else {
             return Err(errors::labelled(
                 errors::INVALID_TYPE,
-                "object is not iterable",
+                "value is not iterable",
             ));
         };
         if parts.len() != 2 {
             return Err(errors::labelled(
                 errors::INVALID_VALUE,
                 &format!(
-                    "dictionary update sequence element #{index} has length {}; 2 is required",
+                    "mapping entry #{index} has length {}; expected 2",
                     parts.len()
                 ),
             ));
@@ -355,7 +358,7 @@ fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
         if let Some(kind) = unhashable_key(&key) {
             return Err(errors::labelled(
                 errors::INVALID_TYPE,
-                &format!("unhashable type: '{kind}'"),
+                &format!("value of type '{kind}' cannot be used as a mapping key"),
             ));
         }
         if let Some((_, existing)) = merged
@@ -389,7 +392,7 @@ fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> Result<
         if let Some(kind) = unhashable_key(&key) {
             return Err(errors::labelled(
                 errors::INVALID_TYPE,
-                &format!("unhashable type: '{kind}'"),
+                &format!("value of type '{kind}' cannot be used as a mapping key"),
             ));
         }
         if let Some((_, existing)) = snapshot

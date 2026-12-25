@@ -57,7 +57,7 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
                 return Err(errors::labelled(
                     errors::INVALID_TYPE,
                     &format!(
-                        "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                        "expected a string or path-like value, got a value of type '{}'",
                         encoded::type_name(&other)
                     ),
                 ));

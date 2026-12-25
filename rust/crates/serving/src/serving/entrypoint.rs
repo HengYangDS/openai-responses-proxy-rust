@@ -143,7 +143,7 @@ pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxySer
         None => (
             runtime_config::listener_host().to_string(),
             listener_port(&environment_source())
-                .map_err(|error| format!("ConfigurationError: {error}"))?,
+                .map_err(|error| errors::labelled(errors::CONFIGURATION, &error))?,
         ),
     };
     ResilientProxyServer::new(address, server_bindings(), true)
@@ -171,7 +171,10 @@ pub fn run() -> i32 {
     let port = match listener_port(&source) {
         Ok(port) => port,
         Err(_) => {
-            log_line("event=configuration_error exception=ConfigurationError");
+            log_line(&format!(
+                "event=configuration_error exception={}",
+                errors::CONFIGURATION
+            ));
             return 2;
         }
     };

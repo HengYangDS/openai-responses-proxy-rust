@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::identity as product_identity;
+use openai_responses_proxy_rust_runtime::json_value::type_name;
 
 use super::digest;
 
@@ -39,23 +40,6 @@ pub fn installed_executable(root: &str) -> String {
     }
 }
 
-fn type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float"
-            } else {
-                "int"
-            }
-        }
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Object(_) => "dict",
-    }
-}
-
 fn inventory_error() -> String {
     digest::payload_digest_error("serving payload files do not match the declared inventory")
 }
@@ -84,7 +68,10 @@ fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
                 if !matches!(item, Value::String(_)) {
                     return Err(errors::labelled(
                         errors::MISSING_ATTRIBUTE,
-                        &format!("'{}' object has no attribute 'partition'", type_name(item)),
+                        &format!(
+                            "value of type '{}' has no attribute 'partition'",
+                            type_name(item)
+                        ),
                     ));
                 }
             }
@@ -93,7 +80,7 @@ fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
         Value::String(_) => Err(inventory_error()),
         other => Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", type_name(other)),
+            &format!("value of type '{}' is not iterable", type_name(other)),
         )),
     }
 }
@@ -107,7 +94,7 @@ pub fn validated_serving_payload_sha256(file_digests: Value) -> Result<String, S
     if !matches!(file_digests, Value::Object(_)) {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
-            "list indices must be integers or slices, not str",
+            "list index must be an integer",
         ));
     }
     digest::aggregate_file_digests_sha256(file_digests)

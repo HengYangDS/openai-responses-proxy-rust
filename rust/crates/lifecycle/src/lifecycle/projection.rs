@@ -55,11 +55,14 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
     match value {
         Value::Null => Err(errors::labelled(
             errors::INVALID_TYPE,
-            "'NoneType' object is not iterable",
+            "value of type 'null' is not iterable",
         )),
         Value::Bool(_) | Value::Number(_) => Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", encoded::type_name(value)),
+            &format!(
+                "value of type '{}' is not iterable",
+                encoded::type_name(value)
+            ),
         )),
         Value::String(text) => {
             let length = text.chars().count();
@@ -68,9 +71,7 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
             } else {
                 Err(errors::labelled(
                     errors::INVALID_VALUE,
-                    &format!(
-                        "dictionary update sequence element #0 has length {length}; 2 is required"
-                    ),
+                    &format!("mapping entry #0 has length {length}; expected 2"),
                 ))
             }
         }
@@ -82,9 +83,7 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
                         let length = text.chars().count();
                         return Err(errors::labelled(
                             errors::INVALID_VALUE,
-                            &format!(
-                                "dictionary update sequence element #{index} has length {length}; 2 is required"
-                            ),
+                            &format!("mapping entry #{index} has length {length}; expected 2"),
                         ));
                     }
                     Value::Array(pair) if pair.len() == 2 => {
@@ -93,7 +92,10 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
                         } else {
                             return Err(errors::labelled(
                                 errors::INVALID_TYPE,
-                                &format!("unhashable type: '{}'", encoded::type_name(&pair[0])),
+                                &format!(
+                                    "value of type '{}' cannot be used as a mapping key",
+                                    encoded::type_name(&pair[0])
+                                ),
                             ));
                         }
                     }
@@ -101,7 +103,7 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
                         return Err(errors::labelled(
                             errors::INVALID_TYPE,
                             &format!(
-                                "cannot convert dictionary update sequence element #{index} to a sequence ({})",
+                                "mapping entry #{index} is not a sequence (got {})",
                                 encoded::type_name(other)
                             ),
                         ));
@@ -112,7 +114,10 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
         }
         other => Err(errors::labelled(
             errors::INVALID_TYPE,
-            &format!("'{}' object is not iterable", encoded::type_name(other)),
+            &format!(
+                "value of type '{}' is not iterable",
+                encoded::type_name(other)
+            ),
         )),
     }
 }
