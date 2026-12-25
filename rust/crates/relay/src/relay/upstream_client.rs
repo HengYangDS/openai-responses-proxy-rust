@@ -291,8 +291,9 @@ pub fn open_request(
         Err(_) => return Err(url_error("timed out")),
         Ok(Err(error)) if error.is_connect() => return Err(url_error(&error.to_string())),
         Ok(Err(_)) => {
-            return Err(format!(
-                "{UPSTREAM_OUTCOME_UNKNOWN}: upstream connection failed after the complete request was sent"
+            return Err(errors::labelled(
+                UPSTREAM_OUTCOME_UNKNOWN,
+                "upstream connection failed after the complete request was sent",
             ));
         }
         Ok(Ok(response)) => response,
@@ -374,8 +375,9 @@ pub fn read_chunk(
         }
         if state.incomplete_next {
             state.incomplete_next = false;
-            return Err(format!(
-                "{INCOMPLETE_RESPONSE}: upstream body ended before its length"
+            return Err(errors::labelled(
+                INCOMPLETE_RESPONSE,
+                "upstream body ended before its length",
             ));
         }
         if state.done {
@@ -402,8 +404,9 @@ pub fn read_chunk(
                         && state.received < expected
                     {
                         if state.received == 0 {
-                            return Err(format!(
-                                "{INCOMPLETE_RESPONSE}: upstream body ended before its length"
+                            return Err(errors::labelled(
+                                INCOMPLETE_RESPONSE,
+                                "upstream body ended before its length",
                             ));
                         }
                         state.incomplete_next = true;
@@ -412,7 +415,7 @@ pub fn read_chunk(
                 }
                 Ok(Some(Err(error))) => {
                     state.done = true;
-                    return Err(format!("{INCOMPLETE_RESPONSE}: {error}"));
+                    return Err(errors::labelled(INCOMPLETE_RESPONSE, &error.to_string()));
                 }
                 Ok(Some(Ok(frame))) => {
                     if let Ok(data) = frame.into_data() {

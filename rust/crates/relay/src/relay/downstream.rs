@@ -352,7 +352,7 @@ pub fn relay_responses_json(exchange: &Value, response: &Value) -> Result<(), St
                 deadline_exceeded(exchange)?;
                 return Ok(());
             }
-            let reason = if error.starts_with(upstream::RESPONSE_SIZE) {
+            let reason = if errors::is_class(&error, upstream::RESPONSE_SIZE) {
                 "response_too_large".to_string()
             } else if errors::is_class(&error, upstream::INCOMPLETE_RESPONSE) {
                 "incomplete_read".to_string()

@@ -42,8 +42,9 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
             return Ok(());
         }
     }
-    Err(format!(
-        "{READ_TIMEOUT_UNAVAILABLE}: upstream response exposes no timeout socket"
+    Err(errors::labelled(
+        READ_TIMEOUT_UNAVAILABLE,
+        "upstream response exposes no timeout socket",
     ))
 }
 
@@ -102,8 +103,9 @@ pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> Result<Vec<
         }
         payload.extend_from_slice(&chunk);
         if payload.len() as i128 > max_bytes as i128 {
-            return Err(format!(
-                "{RESPONSE_SIZE}: upstream body exceeds its admitted byte limit"
+            return Err(errors::labelled(
+                RESPONSE_SIZE,
+                "upstream body exceeds its admitted byte limit",
             ));
         }
     }
