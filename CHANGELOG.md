@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - Native installation and lifecycle: signed release admission, immutable payload generations, a transactional journal with rollback and recovery, launchd and systemd user supervision with the product watchdog, serving-identity proof, `reload`, `rollback`, and `uninstall --purge`.
@@ -12,9 +14,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 - Removed the rust-anything migration scaffolding (`rust/DECISIONS.md`, `GLOSSARY.md`, `HANDOFF.md`, `MAP.md`, `app-cases/`, obligation files, `research/`, workspace metadata, and identifier source) and the port-provenance comments from Rust sources. The native-install and Linux-acceptance decisions now live in `docs/decisions/` as DR-0002 and DR-0003.
 - Merged the duplicated `posix_join` and `protocol` value helpers into their existing owners (`runtime::config` and `replay::pyval`), and corrected the product name in the OpenSpec specs.
-- Documented the request projection, replay validation refusals, and upstream failure recovery in `docs/reference/compatibility.md`.
-- Documented the environment variables, defaults, accepted ranges, path roots, and the installed runtime configuration (`docs/reference/configuration.md`).
-- Documented how a client reaches an upstream through the loopback listener: the base-URL route shape, the loopback-only rule for `http` upstreams, port selection, the health endpoint, and the request projection (`docs/guides/client-route.md`).
 - Repaired repository paradigm documentation: DR-0001 now uses the canonical decision-record front matter and the decisions index table, and added the projected GitHub Actions verification workflow.
 - Recorded the Linux x86_64 systemd acceptance on an isolated Debian bookworm amd64 host: install 0.1.0, unchanged repeat, invalid asset refusal, upgrade 0.1.1, rollback 0.1.0, reload, `KillMode=control-group` stop/start, and `uninstall --purge` ending at `not_installed` (DR-0003).
 - Upgrades and rollbacks now rebind the native service with bounded stop/start supervision; the installed runtime configuration owns the listener port. This is a product decision recorded in DR-0002.

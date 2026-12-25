@@ -330,7 +330,12 @@ fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     let authority = format!("127.0.0.1:{upstream_port}");
     let catalog_path = format!("/http/{authority}/v1/models");
     let catalog = parse_response(&request_raw(port, "GET", &catalog_path, &[], &[]));
-    assert_eq!(catalog.status, 200);
+    assert_eq!(
+        catalog.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&catalog.body)
+    );
     assert_eq!(catalog.body, br#"{"object":"list","data":[]}"#);
     let failed = parse_response(&request_raw(
         port,
