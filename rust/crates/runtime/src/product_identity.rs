@@ -1,6 +1,6 @@
 //! Product identity helpers.
 
-use super::identity::{DISPLAY_NAME, ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
+use super::identity::{ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
 
 pub fn environment_name(suffix: String) -> Result<String, String> {
     Ok(format!("{ENVIRONMENT_PREFIX}_{suffix}"))
@@ -22,10 +22,6 @@ pub fn native_release_platform(system: String, machine: String) -> Result<String
         );
     }
     Ok(platform_id.to_string())
-}
-
-pub fn release_title(tag: String) -> Result<String, String> {
-    Ok(format!("{DISPLAY_NAME} {tag}"))
 }
 
 #[cfg(test)]

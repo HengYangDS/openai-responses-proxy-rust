@@ -20,10 +20,6 @@ impl ServiceError {
             ServiceError::Unavailable(message) | ServiceError::Failed(message) => message,
         }
     }
-
-    pub fn is_unavailable(&self) -> bool {
-        matches!(self, ServiceError::Unavailable(_))
-    }
 }
 
 /// Native supervision operations required by payload deployment.

@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Moved the locked ETHOS tool from `0.2.0-beta.18` to `0.2.0` and converged the repository hook runtime to the installed 0.2.0 release.
 - Recorded the archived OpenSpec Changes `product-release-identity`, `rust-rewrite`, `rust-scaffold`, `screen-surface`, and `rebind-ethos-0-2-0`.
 - Removed the unreachable protocol-v2 serving handoff: the `/control/handoff` route, the handoff child role, the handoff session and transaction modules, and the unused `pending_handoff_wait` CLI helper. `/healthz` now reports the runtime identity without handoff fields. The decision is recorded in DR-0004.
+- Removed eight unreferenced public items left by earlier rewrites: `PublicOutcome`, `install_error_with_class`, `ServiceError::is_unavailable`, `PayloadTransaction::rollback_if_prepared`, `transport::with_transport`, `runtime::config::path_buf_join`, `RELEASE_PRINCIPAL`, and `release_title`.
 
 ### Fixed
 

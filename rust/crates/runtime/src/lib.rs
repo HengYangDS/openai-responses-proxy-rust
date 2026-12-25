@@ -19,8 +19,6 @@ pub mod identity {
     pub const SERVICE_ID: &str = "openai-responses-proxy-rust.watchdog";
     /// The release namespace.
     pub const RELEASE_NAMESPACE: &str = "openai-responses-proxy-rust-release";
-    /// The principal that publishes releases.
-    pub const RELEASE_PRINCIPAL: &str = RELEASE_NAMESPACE;
     /// The platforms that releases support.
     pub const RELEASE_PLATFORMS: &[&str] = &["linux-x86_64", "macos-arm64"];
     /// The product version, inherited from the workspace package version.

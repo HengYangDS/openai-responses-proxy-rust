@@ -347,15 +347,6 @@ impl PayloadTransaction {
         Ok(())
     }
 
-    /// Close the transaction only before any projection mutation begins.
-    pub fn rollback_if_prepared(&mut self) -> Result<bool, String> {
-        if self.state != "prepared" {
-            return Ok(false);
-        }
-        self.rollback()?;
-        Ok(true)
-    }
-
     /// Keep committed bytes and rollback while marking an unknown outcome.
     pub fn preserve_for_recovery(&mut self, reason: &str) -> Result<(), String> {
         if !matches!(self.state.as_str(), "materialized" | "activated") {

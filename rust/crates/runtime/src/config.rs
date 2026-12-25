@@ -1,7 +1,6 @@
 //! Listener configuration.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 
 use super::identity::{ENVIRONMENT_PREFIX, PRODUCT_SLUG};
 
@@ -488,10 +487,6 @@ pub fn load(source: &HashMap<String, String>) -> Result<Settings, String> {
             8,
         )?,
     })
-}
-
-pub fn path_buf_join(left: &str, right: &str) -> PathBuf {
-    PathBuf::from(posix_join(left, right))
 }
 
 #[cfg(test)]

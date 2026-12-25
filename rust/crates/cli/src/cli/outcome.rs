@@ -37,11 +37,6 @@ impl Failure {
     }
 }
 
-pub enum PublicOutcome {
-    Success(Success),
-    Failure(Failure),
-}
-
 pub fn command_line(arguments: &[&str]) -> String {
     let mut parts = vec![identity::COMMAND_NAME];
     parts.extend_from_slice(arguments);

@@ -51,18 +51,3 @@ pub fn handler_transport(handler: &Value) -> Option<Arc<dyn DownstreamTransport>
     let id = transport_id(handler)?;
     REGISTRY.lock().ok()?.get(&id).cloned()
 }
-
-pub fn with_transport<R>(
-    handler: &Value,
-    call: impl FnOnce(&dyn DownstreamTransport) -> Result<R, String>,
-) -> Option<Result<R, String>> {
-    let id = transport_id(handler)?;
-    let transport = REGISTRY
-        .lock()
-        .ok()
-        .and_then(|registry| registry.get(&id).cloned());
-    Some(match transport {
-        Some(transport) => call(transport.as_ref()),
-        None => Err("transport unavailable".to_string()),
-    })
-}
