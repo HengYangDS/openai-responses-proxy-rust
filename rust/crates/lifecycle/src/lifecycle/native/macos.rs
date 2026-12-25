@@ -11,6 +11,7 @@ use super::{ServiceAdapter, ServiceError, process};
 const SERVICE_ABSENT: i32 = 113;
 const SESSION_TYPES: [&str; 2] = ["Aqua", "Background"];
 
+#[derive(Debug)]
 pub struct LaunchdAdapter;
 
 fn failed(message: impl Into<String>) -> ServiceError {

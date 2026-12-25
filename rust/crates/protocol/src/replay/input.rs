@@ -95,7 +95,7 @@ const LOCAL_TOOL_FIELDS: &[&str] = &[
     "internal_chat_message_metadata_passthrough",
 ];
 
-pub fn unknown_fields(item: &DictRef, allowed: &[&str], reason: &str) -> Result<(), String> {
+pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> Result<(), String> {
     if item.keys_within(allowed) {
         Ok(())
     } else {
@@ -125,14 +125,15 @@ pub fn valid_caller(value: Option<&Value>) -> bool {
         && caller.get("caller_id").is_some_and(is_nonempty_str)
 }
 
-pub fn same_dict(original: &DictRef, projected: &Value) -> bool {
+pub fn same_dict(original: &DictRef<'_>, projected: &Value) -> bool {
     as_dict(projected).is_some_and(|p| dict_eq(original, &p))
 }
 
-pub fn count_id(item: &DictRef) -> i128 {
+pub fn count_id(item: &DictRef<'_>) -> i128 {
     i128::from(item.contains("id"))
 }
 
+#[derive(Debug)]
 pub struct ItemMetrics {
     changed: i128,
     item_ids: i128,
@@ -197,7 +198,7 @@ impl Metrics {
     }
 }
 
-fn project_message(item: &DictRef) -> Result<(Option<Value>, ItemMetrics), String> {
+fn project_message(item: &DictRef<'_>) -> Result<(Option<Value>, ItemMetrics), String> {
     unknown_fields(item, MESSAGE_FIELDS, "unknown_message_field")?;
     let role = item.get("role");
     let phase = item.get("phase").filter(|v| !v.is_null());
@@ -248,7 +249,7 @@ fn project_message(item: &DictRef) -> Result<(Option<Value>, ItemMetrics), Strin
     ))
 }
 
-fn agent_ciphertext(item: &DictRef) -> Result<i128, String> {
+fn agent_ciphertext(item: &DictRef<'_>) -> Result<i128, String> {
     let mut ciphertext: Vec<&Value> = Vec::new();
     if let Some(value) = item.get("encrypted_content") {
         ciphertext.push(value);
@@ -274,7 +275,7 @@ fn agent_ciphertext(item: &DictRef) -> Result<i128, String> {
 }
 
 fn project_agent_message(
-    item: &DictRef,
+    item: &DictRef<'_>,
     degrade_encrypted: bool,
 ) -> Result<(Value, ItemMetrics), String> {
     unknown_fields(item, AGENT_FIELDS, "unknown_agent_message_field")?;
@@ -345,7 +346,7 @@ fn project_agent_message(
 }
 
 fn project_call(
-    item: &DictRef,
+    item: &DictRef<'_>,
     relationships: &mut ToolRelationships,
 ) -> Result<(Value, ItemMetrics), String> {
     let item_type = item.get("type").cloned().unwrap_or(Value::Null);

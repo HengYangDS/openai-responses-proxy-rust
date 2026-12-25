@@ -8,6 +8,7 @@ use openai_responses_proxy_rust_serving::serving::{identity, roles};
 use super::super::{context, owned_files, system_tools};
 use super::{ServiceAdapter, ServiceError, process};
 
+#[derive(Debug)]
 pub struct SystemdAdapter;
 
 fn failed(message: impl Into<String>) -> ServiceError {

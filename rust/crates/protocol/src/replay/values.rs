@@ -39,6 +39,7 @@ fn is_marker(key: &str) -> bool {
 }
 
 /// A dict in encoded form: a plain map, an escaped `$object` map, or `$dict` pairs.
+#[derive(Debug)]
 pub enum DictRef<'a> {
     Map(&'a Map<String, Value>),
     Pairs(&'a [Value]),
@@ -169,7 +170,7 @@ pub fn dict_from_map(map: Map<String, Value>) -> Value {
 }
 
 /// The encoded form of a dict.
-pub fn dict_value(dict: &DictRef) -> Value {
+pub fn dict_value(dict: &DictRef<'_>) -> Value {
     match dict {
         DictRef::Map(map) => dict_from_map((*map).clone()),
         DictRef::Pairs(pairs) => json!({"$dict": pairs}),

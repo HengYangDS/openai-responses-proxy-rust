@@ -33,16 +33,13 @@ pub(super) fn observe_service(
 }
 
 fn runtime_identity_matches(
-    runtime: &serde_json::Value,
+    runtime: &Value,
     identity: &payload_identity::LoadedPayloadIdentity,
 ) -> bool {
-    payload_identity::runtime_payload_matches(
-        runtime,
-        &serde_json::Value::Object(identity.identity_fields()),
-    )
-    .unwrap_or(false)
-        && runtime.get("accepting") == Some(&serde_json::Value::Bool(true))
-        && runtime.get("draining") != Some(&serde_json::Value::Bool(true))
+    payload_identity::runtime_payload_matches(runtime, &Value::Object(identity.identity_fields()))
+        .unwrap_or(false)
+        && runtime.get("accepting") == Some(&Value::Bool(true))
+        && runtime.get("draining") != Some(&Value::Bool(true))
 }
 
 fn roles_listener() -> Vec<&'static str> {

@@ -101,11 +101,9 @@ fn fresh_transaction_finalizes_and_rollback_restores_absence() {
     assert_eq!(records::require_version(&installed).unwrap(), "0.1.0");
     let selection = generation::read(&ctx).unwrap().unwrap();
     assert_eq!(selection.active, transaction_id);
-    assert!(
-        std::fs::symlink_metadata(encoded::fs_path(std::path::Path::new(&ctx.command))).is_ok()
-    );
+    assert!(std::fs::symlink_metadata(encoded::fs_path(Path::new(&ctx.command))).is_ok());
     assert!(records::status(&ctx).unwrap().is_none());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     let mut tx = begin(&ctx, artifact("0.1.0")).unwrap();
@@ -118,13 +116,13 @@ fn fresh_transaction_finalizes_and_rollback_restores_absence() {
     assert!(records::status(&ctx).unwrap().is_none());
     assert!(
         std::fs::symlink_metadata(encoded::fs_path(
-            &std::path::Path::new(&ctx.install_dir)
+            &Path::new(&ctx.install_dir)
                 .join("generations")
                 .join(transaction_id)
         ))
         .is_err()
     );
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -134,7 +132,7 @@ fn transaction_accessors_expose_the_committed_identity() {
     assert_eq!(tx.release(), "0.1.0");
     assert_eq!(tx.receipt_sha256().len(), 64);
     assert!(tx.fresh());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -161,7 +159,7 @@ fn upgrade_rollback_restores_the_active_generation_context() {
         records::require_version(&records::read_installed(&ctx).unwrap().unwrap()).unwrap(),
         "0.1.0"
     );
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -192,7 +190,7 @@ fn recover_restores_installed_state_after_activated_record_write() {
         records::require_version(&records::read_installed(&ctx).unwrap().unwrap()).unwrap(),
         "0.1.0"
     );
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -202,24 +200,19 @@ fn recover_cleans_a_partial_prepared_generation() {
     let content = art.files[0].content.clone();
     let tx = begin(&ctx, art).unwrap();
     let candidate = tx.context().unwrap();
-    std::fs::create_dir_all(
-        std::path::Path::new(&candidate.executable)
-            .parent()
-            .unwrap(),
-    )
-    .unwrap();
+    std::fs::create_dir_all(Path::new(&candidate.executable).parent().unwrap()).unwrap();
     std::fs::write(&candidate.executable, content).unwrap();
     completion::recover(&ctx).unwrap();
     assert!(
         std::fs::symlink_metadata(encoded::fs_path(
-            &std::path::Path::new(&ctx.install_dir)
+            &Path::new(&ctx.install_dir)
                 .join("generations")
                 .join(tx.transaction_id())
         ))
         .is_err()
     );
     assert!(records::status(&ctx).unwrap().is_none());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 fn rewrite_journal(
@@ -269,7 +262,7 @@ fn upgrade_finalize_keeps_one_active_and_one_retained_predecessor() {
     let selection = generation::read(&ctx).unwrap().unwrap();
     assert_eq!(selection.active, second_id);
     assert_eq!(selection.predecessor.as_deref(), Some(first_id.as_str()));
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -286,7 +279,7 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     second.commit_projection().unwrap();
     completion::recover(&ctx).unwrap();
     assert_eq!(generation::read(&ctx).unwrap().unwrap().active, first_id);
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     let mut tx = begin(&ctx, artifact("0.1.0")).unwrap();
@@ -296,7 +289,7 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     completion::recover(&ctx).unwrap();
     assert!(generation::read(&ctx).unwrap().is_none());
     assert!(records::read_installed(&ctx).unwrap().is_none());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     let mut tx = begin(&ctx, artifact("0.1.0")).unwrap();
@@ -312,7 +305,7 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     completion::recover(&ctx).unwrap();
     assert_eq!(generation::read(&ctx).unwrap().unwrap().active, tx_id);
     assert!(records::status(&ctx).unwrap().is_none());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     let tx = begin(&ctx, artifact("0.1.0")).unwrap();
@@ -326,19 +319,18 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     completion::recover(&ctx).unwrap();
     assert!(records::status(&ctx).unwrap().is_none());
     let _ = tx_id;
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     let _tx = begin(&ctx, artifact("0.1.0")).unwrap();
     rewrite_journal(&ctx, "closed", None, None);
     completion::recover(&ctx).unwrap();
     assert!(records::status(&ctx).unwrap().is_none());
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 
     let ctx = temp_context();
     std::fs::create_dir_all(&ctx.install_dir).unwrap();
-    let state_path =
-        std::path::Path::new(&ctx.install_dir).join(inventory::INSTALLED_RELEASE_STATE_FILENAME);
+    let state_path = Path::new(&ctx.install_dir).join(inventory::INSTALLED_RELEASE_STATE_FILENAME);
     std::fs::write(&state_path, b"x").unwrap();
     let digest = serving_digest::sha256_file(&state_path).unwrap();
     let mut files = Map::new();
@@ -364,11 +356,8 @@ fn recover_resolves_materialized_activated_required_and_terminal_states() {
     )
     .unwrap();
     completion::recover(&ctx).unwrap();
-    assert!(
-        std::fs::symlink_metadata(encoded::fs_path(std::path::Path::new(&ctx.install_dir)))
-            .is_err()
-    );
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    assert!(std::fs::symlink_metadata(encoded::fs_path(Path::new(&ctx.install_dir))).is_err());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }
 
 #[test]
@@ -379,5 +368,5 @@ fn recover_preserves_invalid_journal_evidence() {
     std::fs::write(&path, b"not a journal").unwrap();
     assert!(completion::recover(&ctx).is_err());
     assert_eq!(std::fs::read(&path).unwrap(), b"not a journal");
-    let _ = std::fs::remove_dir_all(std::path::Path::new(&ctx.user_home).parent().unwrap());
+    let _ = std::fs::remove_dir_all(Path::new(&ctx.user_home).parent().unwrap());
 }

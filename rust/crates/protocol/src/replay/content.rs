@@ -30,7 +30,7 @@ fn is_in(value: Option<&Value>, choices: &[&str]) -> bool {
     choices.iter().any(|c| is_str(value, c))
 }
 
-fn text_block_value(typed: &DictRef, block_type: Option<&Value>) -> Result<Vec<u32>, String> {
+fn text_block_value(typed: &DictRef<'_>, block_type: Option<&Value>) -> Result<Vec<u32>, String> {
     if is_str(block_type, "input_text") {
         if !typed.keys_within(&["type", "text", "prompt_cache_breakpoint"]) {
             return reject("invalid_text_block");

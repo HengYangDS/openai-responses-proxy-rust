@@ -14,22 +14,22 @@ fn tuple(values: Vec<Value>) -> Value {
     json!({"$tuple": values})
 }
 
-pub fn reject(reason: String) -> Result<serde_json::Value, String> {
+pub fn reject(reason: String) -> Result<Value, String> {
     content::reject_exported(reason)
 }
 
-pub fn is_empty_text_content(value: serde_json::Value) -> Result<bool, String> {
+pub fn is_empty_text_content(value: Value) -> Result<bool, String> {
     Ok(content::is_empty_text_content(&value))
 }
 
 ///
 /// `root_ciphertext` defaults to `0` in the source.
 pub fn project_input_content(
-    value: serde_json::Value,
+    value: Value,
     allow_images: bool,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<serde_json::Value, String> {
+) -> Result<Value, String> {
     let out =
         content::project_input_content(&value, allow_images, encrypted_marker, root_ciphertext)?;
     Ok(tuple(vec![
@@ -44,10 +44,10 @@ pub fn project_input_content(
 ///
 /// `root_ciphertext` defaults to `0` in the source.
 pub fn project_assistant_text(
-    value: serde_json::Value,
+    value: Value,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<serde_json::Value, String> {
+) -> Result<Value, String> {
     let out = content::project_assistant_text(&value, encrypted_marker, root_ciphertext)?;
     Ok(tuple(vec![
         values::str_to_value(&out.text),
@@ -57,32 +57,29 @@ pub fn project_assistant_text(
     ]))
 }
 
-pub fn empty_assistant_placeholder(value: serde_json::Value) -> Result<bool, String> {
+pub fn empty_assistant_placeholder(value: Value) -> Result<bool, String> {
     Ok(content::empty_assistant_placeholder(&value))
 }
 
 ///
 /// `degrade_encrypted_agents` defaults to `False` in the source.
-pub fn project_input(
-    items: Vec<serde_json::Value>,
-    degrade_encrypted_agents: bool,
-) -> Result<serde_json::Value, String> {
+pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Result<Value, String> {
     input::project_input(items, degrade_encrypted_agents)
 }
 
-pub fn is_current_turn_control(item: serde_json::Value) -> Result<bool, String> {
+pub fn is_current_turn_control(item: Value) -> Result<bool, String> {
     Ok(items::is_current_turn_control(&item))
 }
 
-pub fn is_required_current_turn_item(item: serde_json::Value) -> Result<bool, String> {
+pub fn is_required_current_turn_item(item: Value) -> Result<bool, String> {
     Ok(items::is_required_current_turn_item(&item))
 }
 
-pub fn item_types() -> Result<serde_json::Value, String> {
+pub fn item_types() -> Result<Value, String> {
     Ok(items::item_types())
 }
 
-pub fn call_argument_fields() -> Result<serde_json::Value, String> {
+pub fn call_argument_fields() -> Result<Value, String> {
     Ok(items::call_argument_fields())
 }
 

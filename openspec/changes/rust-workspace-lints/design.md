@@ -24,7 +24,8 @@
 ```toml
 [workspace.lints.rust]
 unsafe_code = "forbid"
-rust_2018_idioms = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+unused_qualifications = "deny"
 missing_debug_implementations = "deny"
 
 [workspace.lints.clippy]

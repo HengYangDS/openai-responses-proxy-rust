@@ -327,6 +327,7 @@ pub fn removal_files(journal: &Value) -> Result<Value, String> {
     Ok(Value::Object(removal_files_value(journal)?))
 }
 
+#[derive(Debug)]
 pub struct JournalWrite {
     pub transaction_id: String,
     pub version: String,

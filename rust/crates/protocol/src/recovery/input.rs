@@ -157,6 +157,7 @@ impl InputRecoveryMetrics {
 }
 
 /// The result of one input-dialogue recovery attempt.
+#[derive(Debug)]
 pub struct InputRecovery {
     pub recovery: Option<Vec<u8>>,
     pub metrics: Option<InputRecoveryMetrics>,

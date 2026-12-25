@@ -16,7 +16,7 @@ use super::identity::{self, LoadedPayloadIdentity};
 use super::roles;
 use super::server::{self, ResilientProxyServer};
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Bootstrap {
     pub executable: PathBuf,
     pub payload: LoadedPayloadIdentity,

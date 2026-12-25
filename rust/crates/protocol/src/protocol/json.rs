@@ -2,6 +2,7 @@
 //! order, integer digit limit, nesting limit and string escapes of the wire contract.
 
 /// A value `json.loads` can produce; strings keep code points so lone surrogates survive.
+#[derive(Debug)]
 pub enum JVal {
     Null,
     Bool(bool),

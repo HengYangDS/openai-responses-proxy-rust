@@ -11,6 +11,15 @@ pub struct Bindings {
     pub runtime_status: Arc<dyn Fn() -> Map<String, Value> + Send + Sync>,
 }
 
+impl std::fmt::Debug for Bindings {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Bindings")
+            .field("runtime_status", &"<closure>")
+            .finish()
+    }
+}
+
 fn write_json(
     handler: &mut Handler,
     status: i64,

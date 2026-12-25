@@ -140,7 +140,7 @@ fn instance(value: &Value) -> Option<(&str, &Value)> {
     Some((name.as_str(), o.get("attrs")?))
 }
 
-pub fn dict_eq(a: &DictRef, b: &DictRef) -> bool {
+pub fn dict_eq(a: &DictRef<'_>, b: &DictRef<'_>) -> bool {
     if a.len() != b.len() {
         return false;
     }

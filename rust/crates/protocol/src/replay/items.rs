@@ -23,7 +23,7 @@ pub enum Strategy {
     SchemaDrift,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct ItemPolicy {
     pub projection: Strategy,
     pub paired_output: Option<&'static str>,
@@ -185,7 +185,7 @@ pub fn classify_item(item_type: &Value) -> Option<ItemPolicy> {
 const DETACHED_DELIVERY_POLICY: ItemPolicy = policy(Strategy::DetachedDelivery, None, None);
 
 /// `classify_input_item`: the optional message type and standalone delivery shape.
-pub fn classify_input_item(item: &DictRef) -> Option<ItemPolicy> {
+pub fn classify_input_item(item: &DictRef<'_>) -> Option<ItemPolicy> {
     if let Some(item_type) = item.get("type") {
         if str_equals(item_type, "function_call_output") && !item.contains("call_id") {
             return Some(DETACHED_DELIVERY_POLICY);
@@ -209,6 +209,7 @@ pub fn is_current_turn_control(value: &Value) -> bool {
 }
 
 /// `CurrentTurn`.
+#[derive(Debug)]
 pub struct CurrentTurn {
     pub latest_user: i64,
     pub retained: std::collections::BTreeSet<i64>,
@@ -273,7 +274,7 @@ pub fn is_required_current_turn_item(value: &Value) -> bool {
     })
 }
 
-fn is_required_item(item: &DictRef) -> bool {
+fn is_required_item(item: &DictRef<'_>) -> bool {
     classify_input_item(item).is_some_and(|p| {
         matches!(
             p.projection,
@@ -308,7 +309,7 @@ fn nonempty_points(value: Option<&Value>) -> Option<Vec<u32>> {
     value.and_then(string_points).filter(|p| !p.is_empty())
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct ToolRelationships {
     calls: HashMap<Vec<u32>, &'static str>,
     call_names: HashMap<Vec<u32>, Vec<u32>>,
@@ -327,7 +328,7 @@ impl ToolRelationships {
     }
 
     /// `record_projection`.
-    pub fn record_projection(&mut self, item: &DictRef, position: i64) {
+    pub fn record_projection(&mut self, item: &DictRef<'_>, position: i64) {
         let policy = classify_input_item(item);
         if let (Some(policy), Some(call_id)) = (policy, str_points(item.get("call_id"))) {
             if policy.projection == Strategy::Call {
@@ -344,7 +345,7 @@ impl ToolRelationships {
     }
 
     /// `observe_item`.
-    pub fn observe_item(&mut self, item: &DictRef) -> &'static str {
+    pub fn observe_item(&mut self, item: &DictRef<'_>) -> &'static str {
         let policy = classify_input_item(item);
         if policy.is_some_and(|p| p.projection == Strategy::DetachedDelivery) {
             if !item.keys_within(DETACHED_DELIVERY_FIELDS) {

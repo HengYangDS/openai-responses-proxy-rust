@@ -14,12 +14,13 @@ use super::transport::{ConnectionIo, HandlerTransport};
 
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Bindings {
     pub control: control::Bindings,
     pub server_version: String,
 }
 
+#[derive(Debug)]
 pub struct ResilientProxyServer {
     pub bindings: Bindings,
     listener: TcpListener,
@@ -88,6 +89,7 @@ impl ResilientProxyServer {
     }
 }
 
+#[derive(Debug)]
 pub struct Handler {
     pub server: Arc<ResilientProxyServer>,
     io: Arc<Mutex<ConnectionIo>>,

@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 use openai_responses_proxy_rust_runtime::errors;
 
+#[derive(Debug)]
 pub struct ConnectionIo {
     pub stream: TcpStream,
     pub reader: BufReader<TcpStream>,
@@ -174,6 +175,7 @@ impl ConnectionIo {
     }
 }
 
+#[derive(Debug)]
 pub struct HandlerTransport {
     pub io: Arc<Mutex<ConnectionIo>>,
 }
