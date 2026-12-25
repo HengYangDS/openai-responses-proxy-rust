@@ -32,7 +32,7 @@ missing_debug_implementations = "deny"
 all = { level = "deny", priority = -1 }
 ```
 
-`rust_2018_idioms` covers `unused_qualifications` and elided-lifetime warnings; `missing_debug_implementations` covers public types. Types that hold closures or trait objects get a manual `Debug` implementation that prints the field names without invoking the closure.
+`rust_2018_idioms` covers the elided-lifetime warnings; `unused_qualifications` is a separate rustc lint enabled beside it; `missing_debug_implementations` covers public types. Types that hold closures or trait objects get a manual `Debug` implementation that prints the field names without invoking the closure.
 
 **Fixes.** Use `cargo clippy --fix` for the mechanical qualification and lifetime edits where it applies cleanly, then hand-edit `Debug` implementations. No behavior changes.
 
