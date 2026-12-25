@@ -53,17 +53,6 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
         return Ok(map.clone());
     }
     match value {
-        Value::Null => Err(errors::labelled(
-            errors::INVALID_TYPE,
-            "value of type 'null' is not iterable",
-        )),
-        Value::Bool(_) | Value::Number(_) => Err(errors::labelled(
-            errors::INVALID_TYPE,
-            &format!(
-                "value of type '{}' is not iterable",
-                encoded::type_name(value)
-            ),
-        )),
         Value::String(text) => {
             let length = text.chars().count();
             if length == 0 {

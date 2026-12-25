@@ -8,7 +8,7 @@ These strings reach CLI problem text, operational logs and encoded error message
 
 ## What Changes
 
-- Define one `value_type_name` for encoded and JSON values in `runtime::json_value`, with product vocabulary (`null`, `boolean`, `integer`, `number`, `string`, `array`, `object`, `path`, and the encoded marker names `tuple`, `set`, `bytes`, `datetime`, `date`, `time`, `timedelta`, `decimal`, `fraction`, `uuid`, `complex`, `range`). Move `instance_name` / `instance_name_of` there and delete the six crate-local `type_name` copies.
+- Define one `type_name` for encoded and JSON values in `runtime::json_value`, with product vocabulary (`null`, `boolean`, `integer`, `number`, `string`, `array`, `object`, `path`, and the encoded marker names `tuple`, `set`, `bytes`, `datetime`, `date`, `time`, `timedelta`, `decimal`, `fraction`, `uuid`, `complex`, `range`). Move `instance_name` / `instance_name_of` there and delete the six crate-local `type_name` copies.
 - Reword every Python-style error message into product English while keeping the same error class, failure condition and structured `args` payloads.
 - Add the remaining literal error class names (`ConfigurationError`, `UnknownError`) to `runtime::errors` and use them from their producers.
 

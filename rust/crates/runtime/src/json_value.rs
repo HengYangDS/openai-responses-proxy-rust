@@ -4,7 +4,6 @@ use serde_json::{Map, Value};
 
 use super::errors::{self, marker};
 
-/// Whether a `serde_json::Value` is a value that `is_json_value` accepts.
 /// The class name of an encoded instance (`{"$object": Name, "attrs": {...}}`).
 pub fn instance_name_of(map: &Map<String, Value>) -> Option<String> {
     if map.len() != 2 || !map.get("attrs").is_some_and(Value::is_object) {
@@ -46,10 +45,9 @@ fn object_type_name(map: &Map<String, Value>) -> String {
     if let Some(name) = instance_name_of(map) {
         return name;
     }
-    if map.len() == 1 {
-        let Some((key, inner)) = map.iter().next() else {
-            return "object".to_string();
-        };
+    if map.len() == 1
+        && let Some((key, inner)) = map.iter().next()
+    {
         return match key.as_str() {
             "$tuple" => "tuple".to_string(),
             "$set" => "set".to_string(),
@@ -81,6 +79,7 @@ fn object_type_name(map: &Map<String, Value>) -> String {
     "object".to_string()
 }
 
+/// Whether a `serde_json::Value` is a value that `is_json_value` accepts.
 fn is_json_value(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(_) | Value::String(_) => true,
@@ -315,14 +314,31 @@ mod tests {
         assert_eq!(type_name(&json!({"$tuple": [1]})), "tuple");
         assert_eq!(type_name(&json!({"$set": [1]})), "set");
         assert_eq!(type_name(&json!({"$bytes": [1]})), "bytes");
+        assert_eq!(type_name(&json!({"$float": "1.5"})), "number");
+        assert_eq!(type_name(&json!({"$codepoints": [65]})), "string");
+        assert_eq!(type_name(&json!({"$dict": []})), "object");
+        assert_eq!(type_name(&json!({"$cycle": true})), "object");
+        assert_eq!(type_name(&json!({"$datetime": "x"})), "datetime");
+        assert_eq!(type_name(&json!({"$date": "x"})), "date");
+        assert_eq!(type_name(&json!({"$time": "x"})), "time");
+        assert_eq!(type_name(&json!({"$timedelta": 1})), "timedelta");
         assert_eq!(type_name(&json!({"$decimal": "1"})), "decimal");
+        assert_eq!(type_name(&json!({"$fraction": "1/2"})), "fraction");
+        assert_eq!(type_name(&json!({"$uuid": "x"})), "uuid");
+        assert_eq!(type_name(&json!({"$complex": [1, 2]})), "complex");
+        assert_eq!(type_name(&json!({"$range": [0, 1]})), "range");
         assert_eq!(
             type_name(&json!({"$repr": "mappingproxy", "text": "x"})),
             "mappingproxy"
         );
+        assert_eq!(type_name(&json!({"$repr": 1})), "object");
         assert_eq!(
             type_name(&json!({"$object": "InputDiagnostic", "attrs": {}})),
             "InputDiagnostic"
+        );
+        assert_eq!(
+            type_name(&json!({"$object": {"name": "Descriptor"}, "attrs": {}})),
+            "Descriptor"
         );
         assert_eq!(type_name(&json!({"$object": {"$int": "1"}})), "object");
     }

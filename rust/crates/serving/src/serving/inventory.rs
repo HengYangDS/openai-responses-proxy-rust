@@ -94,7 +94,10 @@ pub fn validated_serving_payload_sha256(file_digests: Value) -> Result<String, S
     if !matches!(file_digests, Value::Object(_)) {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
-            "list index must be an integer",
+            &format!(
+                "expected a mapping of file digests, got a value of type '{}'",
+                type_name(&file_digests)
+            ),
         ));
     }
     digest::aggregate_file_digests_sha256(file_digests)

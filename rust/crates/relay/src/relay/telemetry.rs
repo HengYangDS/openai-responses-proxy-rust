@@ -330,23 +330,23 @@ fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
     Ok(entries)
 }
 
-fn unhashable_key(key: &Value) -> Option<&'static str> {
+fn unhashable_key(key: &Value) -> Option<String> {
     match key {
-        Value::Array(_) => Some("list"),
+        Value::Array(_) => Some(encoded::type_name(key)),
         Value::Object(map) => {
             if map.len() == 1 && map.contains_key("$tuple") {
                 return None;
             }
             if map.len() == 1 && map.contains_key("$set") {
-                return Some("set");
+                return Some(encoded::type_name(key));
             }
             if map.len() == 2 && map.contains_key("$repr") && map.contains_key("text") {
-                return Some("object");
+                return Some(encoded::type_name(key));
             }
             if encoded::instance_name_of(map).is_some() {
                 return None;
             }
-            Some("dict")
+            Some(encoded::type_name(key))
         }
         _ => None,
     }
@@ -405,4 +405,29 @@ fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> Result<
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mapping_keys_use_product_type_names() {
+        let array = errors::labelled(
+            errors::INVALID_TYPE,
+            "value of type 'array' cannot be used as a mapping key",
+        );
+        assert_eq!(
+            entries_to_value(vec![(json!([1]), json!(2))]).unwrap_err(),
+            array
+        );
+        let object = errors::labelled(
+            errors::INVALID_TYPE,
+            "value of type 'object' cannot be used as a mapping key",
+        );
+        assert_eq!(
+            entries_to_value(vec![(json!({"a": 1}), json!(2))]).unwrap_err(),
+            object
+        );
+    }
 }
