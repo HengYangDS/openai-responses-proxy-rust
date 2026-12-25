@@ -40,6 +40,11 @@ first install to choose a port other than 8792.
 After `brew upgrade`, run the printed `install` command again with the new kit. Homebrew refuses
 an Intel Mac and an ARM64 Linux host because no release archive exists for either.
 
+`brew uninstall openai-responses-proxy-rust` removes the Homebrew command and the staged release
+kit, but leaves a service that the product's `install` command started in place. Run
+`openai-responses-proxy-rust uninstall` first to remove the service and its command link; add
+`--purge` to remove the payload generations and state as well.
+
 ## What the command verifies
 
 - `SHA256SUMS` carries one authorized principal in the

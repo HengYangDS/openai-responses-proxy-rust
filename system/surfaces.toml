@@ -1,3 +1,3 @@
 [runtime]
-# Host executables named by the installation guide and the release task.
+# Executables the installation guide names that the product surface does not otherwise declare.
 executables = ["brew", "openai-responses-proxy-rust", "shasum", "tar"]

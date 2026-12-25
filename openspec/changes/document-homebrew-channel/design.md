@@ -20,7 +20,7 @@ The tap `HengYangDS/homebrew-tap` now carries `Formula/openai-responses-proxy-ru
 
 ## Decisions
 
-- Declare the runtime executables in `system/surfaces.toml`. The ETHOS product reference closure admits only executables named by a repository declaration; the install guide names `brew`, `openai-responses-proxy-rust`, `shasum`, and `tar`, so the repository declares them as its runtime executables, as sibling repositories declare their own host tools.
+- Declare the runtime executables in `system/surfaces.toml`. The ETHOS product reference closure admits only executables named by a repository declaration. The installation guide names `brew`, `openai-responses-proxy-rust`, `shasum`, and `tar`, which the product surface does not otherwise declare, so the repository lists them as its runtime executables, as sibling repositories declare their own host tools; `ssh-keygen` is already declared by the product surface.
 - Keep Homebrew as a delivery channel only. A Homebrew install hook runs sandboxed and cannot write the user data directory or load a launchd/systemd unit, and a separate Homebrew service would compete with the product's watchdog supervisor. The formula therefore stages the release kit and leaves activation to the product's `install` command.
 - Keep the canonical path in the install guide unchanged: the signed release asset with `install --asset ... --trust-anchor ...`. The Homebrew section points at the same command with the staged paths.
 
