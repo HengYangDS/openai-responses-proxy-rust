@@ -8,7 +8,13 @@ A single-binary, pure Rust local compatibility proxy for third-party OpenAI Resp
 
 ## Install
 
-Download the release archive and its manifest, checksums, signature, and trust anchor for your platform from the [GitHub Releases](https://github.com/HengYangDS/openai-responses-proxy-rust/releases) page. Follow [docs/guides/install.md](docs/guides/install.md) for checksum and signature verification, extraction, PATH setup, and the current native-installer boundary.
+On macOS arm64 or Linux x86-64, Homebrew installs the command and its signed release kit:
+
+```sh
+brew install HengYangDS/tap/openai-responses-proxy-rust
+```
+
+The formula does not register the service; run the `install` command it prints to verify and activate the staged kit. You can also download the release archive and its manifest, checksums, signature, and trust anchor for your platform from the [GitHub Releases](https://github.com/HengYangDS/openai-responses-proxy-rust/releases) page. Follow [docs/guides/install.md](docs/guides/install.md) for checksum and signature verification, extraction, PATH setup, and the current native-installer boundary.
 
 Then point a client base URL at its upstream through the listener: `http://127.0.0.1:8792/<scheme>/<authority>/<base path>`. See [docs/guides/client-route.md](docs/guides/client-route.md).
 

@@ -20,6 +20,26 @@ Keep the archive beside its platform manifest, `SHA256SUMS`, `SHA256SUMS.sig`, a
 `allowed-signers` trust anchor. Supported platforms are `macos-arm64` and `linux-x86_64`; the
 command refuses any other host or archive platform.
 
+## Homebrew
+
+On `macos-arm64` and `linux-x86_64`, the tap `HengYangDS/homebrew-tap` delivers the same signed
+release:
+
+```sh
+brew install HengYangDS/tap/openai-responses-proxy-rust
+```
+
+The formula installs the `openai-responses-proxy-rust` command and stages the signed release kit
+(the archive, platform manifest, `SHA256SUMS`, `SHA256SUMS.sig`, and `allowed-signers`) under the
+formula's `libexec/release/`. Homebrew does not register the service.
+
+After installing, run the `install` command that Homebrew prints (also shown by
+`brew info openai-responses-proxy-rust`) pointing at that staged kit. Pass `--port PORT` on a
+first install to choose a port other than 8792.
+
+After `brew upgrade`, run the printed `install` command again with the new kit. Homebrew refuses
+an Intel Mac and an ARM64 Linux host because no release archive exists for either.
+
 ## What the command verifies
 
 - `SHA256SUMS` carries one authorized principal in the
