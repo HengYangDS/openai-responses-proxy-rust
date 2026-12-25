@@ -1,0 +1,3 @@
+[runtime]
+# Host executables named by the installation guide and the release task.
+executables = ["brew", "openai-responses-proxy-rust", "shasum", "tar"]
