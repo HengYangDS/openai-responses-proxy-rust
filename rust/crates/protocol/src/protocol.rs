@@ -7,6 +7,7 @@
 
 use std::fmt::Write as _;
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Value, json};
 
 pub mod encode;
@@ -17,13 +18,18 @@ use encode::encode_value;
 use json::{JVal, decode_json_bytes, parse_json};
 use request_id::{as_dict, find_request_id, string_points};
 
-const INVALID_EVENT: &str = "openai_responses_proxy_rust.protocol.response.ResponseValidationError: invalid_responses_event";
-const INVALID_BODY: &str = "ValueError: invalid_responses_success_body";
+fn invalid_event() -> String {
+    errors::labelled(errors::RESPONSE_VALIDATION, "invalid_responses_event")
+}
+
+fn invalid_body() -> String {
+    errors::labelled(errors::INVALID_VALUE, "invalid_responses_success_body")
+}
 
 pub fn validation_reason(error: Value) -> Result<String, String> {
     if let Value::Object(map) = &error
         && map.len() == 2
-        && matches!(map.get("$object"), Some(Value::String(n)) if n == "ResponseValidationError")
+        && matches!(map.get("$object"), Some(Value::String(n)) if n == errors::RESPONSE_VALIDATION)
         && let Some(Value::Object(attrs)) = map.get("attrs")
         && let Some(Value::String(reason)) = attrs.get("reason")
     {
@@ -99,8 +105,8 @@ pub fn sse_event_data(raw_event: Vec<u8>) -> Result<Value, String> {
     if data.is_empty() || data == b"[DONE]" {
         return Ok(Value::Null);
     }
-    let chars = decode_json_bytes(&data).map_err(|_| INVALID_EVENT.to_string())?;
-    let parsed = parse_json(&chars).map_err(|_| INVALID_EVENT.to_string())?;
+    let chars = decode_json_bytes(&data).map_err(|_| invalid_event())?;
+    let parsed = parse_json(&chars).map_err(|_| invalid_event())?;
     Ok(encode_value(&parsed))
 }
 
@@ -200,10 +206,13 @@ pub fn event_type_label(event_type: Value) -> Result<String, String> {
 }
 
 pub fn validate_json_response(raw_response: Vec<u8>) -> Result<Value, String> {
-    let chars = decode_json_bytes(&raw_response).map_err(|_| INVALID_BODY.to_string())?;
-    let payload = parse_json(&chars).map_err(|_| INVALID_BODY.to_string())?;
+    let chars = decode_json_bytes(&raw_response).map_err(|_| invalid_body())?;
+    let payload = parse_json(&chars).map_err(|_| invalid_body())?;
     let JVal::Object(entries) = &payload else {
-        return Err("TypeError: invalid_responses_success_body".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "invalid_responses_success_body",
+        ));
     };
     let key: Vec<u32> = "status".chars().map(u32::from).collect();
     let status = match entries.iter().find(|(k, _)| *k == key).map(|(_, v)| v) {
@@ -216,7 +225,7 @@ pub fn validate_json_response(raw_response: Vec<u8>) -> Result<Value, String> {
                 .filter_map(|&c| char::from_u32(c))
                 .collect::<String>()
         }
-        _ => return Err(INVALID_BODY.to_string()),
+        _ => return Err(invalid_body()),
     };
     Ok(json!({"$tuple": [{"$bytes": raw_response}, status]}))
 }
@@ -293,19 +302,19 @@ mod tests {
         );
         assert_eq!(
             validate_json_response(b"[]".to_vec()).unwrap_err(),
-            "TypeError: invalid_responses_success_body"
+            "InvalidTypeError: invalid_responses_success_body"
         );
         assert_eq!(
             validate_json_response(b"{\"status\": 1}".to_vec()).unwrap_err(),
-            INVALID_BODY
+            invalid_body()
         );
         assert_eq!(
             validate_json_response(b"{\"status\": \"in_progress\"}".to_vec()).unwrap_err(),
-            INVALID_BODY
+            invalid_body()
         );
         assert_eq!(
             validate_json_response(b"".to_vec()).unwrap_err(),
-            INVALID_BODY
+            invalid_body()
         );
     }
 
@@ -376,7 +385,7 @@ mod tests {
 
     #[test]
     fn validation_reason_reads_only_the_owned_class() {
-        assert_eq!(validation_reason(json!({"$object": "ResponseValidationError", "attrs": {"reason": "invalid_responses_event"}})).unwrap(), "invalid_responses_event");
+        assert_eq!(validation_reason(json!({"$object": errors::RESPONSE_VALIDATION, "attrs": {"reason": "invalid_responses_event"}})).unwrap(), "invalid_responses_event");
         assert_eq!(
             validation_reason(json!({"reason": "invalid_responses_event"})).unwrap(),
             "unknown"

@@ -1,5 +1,6 @@
 //! Product identity helpers.
 
+use super::errors;
 use super::identity::{ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
 
 pub fn environment_name(suffix: String) -> Result<String, String> {
@@ -11,15 +12,17 @@ pub fn native_release_platform(system: String, machine: String) -> Result<String
         ("Darwin", "arm64") => "macos-arm64",
         ("Linux", "x86_64") => "linux-x86_64",
         _ => {
-            return Err(format!(
-                "ValueError: unsupported native release platform: {system}-{machine}"
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                &format!("unsupported native release platform: {system}-{machine}"),
             ));
         }
     };
     if !RELEASE_PLATFORMS.contains(&platform_id) {
-        return Err(
-            "ValueError: native release platform is absent from the release inventory".to_string(),
-        );
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "native release platform is absent from the release inventory",
+        ));
     }
     Ok(platform_id.to_string())
 }
@@ -52,7 +55,7 @@ mod tests {
         );
         assert_eq!(
             native_release_platform("Windows".into(), "AMD64".into()).unwrap_err(),
-            "ValueError: unsupported native release platform: Windows-AMD64"
+            "InvalidValueError: unsupported native release platform: Windows-AMD64"
         );
     }
 }

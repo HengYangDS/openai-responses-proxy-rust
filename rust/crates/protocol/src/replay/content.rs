@@ -1,5 +1,6 @@
 //! Provider-portable message content projection.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::values::{
@@ -12,16 +13,13 @@ use url::is_replayable_image_url;
 
 pub(super) const OPAQUE_CONTENT_MARKER: &str =
     "[opaque provider content omitted: not portable across providers]";
-const REJECTED: &str =
-    "openai_responses_proxy_rust.protocol.replay.content.ProjectionRejectedError";
-
 /// The error the source raises for every rejected structure.
 pub(super) fn reject<T>(reason: &str) -> Result<T, String> {
-    Err(format!("{REJECTED}: {reason}"))
+    Err(errors::labelled(errors::PROJECTION_REJECTED, reason))
 }
 
 fn reject_value(reason: &str) -> String {
-    format!("{REJECTED}: {reason}")
+    errors::labelled(errors::PROJECTION_REJECTED, reason)
 }
 
 fn is_str(value: Option<&Value>, text: &str) -> bool {

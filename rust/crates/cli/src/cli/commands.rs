@@ -8,7 +8,7 @@ use serde_json::Value;
 use openai_responses_proxy_rust_lifecycle::lifecycle::{
     context, deployment, encoded, native, records,
 };
-use openai_responses_proxy_rust_runtime::{config, identity};
+use openai_responses_proxy_rust_runtime::{config, errors, identity};
 use openai_responses_proxy_rust_serving::serving::identity as payload_identity;
 
 use super::application::Options;
@@ -77,8 +77,7 @@ impl CommandError {
 }
 
 fn error_detail(error: &str) -> String {
-    error
-        .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
+    errors::message_of(error, errors::INSTALL)
         .unwrap_or(error)
         .to_string()
 }

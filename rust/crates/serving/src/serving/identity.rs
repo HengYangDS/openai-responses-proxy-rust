@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value};
 
 use super::{digest, inventory};
@@ -114,9 +115,9 @@ fn number_eq(a: &serde_json::Number, b: &serde_json::Number) -> bool {
 
 fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
     let Some(map) = digest::object_view(value) else {
-        return Err(format!(
-            "AttributeError: '{}' object has no attribute 'get'",
-            type_name(value)
+        return Err(errors::labelled(
+            errors::MISSING_ATTRIBUTE,
+            &format!("'{}' object has no attribute 'get'", type_name(value)),
         ));
     };
     Ok(map.get(key).cloned())
@@ -150,7 +151,10 @@ pub fn require_payload_generation_name(value: &Value) -> Result<String, String> 
     {
         return Ok(text.clone());
     }
-    Err("ValueError: payload generation identity is invalid".to_string())
+    Err(errors::labelled(
+        errors::INVALID_VALUE,
+        "payload generation identity is invalid",
+    ))
 }
 
 type Manifest = Map<String, Value>;
@@ -158,17 +162,25 @@ type Manifest = Map<String, Value>;
 fn read_manifest(path: &Path) -> Result<Manifest, String> {
     let bytes = std::fs::read(path).map_err(|error| digest::io_error_json(&error, path))?;
     let text = String::from_utf8(bytes)
-        .map_err(|_| "UnicodeDecodeError: 'utf-8' codec can't decode bytes".to_string())?;
-    let value: Value =
-        serde_json::from_str(&text).map_err(|error| format!("json.JSONDecodeError: {error}"))?;
+        .map_err(|_| errors::labelled(errors::ENCODING, "'utf-8' codec can't decode bytes"))?;
+    let value: Value = serde_json::from_str(&text)
+        .map_err(|error| errors::labelled(errors::INVALID_JSON, &error.to_string()))?;
     match value {
         Value::Object(map) => Ok(map),
-        _ => Err("TypeError: payload manifest must be an object".to_string()),
+        _ => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "payload manifest must be an object",
+        )),
     }
 }
 
 fn digest_mapping(manifest: &Manifest, field: &str) -> Result<Vec<(String, String)>, String> {
-    let invalid = || format!("ValueError: installed manifest {field} mapping is invalid");
+    let invalid = || {
+        errors::labelled(
+            errors::INVALID_VALUE,
+            &format!("installed manifest {field} mapping is invalid"),
+        )
+    };
     let Some(Value::Object(map)) = manifest.get(field) else {
         return Err(invalid());
     };
@@ -191,14 +203,18 @@ fn verify_runtime_files(root: &Path, expected: &[(String, String)]) -> Result<St
             .iter()
             .any(|(path, _)| !inventory::is_runtime_file(path))
     {
-        return Err(
-            "ValueError: installed inventory does not match the executable platform".to_string(),
-        );
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "installed inventory does not match the executable platform",
+        ));
     }
     let aggregate = digest::aggregate_entries(expected)?;
     for (path, value) in expected {
         if digest::sha256_file(&root.join(path))? != *value {
-            return Err("ValueError: installed payload digest mismatch".to_string());
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                "installed payload digest mismatch",
+            ));
         }
     }
     Ok(aggregate)
@@ -210,7 +226,12 @@ fn identity(
     aggregate: &str,
     require_receipt_file: bool,
 ) -> Result<LoadedPayloadIdentity, String> {
-    let mismatch = || "ValueError: installed successor identity mismatch".to_string();
+    let mismatch = || {
+        errors::labelled(
+            errors::INVALID_VALUE,
+            "installed successor identity mismatch",
+        )
+    };
     let Some(Value::String(release)) = manifest.get("release") else {
         return Err(mismatch());
     };
@@ -253,10 +274,16 @@ fn runtime_root(executable: &Path) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|error| digest::io_error_json(&error, executable))?;
     let Some(root) = resolved.parent().and_then(Path::parent) else {
-        return Err("IndexError: list index out of range".to_string());
+        return Err(errors::labelled(
+            errors::INDEX_OUT_OF_RANGE,
+            "list index out of range",
+        ));
     };
     if resolved != root.join(inventory::executable()) {
-        return Err("ValueError: executable is outside the installed runtime identity".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "executable is outside the installed runtime identity",
+        ));
     }
     Ok(root.to_path_buf())
 }
@@ -275,7 +302,10 @@ fn serving_files(manifest: &Manifest) -> Result<Vec<(String, String)>, String> {
         .cloned()
         .unwrap_or(Value::Null);
     if !value_eq(&schema, &Value::from(inventory::MANIFEST_SCHEMA_VERSION)) {
-        return Err("ValueError: installed manifest schema mismatch".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "installed manifest schema mismatch",
+        ));
     }
     let files = digest_mapping(manifest, "files")?;
     let serving = digest_mapping(manifest, "serving_files")?;
@@ -284,7 +314,10 @@ fn serving_files(manifest: &Manifest) -> Result<Vec<(String, String)>, String> {
             .iter()
             .all(|(path, value)| serving.iter().any(|(other, v)| other == path && v == value));
     if !same {
-        return Err("ValueError: serving digest mismatch".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "serving digest mismatch",
+        ));
     }
     Ok(files)
 }
@@ -298,7 +331,12 @@ pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
 }
 
 pub fn read_payload_selection(selector: &Path) -> Result<PayloadSelection, String> {
-    let invalid = || "ValueError: payload generation selector is invalid".to_string();
+    let invalid = || {
+        errors::labelled(
+            errors::INVALID_VALUE,
+            "payload generation selector is invalid",
+        )
+    };
     let metadata = match std::fs::symlink_metadata(selector) {
         Ok(metadata) => metadata,
         Err(_) => return Err(invalid()),

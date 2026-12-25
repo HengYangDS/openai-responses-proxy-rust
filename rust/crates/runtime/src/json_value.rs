@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::errors::marker;
+use super::errors::{self, marker};
 
 /// Whether a `serde_json::Value` is a value that `is_json_value` accepts.
 fn is_json_value(value: &Value) -> bool {
@@ -144,7 +144,10 @@ fn frozen_repr(value: &Value) -> String {
 
 pub fn freeze_object(value: Value) -> Result<Value, String> {
     if !(is_tagged_dict(&value) && is_json_value(&value)) {
-        return Err("TypeError: expected a finite JSON object with string keys".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "expected a finite JSON object with string keys",
+        ));
     }
     let text = frozen_repr(&value);
     Ok(serde_json::json!({"$repr": "mappingproxy", "text": text})) // The mappingproxy type name is part of the encoded repr contract
@@ -211,7 +214,7 @@ mod tests {
         );
         assert_eq!(
             freeze_object(json!([3, 1, 2])).unwrap_err(),
-            "TypeError: expected a finite JSON object with string keys"
+            "InvalidTypeError: expected a finite JSON object with string keys"
         );
         assert_eq!(
             thaw_value(json!({"a": ["b", 1]})).unwrap(),

@@ -7,6 +7,7 @@ use crate::replay::items::{self, CurrentTurn};
 use crate::replay::values::{
     as_dict, as_list, is_nonempty_str, is_str_value, str_equals, string_points, truthy,
 };
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::deps::{self, Deps};
@@ -137,9 +138,8 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
                     input_dependencies = deps;
                 }
                 Err(error) => {
-                    let reason = error
-                        .split_once("ProjectionRejectedError: ")
-                        .map(|(_, reason)| reason.to_string())
+                    let reason = errors::message_of(&error, errors::PROJECTION_REJECTED)
+                        .map(str::to_string)
                         .unwrap_or(error);
                     return failed(reason, prompt_cache_key_removed);
                 }

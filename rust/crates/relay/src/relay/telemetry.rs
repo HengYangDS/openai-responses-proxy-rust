@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::clock;
 use super::encoded;
+use crate::runtime::errors;
 
 const COUNTER_NAMES: [&str; 29] = [
     "responses_received",
@@ -296,20 +297,26 @@ fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
         return Ok(entries);
     }
     let Some(items) = iterable_items(value) else {
-        return Err(format!(
-            "TypeError: '{}' object is not iterable",
-            encoded::type_name(value)
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", encoded::type_name(value)),
         ));
     };
     let mut entries = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
         let Some(parts) = sequence_items(item) else {
-            return Err("TypeError: object is not iterable".to_string());
+            return Err(errors::labelled(
+                errors::INVALID_TYPE,
+                "object is not iterable",
+            ));
         };
         if parts.len() != 2 {
-            return Err(format!(
-                "ValueError: dictionary update sequence element #{index} has length {}; 2 is required",
-                parts.len()
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                &format!(
+                    "dictionary update sequence element #{index} has length {}; 2 is required",
+                    parts.len()
+                ),
             ));
         }
         let mut parts = parts.into_iter();
@@ -346,7 +353,10 @@ fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
     let mut merged: Vec<(Value, Value)> = Vec::new();
     for (key, value) in entries {
         if let Some(kind) = unhashable_key(&key) {
-            return Err(format!("TypeError: unhashable type: '{kind}'"));
+            return Err(errors::labelled(
+                errors::INVALID_TYPE,
+                &format!("unhashable type: '{kind}'"),
+            ));
         }
         if let Some((_, existing)) = merged
             .iter_mut()
@@ -377,7 +387,10 @@ fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
 fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> Result<(), String> {
     for (key, item) in dict_entries_from(value)? {
         if let Some(kind) = unhashable_key(&key) {
-            return Err(format!("TypeError: unhashable type: '{kind}'"));
+            return Err(errors::labelled(
+                errors::INVALID_TYPE,
+                &format!("unhashable type: '{kind}'"),
+            ));
         }
         if let Some((_, existing)) = snapshot
             .iter_mut()

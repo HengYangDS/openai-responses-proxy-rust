@@ -177,13 +177,13 @@ mod tests {
             compact_request(with_system.to_vec(), 10, Some(plain.clone()), Some(true)).unwrap_err();
         assert_eq!(
             err,
-            "AttributeError: 'dict' object has no attribute 'allows'"
+            "MissingAttributeError: 'dict' object has no attribute 'allows'"
         );
         let raw = br#"{"input":[{"type":"message","role":"user","content":"a"},{"type":"message","role":"user","content":"b"}]}"#;
         let err = recover_dialogue(raw.to_vec(), 10, Some(plain), Some(true)).unwrap_err();
         assert_eq!(
             err,
-            "AttributeError: 'dict' object has no attribute 'required'"
+            "MissingAttributeError: 'dict' object has no attribute 'required'"
         );
     }
 
@@ -199,7 +199,7 @@ mod tests {
         let err = format_diagnostic(json!({})).unwrap_err();
         assert_eq!(
             err,
-            "AttributeError: 'dict' object has no attribute 'input_items_bucket'"
+            "MissingAttributeError: 'dict' object has no attribute 'input_items_bucket'"
         );
     }
 }

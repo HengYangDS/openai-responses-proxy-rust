@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{addressing, clock, encoded, upstream, upstream_idna};
+use crate::runtime::errors;
 
 #[test]
 fn resolve_accepts_loopback_http_and_remote_https() {
@@ -77,7 +78,7 @@ fn deadline_opener_uses_supplied_context() {
 #[test]
 fn remaining_until_rejects_expired_deadline() {
     let error = upstream::remaining_until(-1.0).expect_err("expired deadline");
-    assert!(error.starts_with(upstream::EXCHANGE_DEADLINE));
+    assert!(errors::is_class(&error, upstream::EXCHANGE_DEADLINE));
     let remaining = upstream::remaining_until(clock::monotonic() + 30.0).expect("future deadline");
     assert!(remaining > 0.0 && remaining <= 30.0);
 }

@@ -46,7 +46,7 @@ fn sha256_file_hashes_content_and_reports_missing_paths() {
     std::fs::remove_file(&path).unwrap();
     let missing = std::env::temp_dir().join("serving-test-missing-path");
     let error = digest::sha256_file(&missing).unwrap_err();
-    assert!(error.contains("FileNotFoundError"));
+    assert!(error.contains("\"IoError\""));
 }
 
 #[test]

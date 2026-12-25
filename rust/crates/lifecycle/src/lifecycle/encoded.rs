@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_serving::serving::identity;
 
 const MARKERS: [&str; 24] = [
@@ -75,9 +76,12 @@ pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
 }
 
 pub fn attribute_error(value: &Value, attribute: &str) -> String {
-    format!(
-        "AttributeError: '{}' object has no attribute '{attribute}'",
-        type_name(value)
+    errors::labelled(
+        errors::MISSING_ATTRIBUTE,
+        &format!(
+            "'{}' object has no attribute '{attribute}'",
+            type_name(value)
+        ),
     )
 }
 
@@ -97,10 +101,7 @@ pub fn value_eq(left: &Value, right: &Value) -> bool {
 }
 
 pub fn install_error(message: impl Into<String>) -> String {
-    format!(
-        "openai_responses_proxy_rust.errors.InstallError: {}",
-        message.into()
-    )
+    errors::labelled(errors::INSTALL, &message.into())
 }
 
 pub fn fs_path(path: &Path) -> &Path {

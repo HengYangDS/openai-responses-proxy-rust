@@ -4,7 +4,7 @@ use std::path::Path;
 /// The closed set of internal crates each crate may depend on.
 const ALLOWED_INTERNAL_DEPENDENCIES: [(&str, &[&str]); 6] = [
     ("runtime", &[]),
-    ("protocol", &[]),
+    ("protocol", &["runtime"]),
     ("relay", &["runtime", "protocol"]),
     ("serving", &["runtime", "relay"]),
     ("lifecycle", &["runtime", "serving"]),

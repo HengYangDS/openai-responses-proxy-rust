@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_serving::relay::protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_serving::serving::digest;
 use openai_responses_proxy_rust_serving::serving::inventory;
@@ -38,8 +39,7 @@ fn serving_payload_sha256(file_digests: &Value) -> Result<String, ProjectionErro
     match inventory::validated_serving_payload_sha256(file_digests.clone()) {
         Ok(value) => Ok(value),
         Err(error) => {
-            let prefix = format!("{}: ", digest::PAYLOAD_DIGEST_ERROR);
-            if let Some(message) = error.strip_prefix(&prefix) {
+            if let Some(message) = errors::message_of(&error, errors::PAYLOAD_DIGEST) {
                 Err(ProjectionError::Install(message.to_string()))
             } else {
                 Err(ProjectionError::Other(error))
@@ -53,18 +53,24 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
         return Ok(map.clone());
     }
     match value {
-        Value::Null => Err("TypeError: 'NoneType' object is not iterable".to_string()),
-        Value::Bool(_) | Value::Number(_) => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            encoded::type_name(value)
+        Value::Null => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "'NoneType' object is not iterable",
+        )),
+        Value::Bool(_) | Value::Number(_) => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", encoded::type_name(value)),
         )),
         Value::String(text) => {
             let length = text.chars().count();
             if length == 0 {
                 Ok(Map::new())
             } else {
-                Err(format!(
-                    "ValueError: dictionary update sequence element #0 has length {length}; 2 is required"
+                Err(errors::labelled(
+                    errors::INVALID_VALUE,
+                    &format!(
+                        "dictionary update sequence element #0 has length {length}; 2 is required"
+                    ),
                 ))
             }
         }
@@ -74,33 +80,39 @@ fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
                 match item {
                     Value::String(text) => {
                         let length = text.chars().count();
-                        return Err(format!(
-                            "ValueError: dictionary update sequence element #{index} has length {length}; 2 is required"
+                        return Err(errors::labelled(
+                            errors::INVALID_VALUE,
+                            &format!(
+                                "dictionary update sequence element #{index} has length {length}; 2 is required"
+                            ),
                         ));
                     }
                     Value::Array(pair) if pair.len() == 2 => {
                         if let Value::String(key) = &pair[0] {
                             map.insert(key.clone(), pair[1].clone());
                         } else {
-                            return Err(format!(
-                                "TypeError: unhashable type: '{}'",
-                                encoded::type_name(&pair[0])
+                            return Err(errors::labelled(
+                                errors::INVALID_TYPE,
+                                &format!("unhashable type: '{}'", encoded::type_name(&pair[0])),
                             ));
                         }
                     }
                     other => {
-                        return Err(format!(
-                            "TypeError: cannot convert dictionary update sequence element #{index} to a sequence ({})",
-                            encoded::type_name(other)
+                        return Err(errors::labelled(
+                            errors::INVALID_TYPE,
+                            &format!(
+                                "cannot convert dictionary update sequence element #{index} to a sequence ({})",
+                                encoded::type_name(other)
+                            ),
                         ));
                     }
                 }
             }
             Ok(map)
         }
-        other => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            encoded::type_name(other)
+        other => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", encoded::type_name(other)),
         )),
     }
 }
@@ -288,9 +300,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     let declared = match owned_files::declared_files(&manifest) {
         Ok(value) => value,
         Err(error) => {
-            let message = error
-                .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
-                .unwrap_or(&error);
+            let message = errors::message_of(&error, errors::INSTALL).unwrap_or(&error);
             return Ok(json!({"$tuple": [false, message]}));
         }
     };
@@ -466,7 +476,7 @@ mod tests {
         let error = manifest_serving_payload_sha256(&json!({})).unwrap_err();
         assert_eq!(
             error,
-            "openai_responses_proxy_rust.errors.InstallError: serving payload files do not match the declared inventory"
+            "InstallError: serving payload files do not match the declared inventory"
         );
     }
 }

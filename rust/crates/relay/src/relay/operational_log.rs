@@ -10,6 +10,7 @@ use serde_json::Value;
 use super::clock;
 use super::encoded;
 use super::settings;
+use crate::runtime::errors;
 
 pub struct Throttle {
     seconds: f64,
@@ -108,9 +109,8 @@ pub fn safe_exception_label(exc: Option<&Value>) -> String {
 }
 
 fn looks_like_exception(value: &Value) -> bool {
-    encoded::instance_name(value).is_some_and(|name| {
-        name.ends_with("Error") || name.ends_with("Exception") || name == "BaseException"
-    })
+    encoded::instance_name(value)
+        .is_some_and(|name| name.ends_with("Error") || name.ends_with("Exception"))
 }
 
 fn int_attribute(value: &Value, name: &str) -> Option<i128> {
@@ -163,13 +163,14 @@ fn append_line(path: &PathBuf, payload: &str) -> Result<(), String> {
     let _ =
         crate::runtime::bounded_log::rotate(path, payload.len() as i64, max_bytes, backup_count)?;
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("OSError: {e}"))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| errors::labelled(errors::IO, &e.to_string()))?;
     }
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
-        .map_err(|e| format!("OSError: {e}"))?;
+        .map_err(|e| errors::labelled(errors::IO, &e.to_string()))?;
     file.write_all(payload.as_bytes())
-        .map_err(|e| format!("OSError: {e}"))
+        .map_err(|e| errors::labelled(errors::IO, &e.to_string()))
 }

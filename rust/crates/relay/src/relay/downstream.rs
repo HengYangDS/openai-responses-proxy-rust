@@ -8,6 +8,7 @@ use super::exchange;
 use super::transport::{self, DownstreamTransport};
 use super::{clock, encoded, telemetry, upstream};
 use crate::protocol::protocol as live_response;
+use crate::runtime::errors;
 
 pub const HOP_BY_HOP: [&str; 12] = [
     "connection",
@@ -25,8 +26,7 @@ pub const HOP_BY_HOP: [&str; 12] = [
 ];
 const BODILESS_STATUSES: [i64; 2] = [204, 304];
 pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
-pub const DOWNSTREAM_DEADLINE: &str =
-    "openai_responses_proxy_rust.relay.downstream.DownstreamDeadlineError";
+pub use crate::runtime::errors::DOWNSTREAM_DEADLINE;
 
 fn transport_for(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {
     transport::handler_transport(handler)
@@ -34,9 +34,9 @@ fn transport_for(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {
 
 pub fn call_method_value(object: &Value, name: &str) -> Result<Value, String> {
     let attr = encoded::get_attr(object, name)?;
-    Err(format!(
-        "TypeError: '{}' object is not callable",
-        encoded::type_name(&attr)
+    Err(errors::labelled(
+        errors::INVALID_TYPE,
+        &format!("'{}' object is not callable", encoded::type_name(&attr)),
     ))
 }
 
@@ -51,26 +51,13 @@ pub fn write_handler(handler: &Value, data: &[u8]) -> Result<(), String> {
     let wfile = encoded::get_attr(handler, "wfile")?;
     let write = encoded::get_attr(&wfile, "write")?;
     let _ = data;
-    Err(format!(
-        "TypeError: '{}' object is not callable",
-        encoded::type_name(&write)
+    Err(errors::labelled(
+        errors::INVALID_TYPE,
+        &format!("'{}' object is not callable", encoded::type_name(&write)),
     ))
 }
 
-pub fn error_label(error: &str) -> String {
-    if let Ok(value) = serde_json::from_str::<Value>(error)
-        && let Some(kind) = value
-            .get("$error")
-            .and_then(|e| e.get("type"))
-            .and_then(Value::as_str)
-    {
-        return kind.to_string();
-    }
-    error
-        .split_once(':')
-        .map_or(error, |(kind, _)| kind)
-        .to_string()
-}
+pub use crate::runtime::errors::class_of as error_label;
 
 pub fn end_to_end_fields(headers: &Value) -> Result<Vec<Value>, String> {
     let items = encoded::dict_items(headers)?;
@@ -332,7 +319,7 @@ fn decode_bytes(value: &Value) -> Option<Vec<u8>> {
 }
 
 fn is_invalid_json_error(error: &str) -> bool {
-    error.starts_with("ValueError:") || error.starts_with("TypeError:")
+    errors::is_class(error, errors::INVALID_VALUE) || errors::is_class(error, errors::INVALID_TYPE)
 }
 
 pub fn relay_responses_json(exchange: &Value, response: &Value) -> Result<(), String> {
@@ -367,7 +354,7 @@ pub fn relay_responses_json(exchange: &Value, response: &Value) -> Result<(), St
             }
             let reason = if error.starts_with(upstream::RESPONSE_SIZE) {
                 "response_too_large".to_string()
-            } else if error.starts_with(upstream::INCOMPLETE_READ) {
+            } else if errors::is_class(&error, upstream::INCOMPLETE_RESPONSE) {
                 "incomplete_read".to_string()
             } else if is_invalid_json_error(&error) {
                 "invalid_terminal_json".to_string()
@@ -435,7 +422,7 @@ pub fn send_catalog_failure(
     match attempt {
         Ok(()) => restored,
         Err(error) => {
-            if error.starts_with("OSError:") {
+            if errors::is_class(&error, errors::IO) {
                 restored
             } else {
                 Err(error)
@@ -474,7 +461,9 @@ pub fn relay_readonly_body(
             let want = 8192i64.min(remaining_bytes.saturating_add(1));
             let (chunk, terminal) = match upstream::read_chunk(response, deadline, want, None) {
                 Ok(chunk) => (chunk, false),
-                Err(error) if error.starts_with(upstream::INCOMPLETE_READ) => (Vec::new(), true),
+                Err(error) if errors::is_class(&error, upstream::INCOMPLETE_RESPONSE) => {
+                    (Vec::new(), true)
+                }
                 Err(error) => return Err(error),
             };
             let overflow = chunk.len() as i64 > remaining_bytes;

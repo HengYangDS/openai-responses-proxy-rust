@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::control;
@@ -33,7 +34,7 @@ impl ResilientProxyServer {
     ) -> Result<Self, String> {
         let _ = bind_and_activate;
         let port = u16::try_from(address.1)
-            .map_err(|_| "OverflowError: port must be 0-65535".to_string())?;
+            .map_err(|_| errors::labelled(errors::OUT_OF_RANGE, "port must be 0-65535"))?;
         let listener =
             TcpListener::bind((address.0.as_str(), port)).map_err(|error| error.to_string())?;
         Self::build(listener, bindings)

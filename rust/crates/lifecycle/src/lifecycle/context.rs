@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(validate_port(65535).unwrap(), 65535);
         assert_eq!(
             validate_port(0).unwrap_err(),
-            "openai_responses_proxy_rust.errors.InstallError: port must be an integer in 1..65535"
+            "InstallError: port must be an integer in 1..65535"
         );
     }
 

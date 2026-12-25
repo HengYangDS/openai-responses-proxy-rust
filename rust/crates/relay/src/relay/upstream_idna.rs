@@ -3,6 +3,7 @@
 use serde_json::json;
 
 use super::encoded;
+use crate::runtime::errors;
 
 fn char_escape(c: char) -> String {
     let code = c as u32;
@@ -30,7 +31,7 @@ fn unicode_encode_error(host: &str, start: usize, end: usize, reason: &str) -> S
         )
     };
     encoded::error_json(
-        "UnicodeEncodeError",
+        errors::ENCODING,
         &message,
         Some(json!(["idna", host, start, end, reason])),
     )

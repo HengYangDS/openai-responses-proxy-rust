@@ -29,7 +29,7 @@ The Cargo workspace lives under `rust/` and follows the source product's depende
 | Crate       | Path                    | Depends on                                                              |
 | ----------- | ----------------------- | ----------------------------------------------------------------------- |
 | `runtime`   | `rust/crates/runtime`   | —                                                                       |
-| `protocol`  | `rust/crates/protocol`  | —                                                                       |
+| `protocol`  | `rust/crates/protocol`  | `runtime`                                                               |
 | `relay`     | `rust/crates/relay`     | `runtime`, `protocol`                                                   |
 | `serving`   | `rust/crates/serving`   | `runtime`, `relay`                                                      |
 | `lifecycle` | `rust/crates/lifecycle` | `runtime`, `serving`                                                    |

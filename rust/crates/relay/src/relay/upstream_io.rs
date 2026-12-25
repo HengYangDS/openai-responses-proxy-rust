@@ -7,6 +7,7 @@ use super::encoded;
 use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
 use super::upstream_client;
 use super::upstream_handlers::deadline_opener;
+use crate::runtime::errors;
 
 fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
     let handle = encoded::get_attr(response, "fp")?;
@@ -49,9 +50,9 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
 fn read1_from(response: &Value, max_bytes: i64) -> Result<Vec<u8>, String> {
     let read1 = encoded::get_attr(response, "read1")?;
     let _ = max_bytes;
-    Err(format!(
-        "TypeError: '{}' object is not callable",
-        encoded::type_name(&read1)
+    Err(errors::labelled(
+        errors::INVALID_TYPE,
+        &format!("'{}' object is not callable", encoded::type_name(&read1)),
     ))
 }
 
@@ -131,9 +132,12 @@ pub fn open_request(
     let scheme = match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
         _ => {
-            return Err(format!(
-                "ValueError: unknown url type: '{}'",
-                url.replace('\\', "\\\\").replace('\'', "\\'")
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                &format!(
+                    "unknown url type: '{}'",
+                    url.replace('\\', "\\\\").replace('\'', "\\'")
+                ),
             ));
         }
     };
@@ -157,9 +161,12 @@ pub fn open_url(url: &str, timeout: f64) -> Result<Value, String> {
     let scheme = match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
         _ => {
-            return Err(format!(
-                "ValueError: unknown url type: '{}'",
-                url.replace('\\', "\\\\").replace('\'', "\\'")
+            return Err(errors::labelled(
+                errors::INVALID_VALUE,
+                &format!(
+                    "unknown url type: '{}'",
+                    url.replace('\\', "\\\\").replace('\'', "\\'")
+                ),
             ));
         }
     };
@@ -197,9 +204,12 @@ pub fn urlopen_direct(
     encoded::set_attr(&mut req, "timeout", json!(timeout))?;
     let protocol_value = encoded::get_attr(&req, "type")?;
     let protocol = encoded::str_text(&protocol_value).ok_or_else(|| {
-        format!(
-            "AttributeError: '{}' object has no attribute 'lower'",
-            encoded::type_name(&protocol_value)
+        errors::labelled(
+            errors::MISSING_ATTRIBUTE,
+            &format!(
+                "'{}' object has no attribute 'lower'",
+                encoded::type_name(&protocol_value)
+            ),
         )
     })?;
     let host_value = encoded::get_attr(&req, "host").ok();
@@ -209,7 +219,7 @@ pub fn urlopen_direct(
 
 fn url_error(reason: &str) -> String {
     encoded::error_json(
-        "urllib.error.URLError",
+        errors::UPSTREAM_TRANSPORT,
         &format!("<urlopen error {reason}>"),
         Some(json!([reason])),
     )

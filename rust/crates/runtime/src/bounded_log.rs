@@ -9,6 +9,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use super::errors;
+
 const LINE_MAX_BYTES: i64 = 1024;
 const REDACTED: &str = "[redacted]";
 
@@ -235,7 +237,10 @@ pub fn rotate(
         Err(_) => return Ok(0),
     };
     if !metadata.file_type().is_file() {
-        return Err("OSError: log path is not a regular file".to_string());
+        return Err(errors::labelled(
+            errors::IO,
+            "log path is not a regular file",
+        ));
     }
     let current_size = metadata.len() as i128;
     let limit = max_bytes as i128;
@@ -297,12 +302,12 @@ fn unlink_missing_ok(path: &Path) -> Result<(), String> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("OSError: {error}")),
+        Err(error) => Err(errors::labelled(errors::IO, &error.to_string())),
     }
 }
 
 fn replace(from: &Path, to: &Path) -> Result<(), String> {
-    fs::rename(from, to).map_err(|error| format!("OSError: {error}"))
+    fs::rename(from, to).map_err(|error| errors::labelled(errors::IO, &error.to_string()))
 }
 
 #[cfg(test)]
@@ -365,7 +370,7 @@ mod tests {
         let dir = scratch("non-regular");
         assert_eq!(
             rotate(&dir, 1, 4, 1).unwrap_err(),
-            "OSError: log path is not a regular file"
+            "IoError: log path is not a regular file"
         );
         assert_eq!(rotate(&dir.join("missing.log"), 1, 4, 1).unwrap(), 0);
         let _ = fs::remove_dir_all(&dir);

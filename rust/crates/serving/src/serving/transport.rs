@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
+use openai_responses_proxy_rust_runtime::errors;
 
 pub struct ConnectionIo {
     pub stream: TcpStream,
@@ -102,23 +103,24 @@ impl ConnectionIo {
                     openai_responses_proxy_rust_relay::relay::DOWNSTREAM_DEADLINE
                 ))
             }
-            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
-                Err(format!("BrokenPipeError: {error}"))
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::BrokenPipe
+                        | std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::ConnectionAborted
+                ) =>
+            {
+                Err(errors::labelled(errors::CLIENT_CLOSED, &error.to_string()))
             }
-            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {
-                Err(format!("ConnectionResetError: {error}"))
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::ConnectionAborted => {
-                Err(format!("ConnectionAbortedError: {error}"))
-            }
-            Err(error) => Err(format!("OSError: {error}")),
+            Err(error) => Err(errors::labelled(errors::IO, &error.to_string())),
         }
     }
 
     pub fn flush(&mut self) -> Result<(), String> {
         self.stream
             .flush()
-            .map_err(|error| format!("OSError: {error}"))
+            .map_err(|error| errors::labelled(errors::IO, &error.to_string()))
     }
 
     pub fn send_error(&mut self, status: i64, message: &str) {

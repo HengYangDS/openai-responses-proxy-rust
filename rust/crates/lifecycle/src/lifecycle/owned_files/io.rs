@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value;
 use openai_responses_proxy_rust_serving::serving::digest;
 
@@ -119,10 +120,13 @@ fn relative_text(target: &Path, root: &Path) -> Option<String> {
 
 pub fn read_bytes(target: &Path, root: &Path, label: &str) -> Result<Vec<u8>, String> {
     let Some(relative) = relative_text(target, root) else {
-        return Err(format!(
-            "ValueError: '{}' is not in the subpath of '{}'",
-            encoded::path_string(target),
-            encoded::path_string(root)
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            &format!(
+                "'{}' is not in the subpath of '{}'",
+                encoded::path_string(target),
+                encoded::path_string(root)
+            ),
         ));
     };
     let target = regular_file(root, &relative, label)?;

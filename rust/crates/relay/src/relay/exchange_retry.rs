@@ -13,13 +13,14 @@ use super::exchange_recovery::{
 };
 use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as live_response;
+use crate::runtime::errors;
 
 pub fn is_exchange_deadline(error: &str) -> bool {
-    error.starts_with(upstream::EXCHANGE_DEADLINE)
+    errors::is_class(error, upstream::EXCHANGE_DEADLINE)
 }
 
 pub(super) fn is_http_error(error: &str) -> bool {
-    error.starts_with("urllib.error.HTTPError:")
+    errors::is_class(error, errors::UPSTREAM_HTTP)
 }
 
 fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<String, String> {
@@ -42,7 +43,7 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
             if is_exchange_deadline(&failure) {
                 return Err(failure);
             }
-            let reason = if failure.starts_with(upstream::RESPONSE_SIZE) {
+            let reason = if errors::is_class(&failure, upstream::RESPONSE_SIZE) {
                 "response_too_large".to_string()
             } else {
                 error_label(&failure)
@@ -168,7 +169,7 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
 }
 
 fn transport_error(exchange: &mut Value, error: &str, attempt: i64) -> Result<String, String> {
-    if error.starts_with(upstream::UPSTREAM_OUTCOME_UNKNOWN) {
+    if errors::is_class(error, upstream::UPSTREAM_OUTCOME_UNKNOWN) {
         let detail = format!("exception={} ", error_label(error));
         if attr_truthy(exchange, "used_input_variant_dialogue")? {
             input_variant_exhausted(exchange, &detail)?;

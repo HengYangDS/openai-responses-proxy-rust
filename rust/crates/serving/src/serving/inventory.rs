@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::digest;
@@ -81,18 +82,18 @@ fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
             }
             for item in items {
                 if !matches!(item, Value::String(_)) {
-                    return Err(format!(
-                        "AttributeError: '{}' object has no attribute 'partition'",
-                        type_name(item)
+                    return Err(errors::labelled(
+                        errors::MISSING_ATTRIBUTE,
+                        &format!("'{}' object has no attribute 'partition'", type_name(item)),
                     ));
                 }
             }
             Ok(paths)
         }
         Value::String(_) => Err(inventory_error()),
-        other => Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(other)
+        other => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", type_name(other)),
         )),
     }
 }
@@ -104,7 +105,10 @@ pub fn validated_serving_payload_sha256(file_digests: Value) -> Result<String, S
         return Err(inventory_error());
     }
     if !matches!(file_digests, Value::Object(_)) {
-        return Err("TypeError: list indices must be integers or slices, not str".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "list indices must be integers or slices, not str",
+        ));
     }
     digest::aggregate_file_digests_sha256(file_digests)
 }

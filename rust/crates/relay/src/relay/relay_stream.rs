@@ -14,6 +14,7 @@ use super::exchange;
 use super::sse::{self, StreamResult};
 use super::{clock, encoded, operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
+use crate::runtime::errors;
 
 struct RelayOutcome {
     pre_content_exhausted: bool,
@@ -46,13 +47,11 @@ fn read_stream(
 }
 
 fn is_client_closed(error: &str) -> bool {
-    error.starts_with("BrokenPipeError:")
-        || error.starts_with("ConnectionResetError:")
-        || error.starts_with("ConnectionAbortedError:")
+    errors::is_class(error, errors::CLIENT_CLOSED)
 }
 
 fn is_http_error(error: &str) -> bool {
-    error.starts_with("urllib.error.HTTPError:")
+    errors::is_class(error, errors::UPSTREAM_HTTP)
 }
 
 fn log_reconnect_failed(request_id: i64, error: &str, path: &str) {
@@ -185,7 +184,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
                                 let deadline_hit = exchange::is_exchange_deadline(&error)
                                     || clock::monotonic() >= relay.deadline;
                                 outcome_unknown =
-                                    error.starts_with(upstream::UPSTREAM_OUTCOME_UNKNOWN);
+                                    errors::is_class(&error, upstream::UPSTREAM_OUTCOME_UNKNOWN);
                                 if deadline_hit {
                                     result.detail = "deadline".to_string();
                                 }
@@ -268,7 +267,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
                 log_reconnect_failed(relay.request_id, &error, relay.path);
                 let deadline_hit =
                     exchange::is_exchange_deadline(&error) || clock::monotonic() >= relay.deadline;
-                let outcome = error.starts_with(upstream::UPSTREAM_OUTCOME_UNKNOWN);
+                let outcome = errors::is_class(&error, upstream::UPSTREAM_OUTCOME_UNKNOWN);
                 if deadline_hit {
                     result.detail = "deadline".to_string();
                 }
@@ -469,7 +468,7 @@ pub fn relay_sse(exchange: &mut Value, response: Value) -> Result<(), String> {
         Err(error) => {
             if is_client_closed(&error) {
                 super::downstream::client_closed(exchange)
-            } else if error.starts_with(DOWNSTREAM_DEADLINE) {
+            } else if errors::is_class(&error, DOWNSTREAM_DEADLINE) {
                 set_handler_close(exchange)?;
                 exchange::exchange_log(exchange, "downstream_write_deadline", "")
             } else {

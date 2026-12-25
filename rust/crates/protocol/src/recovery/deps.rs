@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use crate::replay::values::{as_dict, as_list, str_equals};
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -17,7 +18,10 @@ pub enum Deps {
 }
 
 pub fn attr_error(type_name: &str, attr: &str) -> String {
-    format!("AttributeError: '{type_name}' object has no attribute '{attr}'")
+    errors::labelled(
+        errors::MISSING_ATTRIBUTE,
+        &format!("'{type_name}' object has no attribute '{attr}'"),
+    )
 }
 
 impl Deps {

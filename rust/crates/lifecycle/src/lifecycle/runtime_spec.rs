@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_runtime::config;
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::{InstallationContext, RuntimeContext};
@@ -277,18 +278,24 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
                     #[cfg(not(unix))]
                     {
                         let _ = items;
-                        Err("TypeError: path must be text".to_string())
+                        Err(errors::labelled(errors::INVALID_TYPE, "path must be text"))
                     }
                 }
-                _ => Err(format!(
-                    "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-                    encoded::type_name(executable)
+                _ => Err(errors::labelled(
+                    errors::INVALID_TYPE,
+                    &format!(
+                        "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                        encoded::type_name(executable)
+                    ),
                 )),
             }
         }
-        other => Err(format!(
-            "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-            encoded::type_name(other)
+        other => Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!(
+                "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                encoded::type_name(other)
+            ),
         )),
     }
 }
@@ -331,7 +338,7 @@ mod tests {
     fn from_executable_rejects_a_path_outside_the_payload_layout() {
         let value = json!("/definitely/missing/file");
         let error = from_executable(&value).unwrap_err();
-        assert!(error.contains("FileNotFoundError"));
+        assert!(error.contains("\"IoError\""));
     }
 
     #[test]

@@ -8,14 +8,12 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use openai_responses_proxy_rust_relay::protocol::protocol::encode::float_repr;
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value::is_json_object;
 
 pub const SHA256_HEX_LENGTH: usize = 64;
-pub const PAYLOAD_DIGEST_ERROR: &str =
-    "openai_responses_proxy_rust.serving.digest.PayloadDigestError";
-
 pub fn payload_digest_error(message: &str) -> String {
-    format!("{PAYLOAD_DIGEST_ERROR}: {message}")
+    errors::labelled(errors::PAYLOAD_DIGEST, message)
 }
 
 pub fn is_sha256_text(text: &str) -> bool {
@@ -256,9 +254,9 @@ pub fn aggregate_entries(entries: &[(String, String)]) -> Result<String, String>
 
 pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, String> {
     let Some(map) = object_view(&file_digests) else {
-        return Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(&file_digests)
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", type_name(&file_digests)),
         ));
     };
     let mut entries = Vec::with_capacity(map.len());
@@ -266,9 +264,12 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, Stri
         let digest = match digest {
             Value::String(text) => text.clone(),
             other => {
-                return Err(format!(
-                    "TypeError: expected string or bytes-like object, got '{}'",
-                    type_name(other)
+                return Err(errors::labelled(
+                    errors::INVALID_TYPE,
+                    &format!(
+                        "expected string or bytes-like object, got '{}'",
+                        type_name(other)
+                    ),
                 ));
             }
         };
@@ -301,17 +302,6 @@ fn strerror(errno: i32) -> &'static str {
     }
 }
 
-fn error_class(errno: i32) -> &'static str {
-    match errno {
-        2 => "FileNotFoundError",
-        13 => "PermissionError",
-        17 => "FileExistsError",
-        20 => "NotADirectoryError",
-        21 => "IsADirectoryError",
-        _ => "OSError",
-    }
-}
-
 pub fn normalize_path(path: &Path) -> String {
     let text = path.to_string_lossy();
     let absolute = text.starts_with('/');
@@ -335,7 +325,7 @@ pub fn normalize_path(path: &Path) -> String {
 pub fn io_error_json(error: &std::io::Error, path: &Path) -> String {
     let filename = normalize_path(path);
     let errno = error.raw_os_error().unwrap_or(5);
-    os_error_json(errno, error_class(errno), strerror(errno), &filename)
+    os_error_json(errno, errors::IO, strerror(errno), &filename)
 }
 
 pub fn sha256_file(path: &Path) -> Result<String, String> {

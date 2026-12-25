@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_serving::serving::{digest, identity, inventory};
 
 use super::context::InstallationContext;
@@ -36,9 +37,7 @@ pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
 }
 
 fn error_message(error: &str) -> &str {
-    error
-        .strip_prefix("openai_responses_proxy_rust.errors.InstallError: ")
-        .unwrap_or(error)
+    errors::message_of(error, errors::INSTALL).unwrap_or(error)
 }
 
 fn exists_or_symlink(path: &Path) -> bool {

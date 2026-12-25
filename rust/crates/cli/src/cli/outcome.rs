@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_lifecycle::lifecycle::encoded;
-use openai_responses_proxy_rust_runtime::{identity, json_value};
+use openai_responses_proxy_rust_runtime::{errors, identity, json_value};
 
 use super::json;
 
@@ -398,17 +398,26 @@ fn validate_uninstall(evidence: &Map<String, Value>) -> Result<String, String> {
 
 pub fn admit(command: &str, raw: Option<&Value>) -> Result<Success, String> {
     let Some(raw) = raw else {
-        return Err("TypeError: public command result is not an object".into());
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "public command result is not an object",
+        ));
     };
     let Some(map) = json::object(raw) else {
-        return Err("TypeError: public command result is not an object".into());
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            "public command result is not an object",
+        ));
     };
     let evidence = map.clone();
     let is_json = json_value::is_json_object(Value::Object(evidence.clone()))?
         .as_bool()
         .unwrap_or(false);
     if !is_json {
-        return Err("ValueError: public command result is not a finite JSON object".into());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "public command result is not a finite JSON object",
+        ));
     }
     let state = match command {
         "status" => validate_status(&evidence)?,

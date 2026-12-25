@@ -389,7 +389,7 @@ mod tests {
                 "not-a-generation"
             )
             .unwrap_err(),
-            "openai_responses_proxy_rust.errors.InstallError: payload generation identity is invalid"
+            "InstallError: payload generation identity is invalid"
         );
     }
 }

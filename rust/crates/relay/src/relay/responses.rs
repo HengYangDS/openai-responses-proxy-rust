@@ -12,6 +12,7 @@ use super::responses_exchange::{build_exchange, relay_catalog, write_deadline_be
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as replay_response;
 use crate::protocol::replay::projection as replay_request;
+use crate::runtime::errors;
 
 fn refusal_throttle() -> &'static Throttle {
     static THROTTLE: OnceLock<Throttle> = OnceLock::new();
@@ -221,20 +222,24 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
     let request_id = admission::next_request_id();
     let client_address = encoded::get_attr(handler, "client_address")?;
     let first = match &client_address {
-        Value::Array(items) => items
-            .first()
-            .cloned()
-            .ok_or_else(|| "IndexError: list index out of range".to_string())?,
+        Value::Array(items) => items.first().cloned().ok_or_else(|| {
+            errors::labelled(errors::INDEX_OUT_OF_RANGE, "list index out of range")
+        })?,
         Value::Object(map) if map.len() == 1 && map.contains_key("$tuple") => map
             .get("$tuple")
             .and_then(Value::as_array)
             .and_then(|items| items.first())
             .cloned()
-            .ok_or_else(|| "IndexError: tuple index out of range".to_string())?,
+            .ok_or_else(|| {
+                errors::labelled(errors::INDEX_OUT_OF_RANGE, "tuple index out of range")
+            })?,
         other => {
-            return Err(format!(
-                "TypeError: '{}' object is not subscriptable",
-                encoded::type_name(other)
+            return Err(errors::labelled(
+                errors::INVALID_TYPE,
+                &format!(
+                    "'{}' object is not subscriptable",
+                    encoded::type_name(other)
+                ),
             ));
         }
     };
@@ -377,15 +382,11 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
     })();
     let result = match outcome {
         Ok(()) => Ok(()),
-        Err(error) if error.starts_with(downstream::DOWNSTREAM_DEADLINE) => {
+        Err(error) if errors::is_class(&error, downstream::DOWNSTREAM_DEADLINE) => {
             let _ = downstream::set_handler_close(&mut exchange_value);
             exchange::exchange_log(&exchange_value, "downstream_write_deadline", "")
         }
-        Err(error)
-            if error.starts_with("BrokenPipeError:")
-                || error.starts_with("ConnectionResetError:")
-                || error.starts_with("ConnectionAbortedError:") =>
-        {
+        Err(error) if errors::is_class(&error, errors::CLIENT_CLOSED) => {
             downstream::client_closed(&mut exchange_value)
         }
         Err(error) => {

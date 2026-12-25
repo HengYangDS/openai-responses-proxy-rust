@@ -29,7 +29,7 @@ mod upstream_io;
 
 use serde_json::Value;
 
-pub const DOWNSTREAM_DEADLINE: &str = downstream::DOWNSTREAM_DEADLINE;
+pub use downstream::DOWNSTREAM_DEADLINE;
 
 pub fn configure_runtime(source: std::collections::HashMap<String, String>) {
     settings::configure(source);

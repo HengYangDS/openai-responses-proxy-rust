@@ -3,6 +3,7 @@
 //! Input grammar and relationship projection belong to the replay input owner.
 //! Request-local normalization never changes the client's conversation history.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::input::project_input;
@@ -10,8 +11,6 @@ use super::values::{DictRef, as_dict, as_list, is_str_value, str_equals, string_
 
 const PROVIDER_BINDINGS: [&str; 3] = ["previous_response_id", "conversation", "prompt_cache_key"];
 const ENCRYPTED_INCLUDE: &str = "reasoning.encrypted_content";
-const REJECTED_PREFIX: &str =
-    "openai_responses_proxy_rust.protocol.replay.content.ProjectionRejectedError: ";
 
 /// Secret-free aggregate changes made by one replay projection.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -120,8 +119,7 @@ fn metric_i64(value: Option<&Value>) -> i64 {
 }
 
 fn rejected_reason(error: &str) -> String {
-    error
-        .strip_prefix(REJECTED_PREFIX)
+    errors::message_of(error, errors::PROJECTION_REJECTED)
         .unwrap_or(error)
         .to_string()
 }

@@ -1,6 +1,7 @@
 //! `format_diagnostic` over encoded `InputDiagnostic` instances.
 
 use crate::replay::values::{DictRef, as_dict, string_points, truthy};
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
 use super::deps::type_name;
@@ -27,14 +28,20 @@ fn push(out: &mut Vec<u32>, text: &str) {
 
 pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
     let (class_name, attrs) = instance(diagnostic).ok_or_else(|| {
-        format!(
-            "AttributeError: '{}' object has no attribute 'input_items_bucket'",
-            type_name(diagnostic)
+        errors::labelled(
+            errors::MISSING_ATTRIBUTE,
+            &format!(
+                "'{}' object has no attribute 'input_items_bucket'",
+                type_name(diagnostic)
+            ),
         )
     })?;
     let field = |name: &str| -> Result<&Value, String> {
         attrs.get(name).ok_or_else(|| {
-            format!("AttributeError: '{class_name}' object has no attribute '{name}'")
+            errors::labelled(
+                errors::MISSING_ATTRIBUTE,
+                &format!("'{class_name}' object has no attribute '{name}'"),
+            )
         })
     };
     let mut fields = vec![
@@ -110,9 +117,9 @@ fn instance(value: &Value) -> Option<(String, DictRef<'_>)> {
 
 fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
     let Some(dict) = as_dict(value) else {
-        return Err(format!(
-            "TypeError: '{}' object is not iterable",
-            type_name(value)
+        return Err(errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("'{}' object is not iterable", type_name(value)),
         ));
     };
     let mut entries: Vec<(Vec<u32>, &Value)> = dict

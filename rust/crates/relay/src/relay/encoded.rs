@@ -1,6 +1,7 @@
 //! Encoded values: type names, dicts, attributes and errors.
 
 use crate::protocol::replay::values::string_points;
+use crate::runtime::errors;
 use serde_json::{Map, Value, json};
 
 pub fn is_space(c: char) -> bool {
@@ -108,18 +109,20 @@ fn object_type_name(map: &Map<String, Value>) -> String {
 }
 
 pub fn attr_error(value: &Value, name: &str) -> String {
-    format!(
-        "AttributeError: '{}' object has no attribute '{}'",
-        type_name(value),
-        name
+    errors::labelled(
+        errors::MISSING_ATTRIBUTE,
+        &format!("'{}' object has no attribute '{}'", type_name(value), name),
     )
 }
 
 pub fn setattr_error(value: &Value, name: &str) -> String {
-    format!(
-        "AttributeError: '{}' object has no attribute '{}' and no __dict__ for setting new attributes",
-        type_name(value),
-        name
+    errors::labelled(
+        errors::MISSING_ATTRIBUTE,
+        &format!(
+            "'{}' object has no attribute '{}' and no __dict__ for setting new attributes",
+            type_name(value),
+            name
+        ),
     )
 }
 
@@ -251,9 +254,9 @@ pub fn contains(value: &Value, name: &str) -> Result<bool, String> {
 }
 
 fn not_iterable(value: &Value) -> String {
-    format!(
-        "TypeError: argument of type '{}' is not iterable",
-        type_name(value)
+    errors::labelled(
+        errors::INVALID_TYPE,
+        &format!("argument of type '{}' is not iterable", type_name(value)),
     )
 }
 

@@ -93,10 +93,7 @@ mod tests {
     #[test]
     fn reject_uses_the_source_error_class() {
         let err = reject("invalid_content".to_string()).unwrap_err();
-        assert_eq!(
-            err,
-            "openai_responses_proxy_rust.protocol.replay.content.ProjectionRejectedError: invalid_content"
-        );
+        assert_eq!(err, "ProjectionRejectedError: invalid_content");
     }
 
     #[test]

@@ -458,6 +458,7 @@ dependencies = [
 name = "openai-responses-proxy-rust-protocol"
 version = "0.2.0"
 dependencies = [
+ "openai-responses-proxy-rust-runtime",
  "serde_json",
  "sha2",
  "unicode-normalization",

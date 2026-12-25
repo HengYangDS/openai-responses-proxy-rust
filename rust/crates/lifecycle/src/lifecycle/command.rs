@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::identity;
 use openai_responses_proxy_rust_serving::serving::digest;
 
@@ -53,9 +54,12 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
         Some(value) if is_true(&value) => match value {
             Value::String(text) => text,
             other => {
-                return Err(format!(
-                    "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
-                    encoded::type_name(&other)
+                return Err(errors::labelled(
+                    errors::INVALID_TYPE,
+                    &format!(
+                        "argument should be a str or an os.PathLike object where __fspath__ returns a str, not '{}'",
+                        encoded::type_name(&other)
+                    ),
                 ));
             }
         },
@@ -488,7 +492,7 @@ mod tests {
         );
         assert_eq!(
             path("/home/alice", &json!({"XDG_BIN_HOME": "relative"})).unwrap_err(),
-            "openai_responses_proxy_rust.errors.InstallError: XDG_BIN_HOME must be absolute"
+            "InstallError: XDG_BIN_HOME must be absolute"
         );
     }
 

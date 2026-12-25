@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::clock;
 use super::{encoded, operational_log, settings, upstream};
+use crate::runtime::errors;
 
 pub(super) const MAX_ATTEMPTS: i64 = 4;
 const BACKOFFS: [f64; 3] = [0.4, 1.0, 2.0];
@@ -33,9 +34,9 @@ fn attr_text(exchange: &Value, name: &str) -> Result<String, String> {
 pub(super) fn attr_f64(exchange: &Value, name: &str) -> Result<f64, String> {
     let value = attr(exchange, name)?;
     encoded::as_float(&value).ok_or_else(|| {
-        format!(
-            "TypeError: unsupported operand for {}",
-            encoded::type_name(&value)
+        errors::labelled(
+            errors::INVALID_TYPE,
+            &format!("unsupported operand for {}", encoded::type_name(&value)),
         )
     })
 }
@@ -55,9 +56,12 @@ pub(super) fn decode_bytes(value: &Value) -> Result<Vec<u8>, String> {
             .map(|b| b as u8)
             .collect());
     }
-    Err(format!(
-        "TypeError: a bytes-like object is required, not '{}'",
-        encoded::type_name(value)
+    Err(errors::labelled(
+        errors::INVALID_TYPE,
+        &format!(
+            "a bytes-like object is required, not '{}'",
+            encoded::type_name(value)
+        ),
     ))
 }
 
@@ -89,7 +93,7 @@ pub(super) fn dict_int(map: &Value, key: &str) -> Result<i64, String> {
     let found = encoded::dict_get_opt(map, key)?;
     match found.and_then(|v| encoded::as_int(&v)) {
         Some(value) => Ok(value as i64),
-        None => Err(format!("KeyError: '{key}'")),
+        None => Err(errors::labelled(errors::MISSING_KEY, &format!("'{key}'"))),
     }
 }
 
@@ -113,20 +117,7 @@ pub fn get_attr(exchange: &Value, name: &str) -> Result<Value, String> {
     attr(exchange, name)
 }
 
-pub(super) fn error_label(error: &str) -> String {
-    if let Ok(value) = serde_json::from_str::<Value>(error)
-        && let Some(kind) = value
-            .get("$error")
-            .and_then(|e| e.get("type"))
-            .and_then(Value::as_str)
-    {
-        return kind.to_string();
-    }
-    error
-        .split_once(':')
-        .map_or(error, |(kind, _)| kind)
-        .to_string()
-}
+pub(super) use super::downstream::error_label;
 
 /// `Exchange.upstream()`: open one attempt within the exchange deadline.
 pub fn exchange_upstream(
@@ -195,7 +186,10 @@ pub fn request_scheme_text(base: &str, full: &str) -> Result<String, String> {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => {
             Ok(base[..colon].to_lowercase())
         }
-        _ => Err(format!("ValueError: unknown url type: {}", repr_text(full))),
+        _ => Err(errors::labelled(
+            errors::INVALID_VALUE,
+            &format!("unknown url type: {}", repr_text(full)),
+        )),
     }
 }
 
@@ -216,11 +210,11 @@ fn unparse_host(url: &str) -> Result<Option<String>, String> {
     let netloc = &after[..end];
     if let Some(open) = netloc.find('[') {
         let Some(close_rel) = netloc[open + 1..].find(']') else {
-            return Err("ValueError: Invalid IPv6 URL".to_string());
+            return Err(errors::labelled(errors::INVALID_VALUE, "Invalid IPv6 URL"));
         };
         let close = open + 1 + close_rel;
         if netloc[close + 1..].contains('[') {
-            return Err("ValueError: Invalid IPv6 URL".to_string());
+            return Err(errors::labelled(errors::INVALID_VALUE, "Invalid IPv6 URL"));
         }
     }
     let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, tail)| tail);
@@ -266,7 +260,10 @@ pub fn exchange_pause(exchange: &Value, delay: f64) -> Result<(), String> {
         ));
     }
     if delay < 0.0 {
-        return Err("ValueError: sleep length must be non-negative".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "sleep length must be non-negative",
+        ));
     }
     std::thread::sleep(Duration::from_secs_f64(delay));
     if clock::monotonic() >= deadline {

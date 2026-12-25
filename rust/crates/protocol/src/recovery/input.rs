@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use crate::replay::items::{self, ToolRelationships};
@@ -338,7 +339,10 @@ pub fn build_recovery(
     let mut dialogue: Vec<Value> = Vec::with_capacity(retained.len());
     for &index in &retained {
         let Some(item) = input_items.get(index as usize) else {
-            return Err("IndexError: list index out of range".to_string());
+            return Err(errors::labelled(
+                errors::INDEX_OUT_OF_RANGE,
+                "list index out of range",
+            ));
         };
         dialogue.push(item.clone());
     }

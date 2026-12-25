@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use openai_responses_proxy_rust_relay::relay as relay_api;
 use openai_responses_proxy_rust_runtime::config as runtime_config;
+use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::identity as product_identity;
 
 use super::control;
@@ -118,10 +119,17 @@ pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
         Some(executable) => executable,
         None => roles::current_executable()?,
     };
-    let loaded = identity::freeze_loaded_payload(&selected)
-        .ok_or_else(|| "RuntimeError: installed payload identity is unavailable".to_string())?;
+    let loaded = identity::freeze_loaded_payload(&selected).ok_or_else(|| {
+        errors::labelled(
+            errors::RUNTIME_STATE,
+            "installed payload identity is unavailable",
+        )
+    })?;
     if identity::freeze_loaded_payload(&selected) != Some(loaded.clone()) {
-        return Err("RuntimeError: installed payload identity changed during startup".to_string());
+        return Err(errors::labelled(
+            errors::RUNTIME_STATE,
+            "installed payload identity changed during startup",
+        ));
     }
     Ok(Bootstrap {
         executable: selected,

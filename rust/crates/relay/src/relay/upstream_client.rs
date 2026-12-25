@@ -18,8 +18,9 @@ use tokio::runtime::Runtime;
 
 use super::clock;
 use super::encoded;
-use super::upstream::{INCOMPLETE_READ, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
+use super::upstream::{INCOMPLETE_RESPONSE, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
 use super::upstream_handlers::user_agent;
+use crate::runtime::errors;
 
 type UpstreamClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Full<Bytes>>;
 
@@ -50,7 +51,7 @@ fn init_client() -> Result<ClientState, String> {
         .worker_threads(2)
         .enable_all()
         .build()
-        .map_err(|error| format!("URLError: {error}"))?;
+        .map_err(|error| errors::labelled(errors::UPSTREAM_TRANSPORT, &error.to_string()))?;
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     #[cfg(target_os = "linux")]
     let verifier = rustls_platform_verifier::Verifier::new_with_extra_roots(
@@ -59,10 +60,11 @@ fn init_client() -> Result<ClientState, String> {
     );
     #[cfg(not(target_os = "linux"))]
     let verifier = rustls_platform_verifier::Verifier::new(provider.clone());
-    let verifier = verifier.map_err(|error| format!("URLError: {error}"))?;
+    let verifier = verifier
+        .map_err(|error| errors::labelled(errors::UPSTREAM_TRANSPORT, &error.to_string()))?;
     let tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(|error| format!("URLError: {error}"))?
+        .map_err(|error| errors::labelled(errors::UPSTREAM_TRANSPORT, &error.to_string()))?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
@@ -91,7 +93,7 @@ fn client() -> Result<&'static ClientState, String> {
 
 fn url_error(reason: &str) -> String {
     encoded::error_json(
-        "urllib.error.URLError",
+        errors::UPSTREAM_TRANSPORT,
         &format!("<urlopen error {reason}>"),
         Some(json!([reason])),
     )
@@ -107,9 +109,12 @@ struct ParsedUrl {
 fn parse_url(url: &str) -> Result<ParsedUrl, String> {
     let base = url.split('#').next().unwrap_or(url);
     let Some((scheme, rest)) = base.split_once(':') else {
-        return Err(format!(
-            "ValueError: unknown url type: '{}'",
-            url.replace('\\', "\\\\").replace('\'', "\\'")
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            &format!(
+                "unknown url type: '{}'",
+                url.replace('\\', "\\\\").replace('\'', "\\'")
+            ),
         ));
     };
     let scheme = scheme.to_lowercase();
@@ -214,8 +219,7 @@ pub fn is_rust_response(response: &Value) -> bool {
 }
 
 pub fn http_error_response(error: &str) -> Option<Value> {
-    let id = error
-        .strip_prefix("urllib.error.HTTPError: ")?
+    let id = errors::message_of(error, errors::UPSTREAM_HTTP)?
         .trim()
         .parse::<u64>()
         .ok()?;
@@ -246,8 +250,8 @@ pub fn open_request(
     let uri: hyper::Uri = uri_text
         .parse()
         .map_err(|error| url_error(&format!("invalid URL: {error}")))?;
-    let method =
-        Method::from_bytes(method.as_bytes()).map_err(|error| format!("ValueError: {error}"))?;
+    let method = Method::from_bytes(method.as_bytes())
+        .map_err(|error| errors::labelled(errors::INVALID_VALUE, &error.to_string()))?;
     let mut builder = Request::builder().method(method.clone()).uri(uri);
     let mut has_host = false;
     let mut has_user_agent = false;
@@ -261,9 +265,9 @@ pub fn open_request(
             has_content_length = true;
         }
         let name = HeaderName::from_bytes(name.as_bytes())
-            .map_err(|error| format!("ValueError: {error}"))?;
-        let value =
-            HeaderValue::from_str(&value).map_err(|error| format!("ValueError: {error}"))?;
+            .map_err(|error| errors::labelled(errors::INVALID_VALUE, &error.to_string()))?;
+        let value = HeaderValue::from_str(&value)
+            .map_err(|error| errors::labelled(errors::INVALID_VALUE, &error.to_string()))?;
         builder = builder.header(name, value);
     }
     if !has_host {
@@ -278,7 +282,7 @@ pub fn open_request(
     }
     let request = builder
         .body(Full::new(Bytes::from(body.to_vec())))
-        .map_err(|error| format!("ValueError: {error}"))?;
+        .map_err(|error| errors::labelled(errors::INVALID_VALUE, &error.to_string()))?;
     let duration = Duration::from_secs_f64(timeout.max(0.000_001));
     let response = state
         .runtime
@@ -325,7 +329,7 @@ pub fn open_request(
         );
     });
     if !(200..300).contains(&status) {
-        return Err(format!("urllib.error.HTTPError: {id}"));
+        return Err(errors::labelled(errors::UPSTREAM_HTTP, &id.to_string()));
     }
     Ok(value)
 }
@@ -336,8 +340,12 @@ pub fn read_chunk(
     max_bytes: i64,
     idle_timeout: Option<f64>,
 ) -> Result<Vec<u8>, String> {
-    let id = response_id(response)
-        .ok_or_else(|| "TypeError: response is not a Rust upstream response".to_string())?;
+    let id = response_id(response).ok_or_else(|| {
+        errors::labelled(
+            errors::INVALID_TYPE,
+            "response is not a Rust upstream response",
+        )
+    })?;
     let remaining = deadline - clock::monotonic();
     if remaining <= 0.0 {
         return Err(exchange_deadline(
@@ -367,7 +375,7 @@ pub fn read_chunk(
         if state.incomplete_next {
             state.incomplete_next = false;
             return Err(format!(
-                "{INCOMPLETE_READ}: upstream body ended before its length"
+                "{INCOMPLETE_RESPONSE}: upstream body ended before its length"
             ));
         }
         if state.done {
@@ -382,7 +390,10 @@ pub fn read_chunk(
                     return if clock::monotonic() >= deadline {
                         Err(exchange_deadline("upstream exchange body deadline expired"))
                     } else {
-                        Err("TimeoutError: upstream read timed out".to_string())
+                        Err(errors::labelled(
+                            errors::TIMED_OUT,
+                            "upstream read timed out",
+                        ))
                     };
                 }
                 Ok(None) => {
@@ -392,7 +403,7 @@ pub fn read_chunk(
                     {
                         if state.received == 0 {
                             return Err(format!(
-                                "{INCOMPLETE_READ}: upstream body ended before its length"
+                                "{INCOMPLETE_RESPONSE}: upstream body ended before its length"
                             ));
                         }
                         state.incomplete_next = true;
@@ -401,7 +412,7 @@ pub fn read_chunk(
                 }
                 Ok(Some(Err(error))) => {
                     state.done = true;
-                    return Err(format!("{INCOMPLETE_READ}: {error}"));
+                    return Err(format!("{INCOMPLETE_RESPONSE}: {error}"));
                 }
                 Ok(Some(Ok(frame))) => {
                     if let Ok(data) = frame.into_data() {

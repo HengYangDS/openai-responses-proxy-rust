@@ -1,78 +1,65 @@
-//! Product error descriptions.
-//!
-//! Encoded exceptions arrive as `{"$object": "<class>", "attrs": {...}}` values; the class
-//! names and message text are the product's error contract.
+//! Product error classes and the `<class>: <message>` error text format.
 
 use serde_json::{Map, Value};
 
-const PRODUCT_ERROR_CLASSES: &[&str] = &[
-    "ProductError",
-    "UnsupportedPlatformError",
-    "InstallError",
-    "InstallInputError",
-    "NotInstalledError",
-    "RecoveryRequiredError",
-    "RecoveryStateError",
-    "RollbackStateError",
-    "ProductAssemblyError",
-    "NativeServiceUnavailableError",
-];
+pub const INVALID_VALUE: &str = "InvalidValueError";
+pub const INVALID_TYPE: &str = "InvalidTypeError";
+pub const MISSING_ATTRIBUTE: &str = "MissingAttributeError";
+pub const INDEX_OUT_OF_RANGE: &str = "IndexOutOfRangeError";
+pub const MISSING_KEY: &str = "MissingKeyError";
+pub const OUT_OF_RANGE: &str = "OutOfRangeError";
+pub const IO: &str = "IoError";
+pub const CLIENT_CLOSED: &str = "ClientClosedError";
+pub const RUNTIME_STATE: &str = "RuntimeStateError";
+pub const TIMED_OUT: &str = "TimedOutError";
+pub const ENCODING: &str = "EncodingError";
+pub const INVALID_JSON: &str = "InvalidJsonError";
+pub const NAME_RESOLUTION: &str = "NameResolutionError";
+pub const UPSTREAM_TRANSPORT: &str = "UpstreamTransportError";
+pub const UPSTREAM_HTTP: &str = "UpstreamHttpError";
+pub const INCOMPLETE_RESPONSE: &str = "IncompleteResponseError";
+pub const STREAM_BUFFER_LIMIT: &str = "StreamBufferLimitError";
+pub const INSTALL: &str = "InstallError";
+pub const PAYLOAD_DIGEST: &str = "PayloadDigestError";
+pub const RESPONSE_VALIDATION: &str = "ResponseValidationError";
+pub const PROJECTION_REJECTED: &str = "ProjectionRejectedError";
+pub const EXCHANGE_DEADLINE: &str = "ExchangeDeadlineError";
+pub const DOWNSTREAM_DEADLINE: &str = "DownstreamDeadlineError";
+pub const UPSTREAM_OUTCOME_UNKNOWN: &str = "UpstreamOutcomeUnknownError";
+pub const RESPONSE_SIZE: &str = "ResponseSizeError";
+pub const READ_TIMEOUT_UNAVAILABLE: &str = "ReadTimeoutUnavailableError";
 
-const OS_ERROR_CLASSES: &[&str] = &[
-    "OSError",
-    "BlockingIOError",
-    "ChildProcessError",
-    "ConnectionError",
-    "BrokenPipeError",
-    "ConnectionAbortedError",
-    "ConnectionRefusedError",
-    "ConnectionResetError",
-    "FileExistsError",
-    "FileNotFoundError",
-    "InterruptedError",
-    "IsADirectoryError",
-    "NotADirectoryError",
-    "PermissionError",
-    "ProcessLookupError",
-    "TimeoutError",
-];
+/// The error text `"<class>: <message>"`.
+pub fn labelled(class: &str, message: &str) -> String {
+    format!("{class}: {message}")
+}
 
-/// The type name of an encoded value.
-fn encoded_type_name(value: &Value) -> &'static str {
-    match value {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Number(n) => {
-            if n.is_f64() {
-                "float"
-            } else {
-                "int"
-            }
-        }
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Object(o) => match o.get("$object") {
-            Some(Value::String(name)) if o.contains_key("attrs") => {
-                // The class names that reach this encoding are fixed; unknown classes are rare.
-                match name.as_str() {
-                    "OSError" => "OSError",
-                    _ => "object",
-                }
-            }
-            Some(Value::Object(_)) => "dict",
-            _ => match marker(o) {
-                Some(("$tuple", _)) => "tuple",
-                Some(("$set", _)) => "set",
-                Some(("$bytes", _)) => "bytes",
-                Some(("$path", _)) => "PosixPath",
-                Some(("$num", _)) | Some(("$float", _)) => "float",
-                Some(("$int", _)) => "int",
-                Some(("$utf16", _)) | Some(("$codepoints", _)) => "str",
-                Some(("$dict", _)) => "dict",
-                _ => "dict",
-            },
-        },
+/// The class label of an error text: `$error.type` for a JSON error, else the text before the first colon.
+pub fn class_of(error: &str) -> String {
+    if let Ok(value) = serde_json::from_str::<Value>(error)
+        && let Some(kind) = value
+            .get("$error")
+            .and_then(|e| e.get("type"))
+            .and_then(Value::as_str)
+    {
+        return kind.to_string();
     }
+    error
+        .split_once(':')
+        .map_or(error, |(kind, _)| kind)
+        .to_string()
+}
+
+/// Whether the error text carries the given class label.
+pub fn is_class(error: &str, class: &str) -> bool {
+    error
+        .strip_prefix(class)
+        .is_some_and(|rest| rest.starts_with(':'))
+}
+
+/// The message after `"<class>: "`, when the error text carries the class.
+pub fn message_of<'a>(error: &'a str, class: &str) -> Option<&'a str> {
+    error.strip_prefix(class)?.strip_prefix(": ")
 }
 
 /// The lone key of a one-entry marker object, if it is one.
@@ -86,103 +73,29 @@ pub(super) fn marker(o: &Map<String, Value>) -> Option<(&str, &Value)> {
     None
 }
 
-/// The `errno` attribute read from an encoded exception object.
-fn errno_of(error: &Value) -> Result<Option<Value>, String> {
-    if let Value::Object(o) = error
-        && let (Some(Value::String(class)), Some(Value::Object(attrs))) =
-            (o.get("$object"), o.get("attrs"))
-    {
-        if let Some(errno) = attrs.get("errno") {
-            return Ok(Some(errno.clone()));
-        }
-        if OS_ERROR_CLASSES.contains(&class.as_str()) {
-            return Ok(None);
-        }
-        return Err(format!(
-            "AttributeError: '{class}' object has no attribute 'errno'"
-        ));
-    }
-    Err(format!(
-        "AttributeError: '{}' object has no attribute 'errno'",
-        encoded_type_name(error)
-    ))
-}
-
-fn encoded_int_text(value: &Value) -> Option<String> {
-    match value {
-        Value::Number(n) if !n.is_f64() => Some(n.to_string()),
-        Value::Object(o) => match marker(o) {
-            Some(("$int", Value::String(digits))) => Some(digits.clone()),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-pub fn os_error_detail(error: Value) -> Result<String, String> {
-    let errno = errno_of(&error)?;
-    Ok(match errno.as_ref().and_then(encoded_int_text) {
-        Some(code) => format!(" (OS error {code})"),
-        None => String::new(),
-    })
-}
-
-pub fn failure_summary(error: Value) -> Result<String, String> {
-    if let Value::Object(o) = &error
-        && let (Some(Value::String(class)), Some(Value::Object(attrs))) =
-            (o.get("$object"), o.get("attrs"))
-    {
-        if PRODUCT_ERROR_CLASSES.contains(&class.as_str())
-            && let Some(Value::String(message)) = attrs.get("message")
-        {
-            return Ok(message.clone());
-        }
-        if OS_ERROR_CLASSES.contains(&class.as_str()) {
-            let detail = errno_of(&error)?
-                .as_ref()
-                .and_then(encoded_int_text)
-                .map(|code| format!(" (OS error {code})"))
-                .unwrap_or_default();
-            return Ok(format!("operating-system operation failed{detail}"));
-        }
-    }
-    Ok("operation failed".to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
-    fn os_error_detail_reads_only_an_int_errno() {
+    fn class_of_reads_text_and_json_errors() {
+        assert_eq!(class_of("InvalidValueError: bad"), "InvalidValueError");
+        assert_eq!(class_of("plain failure"), "plain failure");
         assert_eq!(
-            os_error_detail(json!({"$object": "OSError", "attrs": {"errno": 13}})).unwrap(),
-            " (OS error 13)"
-        );
-        assert_eq!(
-            os_error_detail(json!({"$object": "OSError", "attrs": {"errno": "13"}})).unwrap(),
-            ""
-        );
-        assert_eq!(
-            os_error_detail(json!({})).unwrap_err(),
-            "AttributeError: 'dict' object has no attribute 'errno'"
+            class_of(r#"{"$error":{"type":"IoError","message":"m"}}"#),
+            "IoError"
         );
     }
 
     #[test]
-    fn failure_summary_bounds_the_cause() {
+    fn class_checks_and_message_extraction() {
+        assert!(is_class("InvalidValueError: bad", INVALID_VALUE));
+        assert!(!is_class("InvalidValueErrorX: bad", INVALID_VALUE));
         assert_eq!(
-            failure_summary(json!({"$object": "OSError", "attrs": {"errno": 13}})).unwrap(),
-            "operating-system operation failed (OS error 13)"
+            message_of("InstallError: bad port", INSTALL),
+            Some("bad port")
         );
-        assert_eq!(
-            failure_summary(json!({"$object": "OSError", "attrs": {}})).unwrap(),
-            "operating-system operation failed"
-        );
-        assert_eq!(
-            failure_summary(json!("detail")).unwrap(),
-            "operation failed"
-        );
+        assert_eq!(message_of("InvalidValueError: bad", INSTALL), None);
+        assert_eq!(labelled(INSTALL, "bad"), "InstallError: bad");
     }
 }

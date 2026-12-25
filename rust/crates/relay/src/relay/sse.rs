@@ -7,6 +7,7 @@ use super::encoded;
 use super::settings;
 use super::{operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
+use crate::runtime::errors;
 
 const HELD_TYPES: [&str; 2] = ["response.created", "response.in_progress"];
 const TERMINALS: [&str; 4] = [
@@ -97,7 +98,9 @@ fn handler_write(handler: &Value, data: &[u8]) -> Result<(), String> {
 }
 
 fn validation_reason(error: &str) -> String {
-    if error.contains("ResponseValidationError") && error.contains("invalid_responses_event") {
+    if errors::is_class(error, errors::RESPONSE_VALIDATION)
+        && error.contains("invalid_responses_event")
+    {
         "invalid_responses_event".to_string()
     } else {
         "unknown".to_string()
@@ -131,8 +134,12 @@ impl StreamState {
         response: &Value,
     ) -> Result<(), String> {
         if hold && !self.wrote_downstream {
-            require_buffer_budget(self.prelude_bytes + data.len() as i64)
-                .map_err(|_| "ValueError: Pending SSE data exceeds its byte budget".to_string())?;
+            require_buffer_budget(self.prelude_bytes + data.len() as i64).map_err(|_| {
+                errors::labelled(
+                    errors::STREAM_BUFFER_LIMIT,
+                    "Pending SSE data exceeds its byte budget",
+                )
+            })?;
             self.prelude.extend_from_slice(&chunk_frame(data));
             self.prelude_bytes += data.len() as i64;
             return Ok(());
@@ -260,11 +267,11 @@ pub fn read_one_stream(
                 clean_end = bytes.is_empty();
                 bytes
             }
-            Err(error) if error.starts_with(upstream::INCOMPLETE_READ) => {
+            Err(error) if errors::is_class(&error, upstream::INCOMPLETE_RESPONSE) => {
                 state.upstream_detail = "incomplete_read".to_string();
                 Vec::new()
             }
-            Err(error) if error.starts_with(upstream::EXCHANGE_DEADLINE) => {
+            Err(error) if errors::is_class(&error, upstream::EXCHANGE_DEADLINE) => {
                 state.upstream_detail = "timeout".to_string();
                 state.upstream_error = Some(error);
                 state.upstream_detail = "deadline".to_string();
@@ -285,8 +292,10 @@ pub fn read_one_stream(
                     state.terminal_event = None;
                     state.upstream_detail = "buffer_limit".to_string();
                     state.failure_code = "stream_buffer_limit".to_string();
-                    state.upstream_error =
-                        Some("ValueError: Pending SSE data exceeds its byte budget".to_string());
+                    state.upstream_error = Some(errors::labelled(
+                        errors::STREAM_BUFFER_LIMIT,
+                        "Pending SSE data exceeds its byte budget",
+                    ));
                     buffer.clear();
                     limit_hit = true;
                     break;
@@ -328,7 +337,7 @@ pub fn read_one_stream(
                 response,
             );
             if let Err(error) = result {
-                if error.starts_with("ValueError: Pending SSE data") {
+                if errors::is_class(&error, errors::STREAM_BUFFER_LIMIT) {
                     state.terminal_event = None;
                     state.upstream_detail = "buffer_limit".to_string();
                     state.failure_code = "stream_buffer_limit".to_string();

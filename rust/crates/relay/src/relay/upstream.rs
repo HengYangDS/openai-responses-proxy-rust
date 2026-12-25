@@ -9,18 +9,15 @@ use serde_json::{Value, json};
 
 use super::clock;
 use super::encoded;
+use crate::runtime::errors;
 
-pub const EXCHANGE_DEADLINE: &str =
-    "openai_responses_proxy_rust.relay.upstream.ExchangeDeadlineError";
-pub const UPSTREAM_OUTCOME_UNKNOWN: &str =
-    "openai_responses_proxy_rust.relay.upstream.UpstreamOutcomeUnknownError";
-pub const RESPONSE_SIZE: &str = "openai_responses_proxy_rust.relay.upstream.ResponseSizeError";
-pub const READ_TIMEOUT_UNAVAILABLE: &str =
-    "openai_responses_proxy_rust.relay.upstream.ReadTimeoutUnavailableError";
-pub const INCOMPLETE_READ: &str = "http.client.IncompleteRead";
+pub use crate::runtime::errors::{
+    EXCHANGE_DEADLINE, INCOMPLETE_RESPONSE, READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE,
+    UPSTREAM_OUTCOME_UNKNOWN,
+};
 
 pub fn exchange_deadline(message: &str) -> String {
-    format!("{EXCHANGE_DEADLINE}: {message}")
+    errors::labelled(EXCHANGE_DEADLINE, message)
 }
 
 pub fn remaining_until(deadline: f64) -> Result<f64, String> {
@@ -93,7 +90,7 @@ fn resolver() -> &'static Resolver {
 
 fn gaierror(code: i64, text: &str) -> String {
     encoded::error_json(
-        "socket.gaierror",
+        errors::NAME_RESOLUTION,
         &format!("[Errno {code}] {text}"),
         Some(json!([code, text])),
     )
@@ -177,7 +174,10 @@ pub use super::upstream_io::{
 fn lookup_native(host: &str, port: i64) -> Result<Vec<Value>, String> {
     idna_check(host)?;
     if host.contains('\0') {
-        return Err("ValueError: getaddrinfo() host must not contain null characters".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "getaddrinfo() host must not contain null characters",
+        ));
     }
     // Name resolution still runs for an out-of-range port, so keep the lookup pending
     // and report the same address error.
@@ -242,10 +242,16 @@ fn worker() {
 
 fn wait_limits(remaining: f64) -> Result<(), String> {
     if remaining.is_nan() {
-        return Err("ValueError: Invalid value NaN (not a number)".to_string());
+        return Err(errors::labelled(
+            errors::INVALID_VALUE,
+            "Invalid value NaN (not a number)",
+        ));
     }
     if remaining.is_infinite() || (remaining * 1_000_000_000.0).round() > i64::MAX as f64 {
-        return Err("OverflowError: timestamp out of range for C PyTime_t".to_string());
+        return Err(errors::labelled(
+            errors::OUT_OF_RANGE,
+            "timestamp out of range for C PyTime_t",
+        ));
     }
     Ok(())
 }
