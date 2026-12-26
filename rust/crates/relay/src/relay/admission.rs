@@ -94,7 +94,7 @@ pub fn is_loopback_client(address: &str) -> bool {
 }
 
 /// `urllib.parse.urlsplit("//" + host).hostname` (lower-cased), None when it has no hostname.
-fn url_hostname(host: &str) -> Result<Option<String>, ()> {
+fn url_hostname(host: &str) -> Option<String> {
     let url: String = format!("//{host}")
         .chars()
         .filter(|c| !matches!(c, '\t' | '\r' | '\n'))
@@ -103,26 +103,22 @@ fn url_hostname(host: &str) -> Result<Option<String>, ()> {
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let netloc = &rest[..end];
     if netloc.contains('[') {
-        let Some(open) = netloc.find('[') else {
-            return Ok(None);
-        };
-        let Some(close_rel) = netloc[open + 1..].find(']') else {
-            return Err(());
-        };
+        let open = netloc.find('[')?;
+        let close_rel = netloc[open + 1..].find(']')?;
         let close = open + 1 + close_rel;
         if netloc[close + 1..].contains('[') {
-            return Err(());
+            return None;
         }
         let after = &netloc[close + 1..];
         if !after.is_empty() && !after.starts_with(':') {
-            return Err(());
+            return None;
         }
         let hostname = &netloc[open + 1..close];
-        return Ok(Some(hostname.to_lowercase()));
+        return Some(hostname.to_lowercase());
     }
     let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, tail)| tail);
     let hostname = hostinfo.split(':').next().unwrap_or("");
-    Ok(Some(hostname.to_lowercase()))
+    Some(hostname.to_lowercase())
 }
 
 pub fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
@@ -137,10 +133,10 @@ pub fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
     let host =
         encoded::dict_get_opt(headers, "Host")?.unwrap_or_else(|| Value::String(String::new()));
     let host_text = encoded::str_text(&host).unwrap_or_else(|| display_scalar(&host));
-    Ok(url_hostname(&host_text)
-        .ok()
-        .flatten()
-        .is_some_and(|hostname| LOOPBACK_HOSTS.contains(&hostname.as_str())))
+    Ok(
+        url_hostname(&host_text)
+            .is_some_and(|hostname| LOOPBACK_HOSTS.contains(&hostname.as_str())),
+    )
 }
 
 /// `str(value)` for the few scalar shapes an f-string can carry.

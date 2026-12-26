@@ -104,7 +104,7 @@ fn decode_marker_string(key: &str, inner: &Value) -> Option<String> {
     }
 }
 
-fn encode_canonical_object(o: &Map<String, Value>, out: &mut String) -> Result<(), ()> {
+fn encode_canonical_object(o: &Map<String, Value>, out: &mut String) -> Option<()> {
     let mut keys: Vec<&String> = o.keys().collect();
     keys.sort();
     out.push('{');
@@ -117,21 +117,21 @@ fn encode_canonical_object(o: &Map<String, Value>, out: &mut String) -> Result<(
         encode_canonical(&o[*key], out)?;
     }
     out.push('}');
-    Ok(())
+    Some(())
 }
 
-fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
+fn encode_canonical(value: &Value, out: &mut String) -> Option<()> {
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
         Value::Number(n) => {
             if n.is_f64() {
-                out.push_str(&float_repr(n.as_f64().ok_or(())?));
+                out.push_str(&float_repr(n.as_f64()?));
             } else if let Some(i) = n.as_i64() {
                 out.push_str(&i.to_string());
             } else {
-                out.push_str(&n.as_u64().ok_or(())?.to_string());
+                out.push_str(&n.as_u64()?.to_string());
             }
         }
         Value::String(text) => encode_json_string(text, out),
@@ -149,37 +149,37 @@ fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
             if let Some((key, inner)) = marker(o) {
                 match key {
                     "$int" => {
-                        out.push_str(inner.as_str().ok_or(())?);
-                        return Ok(());
+                        out.push_str(inner.as_str()?);
+                        return Some(());
                     }
                     "$num" | "$float" => {
-                        let text = inner.as_str().ok_or(())?;
+                        let text = inner.as_str()?;
                         if key == "$num" && text == "-0" {
                             out.push_str("-0.0");
                         } else {
-                            let number = text.parse::<f64>().map_err(|_| ())?;
+                            let number = text.parse::<f64>().ok()?;
                             out.push_str(&float_repr(number));
                         }
-                        return Ok(());
+                        return Some(());
                     }
                     "$utf16" | "$codepoints" => {
-                        let text = decode_marker_string(key, inner).ok_or(())?;
+                        let text = decode_marker_string(key, inner)?;
                         encode_json_string(&text, out);
-                        return Ok(());
+                        return Some(());
                     }
                     "$object" => {
                         let Value::Object(inner) = inner else {
-                            return Err(());
+                            return None;
                         };
                         return encode_canonical_object(inner, out);
                     }
-                    _ => return Err(()),
+                    _ => return None,
                 }
             }
             encode_canonical_object(o, out)?;
         }
     }
-    Ok(())
+    Some(())
 }
 
 pub fn canonical_json(value: Value) -> errors::Result<Vec<u8>> {
@@ -190,7 +190,7 @@ pub fn canonical_json(value: Value) -> errors::Result<Vec<u8>> {
     }
     let mut out = String::new();
     encode_canonical(&value, &mut out)
-        .map_err(|()| payload_digest_error("canonical JSON is not valid UTF-8"))?;
+        .ok_or_else(|| payload_digest_error("canonical JSON is not valid UTF-8"))?;
     out.push('\n');
     Ok(out.into_bytes())
 }

@@ -45,7 +45,7 @@ impl Throttle {
 }
 
 /// `urlsplit(value).path` for the subset the log path sanitizer reads.
-fn urlsplit_path(value: &str) -> Result<String, ()> {
+fn urlsplit_path(value: &str) -> Option<String> {
     let cleaned: String = value
         .chars()
         .filter(|c| !matches!(c, '\t' | '\r' | '\n'))
@@ -72,16 +72,16 @@ fn urlsplit_path(value: &str) -> Result<String, ()> {
             && (!netloc.contains(']')
                 || netloc.split_once(']').is_some_and(|(_, t)| t.contains('[')))
         {
-            return Err(());
+            return None;
         }
         rest = &after[end..];
     }
     let end = rest.find(['?', '#']).unwrap_or(rest.len());
-    Ok(rest[..end].to_string())
+    Some(rest[..end].to_string())
 }
 
 pub fn safe_request_path(value: &str) -> String {
-    let Ok(path) = urlsplit_path(value) else {
+    let Some(path) = urlsplit_path(value) else {
         return "/invalid-path".to_string();
     };
     if !path.starts_with('/') {
