@@ -2,7 +2,7 @@
 
 ## Context
 
-`responses_exchange::build_exchange` assembles the `Exchange` attribute map from `handler`, `method`, `request_id`, `body`, `target`, `headers`, `input_dependencies` and `prompt_cache_key_removed`. Clippy flags the eight parameters; the function carries the workspace's only remaining `#[expect(clippy::too_many_arguments, ...)]`. There is exactly one caller, `relay::responses::responses_request`, which builds all eight values locally before the call.
+`responses_exchange::build_exchange` assembles the `Exchange` attribute map from `handler`, `method`, `request_id`, `body`, `target`, `headers`, `input_dependencies` and `prompt_cache_key_removed`. Clippy flags the eight parameters; the function carries the workspace's only remaining `#[expect(clippy::too_many_arguments, ...)]`. There is exactly one caller, `relay::responses::relay`, which builds all eight values locally before the call.
 
 ## Goals / Non-Goals
 
@@ -10,7 +10,7 @@
 
 - Remove the lint suppression by making the request shape a named struct rather than an anonymous parameter list.
 - Keep the produced `Exchange` JSON byte-identical: same attributes, same insertion order, same values.
-- Make the call site read by field name so the two booleans and the dependency value are self-describing.
+- Make the call site read by field name so the dependency value and `prompt_cache_key_removed` flag are self-describing.
 
 **Non-Goals:**
 
@@ -25,5 +25,5 @@
 
 ## Risks / Trade-offs
 
-- The struct is crate-internal; no public signature changes.
+- The struct is visible only inside the `relay` module tree (`pub(super)`); no public signature changes.
 - Field order in the struct does not affect JSON output because the attribute map insertion order stays explicit in `build_exchange`.

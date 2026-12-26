@@ -2,7 +2,7 @@
 
 ## Why
 
-`responses_exchange::build_exchange` takes eight positional arguments and silences `clippy::too_many_arguments` with `#[expect(...)]`. Its only caller passes six values by position and two booleans/values whose meaning is only clear at the definition. After the earlier cleanup this is the workspace's last lint suppression.
+`responses_exchange::build_exchange` takes eight positional arguments and silences `clippy::too_many_arguments` with `#[expect(...)]`. Its only caller passes all eight values by position, including a `Value` and a `bool` whose meaning is only clear at the definition. After the earlier cleanup this is the workspace's last lint suppression.
 
 ## What Changes
 
