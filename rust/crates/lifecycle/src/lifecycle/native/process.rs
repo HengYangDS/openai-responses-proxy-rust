@@ -1,5 +1,6 @@
 //! Process inspection and bounded termination for native runtime generations.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -12,29 +13,29 @@ pub struct ProcessRow {
     pub command: String,
 }
 
-fn ps_tool() -> Result<std::path::PathBuf, String> {
+fn ps_tool() -> errors::Result<std::path::PathBuf> {
     system_tools::posix_tool("ps")
-        .ok_or_else(|| "native process inspection tool is unavailable: ps".to_string())
+        .ok_or_else(|| errors::plain("native process inspection tool is unavailable: ps"))
 }
 
-fn kill_tool() -> Result<std::path::PathBuf, String> {
+fn kill_tool() -> errors::Result<std::path::PathBuf> {
     system_tools::posix_tool("kill")
-        .ok_or_else(|| "native process signal tool is unavailable: kill".to_string())
+        .ok_or_else(|| errors::plain("native process signal tool is unavailable: kill"))
 }
 
-pub fn current_uid() -> Result<String, String> {
+pub fn current_uid() -> errors::Result<String> {
     let id = system_tools::posix_tool("id")
-        .ok_or_else(|| "native user identity tool is unavailable: id".to_string())?;
+        .ok_or_else(|| errors::plain("native user identity tool is unavailable: id"))?;
     let output = system_tools::run_text(&id, &["-u"], "native user identity lookup")?;
     system_tools::require_success(&output, "native user identity lookup")?;
     let text = output.stdout_text().trim().to_string();
     if text.is_empty() || !text.chars().all(|character| character.is_ascii_digit()) {
-        return Err("native user identity is unavailable".to_string());
+        return Err(errors::plain("native user identity is unavailable"));
     }
     Ok(text)
 }
 
-pub fn processes() -> Result<Vec<ProcessRow>, String> {
+pub fn processes() -> errors::Result<Vec<ProcessRow>> {
     let ps = ps_tool()?;
     let output = system_tools::run_text(
         &ps,
@@ -42,7 +43,7 @@ pub fn processes() -> Result<Vec<ProcessRow>, String> {
         "native process inspection",
     )?;
     if output.code != 0 {
-        return Err("native process inspection failed".to_string());
+        return Err(errors::plain("native process inspection failed"));
     }
     let mut rows = Vec::new();
     for line in output.stdout_text().lines() {
@@ -90,7 +91,7 @@ fn row_matches(row: &ProcessRow, uid: &str, executable: &str, roles: &[&str]) ->
 }
 
 /// Return the current user's process ids whose arguments name this executable and one role.
-pub fn pids_for(executable: &str, roles: &[&str]) -> Result<Vec<i64>, String> {
+pub fn pids_for(executable: &str, roles: &[&str]) -> errors::Result<Vec<i64>> {
     let uid = current_uid()?;
     let mut pids: Vec<i64> = processes()?
         .into_iter()
@@ -111,14 +112,14 @@ pub fn describe(pid: i64) -> String {
 }
 
 /// Prove one process id is the current user's process for this executable and role.
-pub fn pid_matches(pid: i64, executable: &str, roles: &[&str]) -> Result<bool, String> {
+pub fn pid_matches(pid: i64, executable: &str, roles: &[&str]) -> errors::Result<bool> {
     let uid = current_uid()?;
     Ok(processes()?
         .into_iter()
         .any(|row| row.pid == pid && row_matches(&row, &uid, executable, roles)))
 }
 
-fn signal(argument: &str, pids: &[i64], executable: &str, roles: &[&str]) -> Result<(), String> {
+fn signal(argument: &str, pids: &[i64], executable: &str, roles: &[&str]) -> errors::Result<()> {
     let kill = kill_tool()?;
     for pid in pids {
         if !pid_matches(*pid, executable, roles)? {
@@ -132,7 +133,7 @@ fn signal(argument: &str, pids: &[i64], executable: &str, roles: &[&str]) -> Res
             "native process termination",
         )?;
         if output.code != 0 && pid_matches(*pid, executable, roles)? {
-            return Err("native process termination failed".to_string());
+            return Err(errors::plain("native process termination failed"));
         }
     }
     Ok(())
@@ -144,7 +145,7 @@ pub fn terminate(
     executable: &str,
     roles: &[&str],
     timeout: Duration,
-) -> Result<usize, String> {
+) -> errors::Result<usize> {
     let owned = |pid: i64| pid_matches(pid, executable, roles).unwrap_or(false);
     let pids: Vec<i64> = pids.iter().copied().filter(|pid| owned(*pid)).collect();
     if pids.is_empty() {
@@ -166,7 +167,7 @@ pub fn terminate(
             std::thread::sleep(Duration::from_millis(100));
         }
         if remaining.iter().any(|pid| owned(*pid)) {
-            return Err("native runtime process did not exit".to_string());
+            return Err(errors::plain("native runtime process did not exit"));
         }
     }
     Ok(pids.len())
@@ -177,7 +178,7 @@ pub fn terminate_runtime(
     executable: &Path,
     roles: &[&str],
     timeout: Duration,
-) -> Result<usize, String> {
+) -> errors::Result<usize> {
     let executable = executable.to_string_lossy().into_owned();
     let pids = pids_for(&executable, roles)?;
     terminate(&pids, &executable, roles, timeout)

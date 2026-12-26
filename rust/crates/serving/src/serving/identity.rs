@@ -97,7 +97,7 @@ fn number_eq(a: &serde_json::Number, b: &serde_json::Number) -> bool {
     }
 }
 
-fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
+fn dict_get(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     let Some(map) = digest::object_view(value) else {
         return Err(errors::labelled(
             errors::MISSING_ATTRIBUTE,
@@ -110,7 +110,7 @@ fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
     Ok(map.get(key).cloned())
 }
 
-pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> Result<bool, String> {
+pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> errors::Result<bool> {
     for (runtime_field, expected_field) in RUNTIME_PAYLOAD_FIELDS {
         let actual = dict_get(runtime, runtime_field)?.unwrap_or(Value::Null);
         let wanted = dict_get(expected, expected_field)?.unwrap_or(Value::Null);
@@ -132,7 +132,7 @@ pub fn is_payload_generation_name(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_payload_generation_name_text(text))
 }
 
-pub fn require_payload_generation_name(value: &Value) -> Result<String, String> {
+pub fn require_payload_generation_name(value: &Value) -> errors::Result<String> {
     if is_payload_generation_name(value)
         && let Value::String(text) = value
     {
@@ -146,7 +146,7 @@ pub fn require_payload_generation_name(value: &Value) -> Result<String, String> 
 
 type Manifest = Map<String, Value>;
 
-fn read_manifest(path: &Path) -> Result<Manifest, String> {
+fn read_manifest(path: &Path) -> errors::Result<Manifest> {
     let bytes = std::fs::read(path).map_err(|error| digest::io_error_json(&error, path))?;
     let text = String::from_utf8(bytes)
         .map_err(|_| errors::labelled(errors::ENCODING, "payload manifest is not valid UTF-8"))?;
@@ -161,7 +161,7 @@ fn read_manifest(path: &Path) -> Result<Manifest, String> {
     }
 }
 
-fn digest_mapping(manifest: &Manifest, field: &str) -> Result<Vec<(String, String)>, String> {
+fn digest_mapping(manifest: &Manifest, field: &str) -> errors::Result<Vec<(String, String)>> {
     let invalid = || {
         errors::labelled(
             errors::INVALID_VALUE,
@@ -181,7 +181,7 @@ fn digest_mapping(manifest: &Manifest, field: &str) -> Result<Vec<(String, Strin
     Ok(entries)
 }
 
-fn verify_runtime_files(root: &Path, expected: &[(String, String)]) -> Result<String, String> {
+fn verify_runtime_files(root: &Path, expected: &[(String, String)]) -> errors::Result<String> {
     let has_executable = expected
         .iter()
         .any(|(path, _)| *path == inventory::executable());
@@ -212,7 +212,7 @@ fn identity(
     manifest: &Manifest,
     aggregate: &str,
     require_receipt_file: bool,
-) -> Result<LoadedPayloadIdentity, String> {
+) -> errors::Result<LoadedPayloadIdentity> {
     let mismatch = || {
         errors::labelled(
             errors::INVALID_VALUE,
@@ -256,7 +256,7 @@ fn identity(
     })
 }
 
-fn runtime_root(executable: &Path) -> Result<PathBuf, String> {
+fn runtime_root(executable: &Path) -> errors::Result<PathBuf> {
     let resolved = executable
         .canonicalize()
         .map_err(|error| digest::io_error_json(&error, executable))?;
@@ -283,7 +283,7 @@ pub fn freeze_loaded_payload(executable: &Path) -> Option<LoadedPayloadIdentity>
     identity(&root, &manifest, &aggregate, false).ok()
 }
 
-fn serving_files(manifest: &Manifest) -> Result<Vec<(String, String)>, String> {
+fn serving_files(manifest: &Manifest) -> errors::Result<Vec<(String, String)>> {
     let schema = manifest
         .get("schema_version")
         .cloned()
@@ -317,7 +317,7 @@ pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     identity(&root, &manifest, &aggregate, true).ok()
 }
 
-pub fn read_payload_selection(selector: &Path) -> Result<PayloadSelection, String> {
+pub fn read_payload_selection(selector: &Path) -> errors::Result<PayloadSelection> {
     let invalid = || {
         errors::labelled(
             errors::INVALID_VALUE,

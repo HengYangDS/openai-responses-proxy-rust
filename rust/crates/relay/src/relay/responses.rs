@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use serde_json::{Map, Value, json};
 
 use super::addressing;
-use super::downstream::{self, error_label};
+use super::downstream;
 use super::exchange;
 use super::operational_log::{self, Throttle};
 use super::responses_exchange::{build_exchange, relay_catalog, write_deadline_begin};
@@ -23,7 +23,7 @@ fn cooldown_active(
     handler: &Value,
     request_id: i64,
     target: &addressing::Target,
-) -> Result<bool, String> {
+) -> errors::Result<bool> {
     let remaining = cooldown::remaining(&cooldown::unavailable_key(&target.origin), None);
     if encoded::as_float(&remaining).unwrap_or(0.0) > 0.0 {
         let seconds = ((encoded::as_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
@@ -83,12 +83,12 @@ fn cooldown_active(
     Ok(true)
 }
 
-pub(super) fn handler_path(handler: &Value) -> Result<String, String> {
+pub(super) fn handler_path(handler: &Value) -> errors::Result<String> {
     let path = encoded::get_attr(handler, "path")?;
     Ok(encoded::str_text(&path).unwrap_or_default())
 }
 
-fn send_refusal(handler: &Value, status: i64, code: &str, message: &str) -> Result<(), String> {
+fn send_refusal(handler: &Value, status: i64, code: &str, message: &str) -> errors::Result<()> {
     telemetry::record_counter(code, 1);
     let payload = replay_response::error_payload(
         message.to_string(),
@@ -106,7 +106,7 @@ fn refuse_route(
     code: &str,
     message: &str,
     detail: &str,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     telemetry::record_failure(code);
     send_refusal(handler, 404, code, message)?;
     let path = handler_path(handler)?;
@@ -117,7 +117,7 @@ fn refuse_route(
     Ok(())
 }
 
-fn refuse_non_local(handler: &Value, request_id: i64) -> Result<(), String> {
+fn refuse_non_local(handler: &Value, request_id: i64) -> errors::Result<()> {
     let code = "local_client_required";
     let refused = refusal_throttle().admit();
     send_refusal(
@@ -136,7 +136,7 @@ fn refuse_non_local(handler: &Value, request_id: i64) -> Result<(), String> {
     Ok(())
 }
 
-fn request_headers(handler: &Value) -> Result<Value, String> {
+fn request_headers(handler: &Value) -> errors::Result<Value> {
     let headers = encoded::get_attr(handler, "headers")?;
     let fields = downstream::end_to_end_fields(&headers)?;
     let mut map = Map::new();
@@ -152,7 +152,7 @@ fn request_headers(handler: &Value) -> Result<Value, String> {
     Ok(Value::Object(map))
 }
 
-fn message_get_all(headers: &Value, _name: &str) -> Result<Vec<Value>, String> {
+fn message_get_all(headers: &Value, _name: &str) -> errors::Result<Vec<Value>> {
     Err(encoded::attr_error(headers, "get_all"))
 }
 
@@ -160,7 +160,7 @@ fn request_header_values(
     handler: &Value,
     headers: &Value,
     name: &str,
-) -> Result<Vec<Value>, String> {
+) -> errors::Result<Vec<Value>> {
     if let Some(transport) = super::transport::handler_transport(handler) {
         return Ok(transport
             .header_values(name)
@@ -171,7 +171,7 @@ fn request_header_values(
     message_get_all(headers, name)
 }
 
-fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), String> {
+fn read_responses_body(handler: &Value) -> errors::Result<(Option<Vec<u8>>, String)> {
     let headers = encoded::get_attr(handler, "headers")?;
     if !request_header_values(handler, &headers, "Transfer-Encoding")?.is_empty() {
         return Ok((None, "unsupported_transfer_encoding".to_string()));
@@ -218,7 +218,7 @@ fn read_responses_body(handler: &Value) -> Result<(Option<Vec<u8>>, String), Str
 }
 
 /// `relay(handler, method)`: relay one data request from a native local client.
-pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
+pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
     let request_id = admission::next_request_id();
     let client_address = encoded::get_attr(handler, "client_address")?;
     let first = match &client_address {
@@ -366,7 +366,7 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
         "responses_admitted",
         &format!("active={active} "),
     )?;
-    let outcome = (|| -> Result<(), String> {
+    let outcome = (|| -> errors::Result<()> {
         write_deadline_begin(handler)?;
         let Some(response) = exchange::open_upstream(exchange_value.clone())? else {
             return Ok(());
@@ -383,18 +383,18 @@ pub fn relay(handler: &mut Value, method: &str) -> Result<(), String> {
     })();
     let result = match outcome {
         Ok(()) => Ok(()),
-        Err(error) if errors::is_class(&error, downstream::DOWNSTREAM_DEADLINE) => {
+        Err(error) if error.is_class(downstream::DOWNSTREAM_DEADLINE) => {
             let _ = downstream::set_handler_close(&mut exchange_value);
             exchange::exchange_log(&exchange_value, "downstream_write_deadline", "")
         }
-        Err(error) if errors::is_class(&error, errors::CLIENT_CLOSED) => {
+        Err(error) if error.is_class(errors::CLIENT_CLOSED) => {
             downstream::client_closed(&mut exchange_value)
         }
         Err(error) => {
             let _ = exchange::exchange_log(
                 &exchange_value,
                 "responses_handler_exception",
-                &format!("exception={} ", error_label(&error)),
+                &format!("exception={} ", error.class()),
             );
             Err(error)
         }

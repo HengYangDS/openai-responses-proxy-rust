@@ -32,7 +32,7 @@ impl ResilientProxyServer {
         address: (String, i64),
         bindings: Bindings,
         bind_and_activate: bool,
-    ) -> Result<Self, String> {
+    ) -> errors::Result<Self> {
         let _ = bind_and_activate;
         let port = u16::try_from(address.1)
             .map_err(|_| errors::labelled(errors::OUT_OF_RANGE, "port must be 0-65535"))?;
@@ -41,7 +41,7 @@ impl ResilientProxyServer {
         Self::build(listener, bindings)
     }
 
-    fn build(listener: TcpListener, bindings: Bindings) -> Result<Self, String> {
+    fn build(listener: TcpListener, bindings: Bindings) -> errors::Result<Self> {
         listener.local_addr().map_err(|error| error.to_string())?;
         let _ = listener.set_nonblocking(true);
         Ok(Self {
@@ -107,7 +107,7 @@ impl Handler {
         server: Arc<ResilientProxyServer>,
         stream: TcpStream,
         address: SocketAddr,
-    ) -> Result<Self, String> {
+    ) -> errors::Result<Self> {
         let reader_stream = stream.try_clone().map_err(|error| error.to_string())?;
         let server_version = server.bindings.server_version.clone();
         let io = Arc::new(Mutex::new(ConnectionIo::new(
@@ -134,7 +134,7 @@ impl Handler {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn read_request_line(&mut self) -> Result<Vec<u8>, String> {
+    fn read_request_line(&mut self) -> errors::Result<Vec<u8>> {
         let mut line = Vec::new();
         let read = self.lock_io().read_line(&mut line);
         match read {
@@ -146,13 +146,13 @@ impl Handler {
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) =>
             {
-                Err("timeout".to_string())
+                Err(errors::plain("timeout"))
             }
-            Err(_) => Err("client_closed".to_string()),
+            Err(_) => Err(errors::plain("client_closed")),
         }
     }
 
-    fn parse_request(&mut self) -> Result<bool, String> {
+    fn parse_request(&mut self) -> errors::Result<bool> {
         self.headers.clear();
         self.raw_requestline.clear();
         self.lock_io().header_entries.clear();
@@ -300,7 +300,7 @@ impl Handler {
         let _ = self.lock_io().end_headers();
     }
 
-    pub fn write_body(&mut self, data: &[u8]) -> Result<(), String> {
+    pub fn write_body(&mut self, data: &[u8]) -> errors::Result<()> {
         self.lock_io().write(data)
     }
 

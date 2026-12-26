@@ -116,7 +116,7 @@ fn is_tagged_dict(value: &Value) -> bool {
     }
 }
 
-pub fn is_json_object(value: Value) -> Result<Value, String> {
+pub fn is_json_object(value: Value) -> errors::Result<Value> {
     Ok(Value::Bool(is_tagged_dict(&value) && is_json_value(&value)))
 }
 
@@ -217,7 +217,7 @@ fn frozen_repr(value: &Value) -> String {
     }
 }
 
-pub fn freeze_object(value: Value) -> Result<Value, String> {
+pub fn freeze_object(value: Value) -> errors::Result<Value> {
     if !(is_tagged_dict(&value) && is_json_value(&value)) {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
@@ -250,7 +250,7 @@ fn thaw(value: &Value) -> Value {
     }
 }
 
-pub fn thaw_value(value: Value) -> Result<Value, String> {
+pub fn thaw_value(value: Value) -> errors::Result<Value> {
     Ok(thaw(&value))
 }
 

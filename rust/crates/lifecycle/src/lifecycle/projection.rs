@@ -22,7 +22,7 @@ pub fn payload_manifest_path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(inventory::MANIFEST_FILENAME)
 }
 
-pub fn manifest_serving_payload_sha256(file_digests: &Value) -> Result<String, String> {
+pub fn manifest_serving_payload_sha256(file_digests: &Value) -> errors::Result<String> {
     match serving_payload_sha256(file_digests) {
         Ok(value) => Ok(value),
         Err(ProjectionError::Install(message)) => Err(encoded::install_error(message)),
@@ -32,14 +32,14 @@ pub fn manifest_serving_payload_sha256(file_digests: &Value) -> Result<String, S
 
 enum ProjectionError {
     Install(String),
-    Other(String),
+    Other(errors::ProductError),
 }
 
 fn serving_payload_sha256(file_digests: &Value) -> Result<String, ProjectionError> {
     match inventory::validated_serving_payload_sha256(file_digests.clone()) {
         Ok(value) => Ok(value),
         Err(error) => {
-            if let Some(message) = errors::message_of(&error, errors::PAYLOAD_DIGEST) {
+            if let Some(message) = error.message_of(errors::PAYLOAD_DIGEST) {
                 Err(ProjectionError::Install(message.to_string()))
             } else {
                 Err(ProjectionError::Other(error))
@@ -48,7 +48,7 @@ fn serving_payload_sha256(file_digests: &Value) -> Result<String, ProjectionErro
     }
 }
 
-fn dict_copy(value: &Value) -> Result<Map<String, Value>, String> {
+fn dict_copy(value: &Value) -> errors::Result<Map<String, Value>> {
     if let Some(map) = encoded::dict_view(value) {
         return Ok(map.clone());
     }
@@ -115,7 +115,7 @@ pub fn manifest_for_digests(
     version: &str,
     file_digests: &Value,
     receipt_sha256: &str,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let serving_files = dict_copy(file_digests)?;
     let serving_value = Value::Object(serving_files.clone());
     let aggregate = match serving_payload_sha256(&serving_value) {
@@ -236,14 +236,14 @@ fn dump_value(value: &Value, indent: usize, out: &mut String) {
     }
 }
 
-pub fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>, String> {
+pub fn manifest_bytes(manifest: &Value) -> errors::Result<Vec<u8>> {
     let mut out = String::new();
     dump_value(manifest, 0, &mut out);
     out.push('\n');
     Ok(out.into_bytes())
 }
 
-pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
+pub fn verify_payload_manifest(ctx: &RuntimeContext) -> errors::Result<Value> {
     let manifest_path = payload_manifest_path(ctx);
     let content = match std::fs::read_to_string(encoded::fs_path(&manifest_path)) {
         Ok(value) => value,
@@ -294,7 +294,10 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     let declared = match owned_files::declared_files(&manifest) {
         Ok(value) => value,
         Err(error) => {
-            let message = errors::message_of(&error, errors::INSTALL).unwrap_or(&error);
+            let message = error
+                .message_of(errors::INSTALL)
+                .map(str::to_string)
+                .unwrap_or_else(|| error.to_string());
             return Ok(json!({"$tuple": [false, message]}));
         }
     };
@@ -359,7 +362,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
             return Ok(json!({"$tuple": [false, message]}));
         }
         Err(ProjectionError::Other(message)) => {
-            return Ok(json!({"$tuple": [false, message]}));
+            return Ok(json!({"$tuple": [false, message.to_string()]}));
         }
     };
     if !encoded::value_eq(&aggregate, &Value::String(actual_aggregate)) {
@@ -397,7 +400,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> Result<Value, String> {
     ]}))
 }
 
-pub fn owned_payload_files(ctx: &RuntimeContext) -> Result<Value, String> {
+pub fn owned_payload_files(ctx: &RuntimeContext) -> errors::Result<Value> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);
     let manifest_path = payload_manifest_path(ctx);

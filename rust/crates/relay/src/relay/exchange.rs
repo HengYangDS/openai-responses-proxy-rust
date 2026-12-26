@@ -18,20 +18,20 @@ pub fn bool_text(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
-pub(super) fn attr(exchange: &Value, name: &str) -> Result<Value, String> {
+pub(super) fn attr(exchange: &Value, name: &str) -> errors::Result<Value> {
     encoded::get_attr(exchange, name)
 }
 
-pub(super) fn set(exchange: &mut Value, name: &str, value: Value) -> Result<(), String> {
+pub(super) fn set(exchange: &mut Value, name: &str, value: Value) -> errors::Result<()> {
     encoded::set_attr(exchange, name, value)
 }
 
-fn attr_text(exchange: &Value, name: &str) -> Result<String, String> {
+fn attr_text(exchange: &Value, name: &str) -> errors::Result<String> {
     let value = attr(exchange, name)?;
     encoded::str_text(&value).ok_or_else(|| encoded::attr_error(&value, "encode"))
 }
 
-pub(super) fn attr_f64(exchange: &Value, name: &str) -> Result<f64, String> {
+pub(super) fn attr_f64(exchange: &Value, name: &str) -> errors::Result<f64> {
     let value = attr(exchange, name)?;
     encoded::as_float(&value).ok_or_else(|| {
         errors::labelled(
@@ -44,11 +44,11 @@ pub(super) fn attr_f64(exchange: &Value, name: &str) -> Result<f64, String> {
     })
 }
 
-pub(super) fn attr_truthy(exchange: &Value, name: &str) -> Result<bool, String> {
+pub(super) fn attr_truthy(exchange: &Value, name: &str) -> errors::Result<bool> {
     Ok(encoded::truthy(&attr(exchange, name)?))
 }
 
-pub(super) fn decode_bytes(value: &Value) -> Result<Vec<u8>, String> {
+pub(super) fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
     if let Value::Object(map) = value
         && map.len() == 1
         && let Some(Value::Array(items)) = map.get("$bytes")
@@ -72,7 +72,7 @@ pub(super) fn bytes_value(bytes: &[u8]) -> Value {
     json!({"$bytes": bytes})
 }
 
-pub(super) fn attr_bytes(exchange: &Value, name: &str) -> Result<Vec<u8>, String> {
+pub(super) fn attr_bytes(exchange: &Value, name: &str) -> errors::Result<Vec<u8>> {
     decode_bytes(&attr(exchange, name)?)
 }
 
@@ -92,7 +92,7 @@ pub(super) fn tuple_pair(value: &Value) -> (Option<Vec<u8>>, Option<Value>) {
     (body, metrics)
 }
 
-pub(super) fn dict_int(map: &Value, key: &str) -> Result<i64, String> {
+pub(super) fn dict_int(map: &Value, key: &str) -> errors::Result<i64> {
     let found = encoded::dict_get_opt(map, key)?;
     match found.and_then(|v| encoded::as_int(&v)) {
         Some(value) => Ok(value as i64),
@@ -100,7 +100,7 @@ pub(super) fn dict_int(map: &Value, key: &str) -> Result<i64, String> {
     }
 }
 
-pub(super) fn dict_bool(map: &Value, key: &str, default: bool) -> Result<bool, String> {
+pub(super) fn dict_bool(map: &Value, key: &str, default: bool) -> errors::Result<bool> {
     match encoded::dict_get_opt(map, key)? {
         Some(value) => Ok(encoded::truthy(&value)),
         None => Ok(default),
@@ -116,18 +116,16 @@ pub(super) fn backoff(index: i64) -> f64 {
     BACKOFFS[index.clamp(0, len - 1) as usize]
 }
 
-pub fn get_attr(exchange: &Value, name: &str) -> Result<Value, String> {
+pub fn get_attr(exchange: &Value, name: &str) -> errors::Result<Value> {
     attr(exchange, name)
 }
-
-pub(super) use super::downstream::error_label;
 
 /// `Exchange.upstream()`: open one attempt within the exchange deadline.
 pub fn exchange_upstream(
     exchange: &Value,
     body: Option<&[u8]>,
     deadline: Option<f64>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let own_deadline = attr_f64(exchange, "deadline")?;
     let deadline = match deadline {
         None => own_deadline,
@@ -171,7 +169,7 @@ pub fn exchange_upstream(
 }
 
 /// Request construction order of `urllib.request.Request(url, data, method, headers)`.
-fn validate_request(url: &str, headers: &Value) -> Result<(), String> {
+fn validate_request(url: &str, headers: &Value) -> errors::Result<()> {
     let base = url.split('#').next().unwrap_or(url);
     let _scheme = request_scheme_text(base, url)?;
     let _items = encoded::dict_items(headers)?;
@@ -184,7 +182,7 @@ fn validate_request(url: &str, headers: &Value) -> Result<(), String> {
     Ok(())
 }
 
-pub fn request_scheme_text(base: &str, full: &str) -> Result<String, String> {
+pub fn request_scheme_text(base: &str, full: &str) -> errors::Result<String> {
     match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => {
             Ok(base[..colon].to_lowercase())
@@ -197,7 +195,7 @@ pub fn request_scheme_text(base: &str, full: &str) -> Result<String, String> {
 }
 
 /// `urllib.parse.urlparse(url)` host extraction with its IPv6 bracket validation.
-fn unparse_host(url: &str) -> Result<Option<String>, String> {
+fn unparse_host(url: &str) -> errors::Result<Option<String>> {
     let base = url.split('#').next().unwrap_or(url);
     let Some(colon) = base.find(':') else {
         return Ok(None);
@@ -261,7 +259,7 @@ pub fn repr_text(text: &str) -> String {
 }
 
 /// `Exchange.pause(delay)`: wait for recovery only when a retry still fits.
-pub fn exchange_pause(exchange: &Value, delay: f64) -> Result<(), String> {
+pub fn exchange_pause(exchange: &Value, delay: f64) -> errors::Result<()> {
     let deadline = attr_f64(exchange, "deadline")?;
     if clock::monotonic() + delay >= deadline {
         return Err(upstream::exchange_deadline(
@@ -284,7 +282,7 @@ pub fn exchange_pause(exchange: &Value, delay: f64) -> Result<(), String> {
 }
 
 /// `Exchange.log(event, detail)`.
-pub fn exchange_log(exchange: &Value, event: &str, detail: &str) -> Result<(), String> {
+pub fn exchange_log(exchange: &Value, event: &str, detail: &str) -> errors::Result<()> {
     let handler = attr(exchange, "handler")?;
     let path_value = encoded::get_attr(&handler, "path")?;
     let path = match encoded::str_text(&path_value) {
@@ -317,7 +315,7 @@ pub fn open_readonly(
     method: &str,
     headers: &Value,
     deadline: f64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let timeout = deadline - clock::monotonic();
     if timeout <= 0.0 {
         return Err(upstream::exchange_deadline(
@@ -329,7 +327,7 @@ pub fn open_readonly(
     let response = match opened {
         Ok(response) => response,
         Err(error) if is_http_error(&error) => {
-            upstream::http_error_response(&error).unwrap_or(Value::String(error))
+            upstream::http_error_response(&error).unwrap_or(Value::String(error.to_string()))
         }
         Err(error) => return Err(error),
     };

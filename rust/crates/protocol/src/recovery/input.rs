@@ -294,7 +294,7 @@ pub fn build_recovery(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<InputRecovery, String> {
+) -> errors::Result<InputRecovery> {
     let unchanged = InputRecovery {
         recovery: None,
         metrics: None,

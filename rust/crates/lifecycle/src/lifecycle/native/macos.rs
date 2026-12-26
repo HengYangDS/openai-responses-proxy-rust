@@ -14,12 +14,12 @@ const SESSION_TYPES: [&str; 2] = ["Aqua", "Background"];
 #[derive(Debug)]
 pub struct LaunchdAdapter;
 
-fn failed(message: impl Into<String>) -> ServiceError {
-    ServiceError::Failed(message.into())
+fn failed(message: impl ToString) -> ServiceError {
+    ServiceError::Failed(message.to_string())
 }
 
-fn unavailable(message: impl Into<String>) -> ServiceError {
-    ServiceError::Unavailable(message.into())
+fn unavailable(message: impl ToString) -> ServiceError {
+    ServiceError::Unavailable(message.to_string())
 }
 
 fn tool(name: &str) -> Result<PathBuf, ServiceError> {

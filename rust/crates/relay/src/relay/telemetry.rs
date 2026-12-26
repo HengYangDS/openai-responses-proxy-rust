@@ -189,7 +189,7 @@ pub fn status(
     admission: &Value,
     runtime_identity: &Value,
     resolver: &Value,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let (uptime, counters, upstream, last_failure) = {
         let mut guard = metrics();
         let Some(metrics) = guard.as_mut() else {
@@ -292,7 +292,7 @@ fn sequence_items(value: &Value) -> Option<Vec<Value>> {
     iterable_items(value)
 }
 
-fn dict_entries_from(value: &Value) -> Result<Vec<(Value, Value)>, String> {
+fn dict_entries_from(value: &Value) -> errors::Result<Vec<(Value, Value)>> {
     if let Some(entries) = mapping_entries(value) {
         return Ok(entries);
     }
@@ -352,7 +352,7 @@ fn unhashable_key(key: &Value) -> Option<String> {
     }
 }
 
-fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
+fn entries_to_value(entries: Vec<(Value, Value)>) -> errors::Result<Value> {
     let mut merged: Vec<(Value, Value)> = Vec::new();
     for (key, value) in entries {
         if let Some(kind) = unhashable_key(&key) {
@@ -387,7 +387,7 @@ fn entries_to_value(entries: Vec<(Value, Value)>) -> Result<Value, String> {
     }
 }
 
-fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> Result<(), String> {
+fn snapshot_update(snapshot: &mut Vec<(Value, Value)>, value: &Value) -> errors::Result<()> {
     for (key, item) in dict_entries_from(value)? {
         if let Some(kind) = unhashable_key(&key) {
             return Err(errors::labelled(

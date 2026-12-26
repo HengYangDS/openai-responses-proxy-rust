@@ -50,45 +50,50 @@ impl Default for Options {
     }
 }
 
-fn parse_port(raw: &str) -> Result<i64, String> {
+fn parse_port(raw: &str) -> errors::Result<i64> {
     if raw.is_empty() || !raw.chars().all(|character| character.is_ascii_digit()) {
-        return Err(
-            "Invalid value for --port: a port is a whole number written in decimal digits"
-                .to_string(),
-        );
+        return Err(errors::plain(
+            "Invalid value for --port: a port is a whole number written in decimal digits",
+        ));
     }
     let digits = raw.trim_start_matches('0');
     let digits = if digits.is_empty() { "0" } else { digits };
     if digits.len() > 5 {
-        return Err("Invalid value for --port: a port is at most 65535".to_string());
+        return Err(errors::plain(
+            "Invalid value for --port: a port is at most 65535",
+        ));
     }
     let value: i64 = digits
         .parse()
-        .map_err(|_| "Invalid value for --port: a port is at most 65535".to_string())?;
+        .map_err(|_| errors::plain("Invalid value for --port: a port is at most 65535"))?;
     if value < 1 {
-        return Err(format!("Invalid value \"{raw}\" for --port. Must be >= 1."));
+        return Err(errors::plain(format!(
+            "Invalid value \"{raw}\" for --port. Must be >= 1."
+        )));
     }
     if value > 65535 {
-        return Err(format!(
+        return Err(errors::plain(format!(
             "Invalid value \"{raw}\" for --port. Must be <= 65535."
-        ));
+        )));
     }
     Ok(value)
 }
 
-fn parse_timeout(raw: &str) -> Result<f64, String> {
-    let value: f64 = raw
-        .parse()
-        .map_err(|_| format!("Invalid value for --timeout-seconds: {raw} is not a number"))?;
+fn parse_timeout(raw: &str) -> errors::Result<f64> {
+    let value: f64 = raw.parse().map_err(|_| {
+        errors::plain(format!(
+            "Invalid value for --timeout-seconds: {raw} is not a number"
+        ))
+    })?;
     if value.is_nan() || value <= 0.0 {
-        return Err(format!(
+        return Err(errors::plain(format!(
             "Invalid value \"{raw}\" for --timeout-seconds. Must be > 0."
-        ));
+        )));
     }
     if value > MAXIMUM_DEADLINE_SECONDS {
-        return Err(format!(
+        return Err(errors::plain(format!(
             "Invalid value \"{raw}\" for --timeout-seconds. Must be <= 3600."
-        ));
+        )));
     }
     Ok(value)
 }
@@ -104,7 +109,7 @@ fn allows(command: &str, flag: &str) -> bool {
     }
 }
 
-fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
+fn parse_options(command: &str, args: &[String]) -> errors::Result<Options> {
     let mut options = Options::default();
     let mut index = 0;
     while index < args.len() {
@@ -114,30 +119,32 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             _ => (arg.as_str(), None),
         };
         if !arg.starts_with('-') {
-            return Err(format!("Unexpected argument: {arg}."));
+            return Err(errors::plain(format!("Unexpected argument: {arg}.")));
         }
         if !allows(command, name) {
-            return Err(format!("Unknown option: {arg}."));
+            return Err(errors::plain(format!("Unknown option: {arg}.")));
         }
-        let take_value = |index: &mut usize, name: &str| -> Result<String, String> {
+        let take_value = |index: &mut usize, name: &str| -> errors::Result<String> {
             if let Some(value) = inline {
                 return Ok(value.to_string());
             }
             *index += 1;
             args.get(*index).cloned().ok_or_else(|| {
-                format!("Command \"{command}\" parameter {name} requires an argument.")
+                errors::plain(format!(
+                    "Command \"{command}\" parameter {name} requires an argument."
+                ))
             })
         };
         match name {
             "--json" => {
                 if inline.is_some() {
-                    return Err(format!("Unknown option: {arg}."));
+                    return Err(errors::plain(format!("Unknown option: {arg}.")));
                 }
                 options.json = true;
             }
             "--purge" => {
                 if inline.is_some() {
-                    return Err(format!("Unknown option: {arg}."));
+                    return Err(errors::plain(format!("Unknown option: {arg}.")));
                 }
                 options.purge = true;
             }
@@ -153,7 +160,7 @@ fn parse_options(command: &str, args: &[String]) -> Result<Options, String> {
             "--asset" => options.asset = Some(take_value(&mut index, name)?),
             "--trust-anchor" => options.trust_anchor = Some(take_value(&mut index, name)?),
             "--to-release" => options.to_release = Some(take_value(&mut index, name)?),
-            _ => return Err(format!("Unknown option: {arg}.")),
+            _ => return Err(errors::plain(format!("Unknown option: {arg}."))),
         }
         index += 1;
     }
@@ -254,8 +261,11 @@ fn execute(
     }
 }
 
-fn internal_failure(error: &str) -> (i32, Option<String>, Option<String>) {
-    let message = errors::message_of(error, errors::INSTALL).unwrap_or(error);
+fn internal_failure(error: &errors::ProductError) -> (i32, Option<String>, Option<String>) {
+    let message = error
+        .message_of(errors::INSTALL)
+        .map(str::to_string)
+        .unwrap_or_else(|| error.to_string());
     let failure = Failure::new("lifecycle_error", message, command_line(&["doctor"]));
     let (stdout, stderr) = failure_text(&failure, false);
     (failure.exit_code, stdout, stderr)
@@ -288,7 +298,9 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
         Err(error) => return internal_failure(&error),
     };
     let Value::Object(environment) = environment else {
-        return internal_failure("runtime configuration environment is invalid");
+        return internal_failure(&errors::plain(
+            "runtime configuration environment is invalid",
+        ));
     };
     let source: std::collections::HashMap<String, String> = environment
         .into_iter()
@@ -348,7 +360,11 @@ pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     let options = match parse_options(first, &arguments[1..]) {
         Ok(options) => options,
         Err(message) => {
-            return error_result(&message, as_json, &command_line(&[first, "--help"]));
+            return error_result(
+                &message.to_string(),
+                as_json,
+                &command_line(&[first, "--help"]),
+            );
         }
     };
     execute(first, options, as_json)

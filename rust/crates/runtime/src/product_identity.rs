@@ -3,11 +3,11 @@
 use super::errors;
 use super::identity::{ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
 
-pub fn environment_name(suffix: String) -> Result<String, String> {
+pub fn environment_name(suffix: String) -> errors::Result<String> {
     Ok(format!("{ENVIRONMENT_PREFIX}_{suffix}"))
 }
 
-pub fn native_release_platform(system: String, machine: String) -> Result<String, String> {
+pub fn native_release_platform(system: String, machine: String) -> errors::Result<String> {
     let platform_id = match (system.as_str(), machine.as_str()) {
         ("Darwin", "arm64") => "macos-arm64",
         ("Linux", "x86_64") => "linux-x86_64",

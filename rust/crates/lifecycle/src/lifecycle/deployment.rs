@@ -1,5 +1,6 @@
 //! Fresh and upgrade deployment with supervision rebinding and serving proof.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
@@ -96,7 +97,7 @@ fn wait_for_serving(
     reader: &RuntimeReader,
     timeout: Duration,
     excluded_pid: Option<i64>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let executable = candidate.executable.clone();
     let deadline = Instant::now() + timeout;
     let mut last = String::from("no health answer");
@@ -135,9 +136,9 @@ fn wait_for_serving(
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(format!(
+    Err(errors::plain(format!(
         "released successor did not prove SERVING identity ({last})"
-    ))
+    )))
 }
 
 /// Wait for one accepting listener with the exact release identity and process ownership.
@@ -147,7 +148,7 @@ pub fn wait_for_serving_runtime(
     expected: &Value,
     reader: &RuntimeReader,
     timeout: Duration,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     wait_for_serving(ctx, candidate, expected, reader, timeout, None)
 }
 
@@ -159,7 +160,7 @@ pub fn wait_for_serving_replacement(
     reader: &RuntimeReader,
     timeout: Duration,
     previous_pid: i64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     wait_for_serving(
         ctx,
         candidate,
@@ -178,7 +179,7 @@ fn stop_previous(
     adapter: &dyn ServiceAdapter,
     previous: &RuntimeContext,
     timeout: Duration,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     adapter
         .uninstall(
             &previous.context,
@@ -198,7 +199,7 @@ fn restore_previous(
     expected: &Value,
     reader: &RuntimeReader,
     timeout: Duration,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     adapter.install(previous).map_err(message)?;
     wait_for_serving_runtime(ctx, previous, expected, reader, timeout).map(|_| ())
 }
@@ -212,12 +213,12 @@ pub fn install(
     timeout: Duration,
     previous_control: Option<&RuntimeContext>,
     previous_expected: Option<&Value>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     tx.commit_projection()?;
     let candidate = tx.context()?;
     let expected = tx.expected()?;
     let mut service_touched = false;
-    let result = (|| -> Result<Value, String> {
+    let result = (|| -> errors::Result<Value> {
         if !tx.fresh()
             && let Some(previous) = previous_control
         {
@@ -253,7 +254,7 @@ pub fn install(
                     "; restoring the previous native service failed: {restore_error}"
                 ));
             }
-            Err(detail)
+            Err(errors::plain(detail))
         }
     }
 }

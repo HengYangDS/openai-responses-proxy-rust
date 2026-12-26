@@ -1,5 +1,6 @@
 //! Human-readable projections.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
 use openai_responses_proxy_rust_runtime::identity;
@@ -75,7 +76,7 @@ fn truthy_or(value: &Value, fallback: &str) -> String {
     }
 }
 
-pub fn render(command: &str, result: Option<&Value>) -> Result<String, String> {
+pub fn render(command: &str, result: Option<&Value>) -> errors::Result<String> {
     let Some(result) = result else {
         return Ok(String::new());
     };

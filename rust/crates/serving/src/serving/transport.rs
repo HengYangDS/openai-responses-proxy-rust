@@ -44,11 +44,11 @@ impl ConnectionIo {
         self.response_started = false;
     }
 
-    pub fn set_read_timeout(&mut self, timeout: Option<Duration>) -> Result<(), String> {
+    pub fn set_read_timeout(&mut self, timeout: Option<Duration>) -> errors::Result<()> {
         self.reader
             .get_ref()
             .set_read_timeout(timeout)
-            .map_err(|error| error.to_string())
+            .map_err(|error| errors::plain(error.to_string()))
     }
 
     pub fn read_line(&mut self, line: &mut Vec<u8>) -> std::io::Result<usize> {
@@ -70,7 +70,7 @@ impl ConnectionIo {
             .push((name.to_string(), value.to_string()));
     }
 
-    pub fn end_headers(&mut self) -> Result<(), String> {
+    pub fn end_headers(&mut self) -> errors::Result<()> {
         if self.response_started {
             return Ok(());
         }
@@ -88,7 +88,7 @@ impl ConnectionIo {
         self.write(head.as_bytes())
     }
 
-    pub fn write(&mut self, data: &[u8]) -> Result<(), String> {
+    pub fn write(&mut self, data: &[u8]) -> errors::Result<()> {
         let timeout = self.timeout.map(Duration::from_secs_f64);
         let _ = self.stream.set_write_timeout(timeout);
         match self.stream.write_all(data) {
@@ -99,9 +99,9 @@ impl ConnectionIo {
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) =>
             {
-                Err(format!(
-                    "{}: downstream write deadline expired",
-                    openai_responses_proxy_rust_relay::relay::DOWNSTREAM_DEADLINE
+                Err(errors::labelled(
+                    openai_responses_proxy_rust_relay::relay::DOWNSTREAM_DEADLINE,
+                    "downstream write deadline expired",
                 ))
             }
             Err(error)
@@ -118,7 +118,7 @@ impl ConnectionIo {
         }
     }
 
-    pub fn flush(&mut self) -> Result<(), String> {
+    pub fn flush(&mut self) -> errors::Result<()> {
         self.stream
             .flush()
             .map_err(|error| errors::labelled(errors::IO, &error.to_string()))
@@ -137,7 +137,7 @@ impl ConnectionIo {
         self.close_connection = true;
     }
 
-    pub fn read_request_body(&mut self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
+    pub fn read_request_body(&mut self, length: usize, timeout: f64) -> errors::Result<Vec<u8>> {
         let _ = self
             .reader
             .get_ref()
@@ -149,7 +149,7 @@ impl ConnectionIo {
                 break Ok(out);
             }
             match self.reader.read(&mut out[offset..]) {
-                Ok(0) => break Err("incomplete_request_body".to_string()),
+                Ok(0) => break Err(errors::plain("incomplete_request_body")),
                 Ok(read) => offset += read,
                 Err(error)
                     if matches!(
@@ -157,9 +157,9 @@ impl ConnectionIo {
                         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                     ) =>
                 {
-                    break Err("request_body_timeout".to_string());
+                    break Err(errors::plain("request_body_timeout"));
                 }
-                Err(_) => break Err("incomplete_request_body".to_string()),
+                Err(_) => break Err(errors::plain("incomplete_request_body")),
             }
         };
         let _ = self.reader.get_ref().set_read_timeout(None);
@@ -193,25 +193,25 @@ impl HandlerTransport {
 }
 
 impl DownstreamTransport for HandlerTransport {
-    fn send_response(&self, status: i64, response_only: bool) -> Result<(), String> {
+    fn send_response(&self, status: i64, response_only: bool) -> errors::Result<()> {
         self.lock().send_response(status, response_only);
         Ok(())
     }
 
-    fn send_header(&self, name: &str, value: &str) -> Result<(), String> {
+    fn send_header(&self, name: &str, value: &str) -> errors::Result<()> {
         self.lock().send_header(name, value);
         Ok(())
     }
 
-    fn end_headers(&self) -> Result<(), String> {
+    fn end_headers(&self) -> errors::Result<()> {
         self.lock().end_headers()
     }
 
-    fn write(&self, data: &[u8]) -> Result<(), String> {
+    fn write(&self, data: &[u8]) -> errors::Result<()> {
         self.lock().write(data)
     }
 
-    fn flush(&self) -> Result<(), String> {
+    fn flush(&self) -> errors::Result<()> {
         self.lock().flush()
     }
 
@@ -223,16 +223,16 @@ impl DownstreamTransport for HandlerTransport {
         http_date()
     }
 
-    fn get_timeout(&self) -> Result<Option<f64>, String> {
+    fn get_timeout(&self) -> errors::Result<Option<f64>> {
         Ok(self.lock().timeout)
     }
 
-    fn set_timeout(&self, timeout: Option<f64>) -> Result<(), String> {
+    fn set_timeout(&self, timeout: Option<f64>) -> errors::Result<()> {
         self.lock().timeout = timeout;
         Ok(())
     }
 
-    fn read_request_body(&self, length: usize, timeout: f64) -> Result<Vec<u8>, String> {
+    fn read_request_body(&self, length: usize, timeout: f64) -> errors::Result<Vec<u8>> {
         self.lock().read_request_body(length, timeout)
     }
 

@@ -1,5 +1,6 @@
 //! Loopback lifecycle HTTP projections.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::sync::Arc;
 
 use serde_json::{Map, Value};
@@ -24,7 +25,7 @@ fn write_json(
     handler: &mut Handler,
     status: i64,
     payload: &Map<String, Value>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let raw = serde_json::to_string(&Value::Object(payload.clone()))
         .map_err(|error| error.to_string())?;
     handler.send_response(status);
@@ -35,7 +36,7 @@ fn write_json(
     handler.write_body(raw.as_bytes())
 }
 
-pub fn send_status(handler: &mut Handler, bindings: &Bindings) -> Result<(), String> {
+pub fn send_status(handler: &mut Handler, bindings: &Bindings) -> errors::Result<()> {
     let payload = (bindings.runtime_status)();
     write_json(handler, 200, &payload)
 }

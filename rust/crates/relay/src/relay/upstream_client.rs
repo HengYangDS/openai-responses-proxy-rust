@@ -29,7 +29,7 @@ struct ClientState {
     client: UpstreamClient,
 }
 
-static CLIENT: LazyLock<Result<ClientState, String>> = LazyLock::new(init_client);
+static CLIENT: LazyLock<errors::Result<ClientState>> = LazyLock::new(init_client);
 static NEXT_RESPONSE: AtomicU64 = AtomicU64::new(1);
 
 struct ResponseState {
@@ -46,7 +46,7 @@ thread_local! {
     static VALUES: RefCell<HashMap<u64, Value>> = RefCell::new(HashMap::new());
 }
 
-fn init_client() -> Result<ClientState, String> {
+fn init_client() -> errors::Result<ClientState> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -84,14 +84,14 @@ fn init_client() -> Result<ClientState, String> {
     Ok(ClientState { runtime, client })
 }
 
-fn client() -> Result<&'static ClientState, String> {
+fn client() -> errors::Result<&'static ClientState> {
     match &*CLIENT {
         Ok(client) => Ok(client),
         Err(error) => Err(error.clone()),
     }
 }
 
-fn url_error(reason: &str) -> String {
+fn url_error(reason: &str) -> errors::ProductError {
     encoded::error_json(
         errors::UPSTREAM_TRANSPORT,
         &format!("upstream transport error: {reason}"),
@@ -106,7 +106,7 @@ struct ParsedUrl {
     path: String,
 }
 
-fn parse_url(url: &str) -> Result<ParsedUrl, String> {
+fn parse_url(url: &str) -> errors::Result<ParsedUrl> {
     let base = url.split('#').next().unwrap_or(url);
     let Some((scheme, rest)) = base.split_once(':') else {
         return Err(errors::labelled(
@@ -183,7 +183,7 @@ fn scalar_text(value: &Value) -> Option<String> {
     })
 }
 
-fn request_headers(headers: &Value) -> Result<Vec<(String, String)>, String> {
+fn request_headers(headers: &Value) -> errors::Result<Vec<(String, String)>> {
     if headers.is_null() {
         return Ok(Vec::new());
     }
@@ -218,8 +218,9 @@ pub fn is_rust_response(response: &Value) -> bool {
     response_id(response).is_some()
 }
 
-pub fn http_error_response(error: &str) -> Option<Value> {
-    let id = errors::message_of(error, errors::UPSTREAM_HTTP)?
+pub fn http_error_response(error: &errors::ProductError) -> Option<Value> {
+    let id = error
+        .message_of(errors::UPSTREAM_HTTP)?
         .trim()
         .parse::<u64>()
         .ok()?;
@@ -232,7 +233,7 @@ pub fn open_request(
     headers: &Value,
     body: &[u8],
     timeout: f64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let parsed = parse_url(url)?;
     let state = client()?;
     let host_uri = if parsed.host.contains(':') {
@@ -340,7 +341,7 @@ pub fn read_chunk(
     deadline: f64,
     max_bytes: i64,
     idle_timeout: Option<f64>,
-) -> Result<Vec<u8>, String> {
+) -> errors::Result<Vec<u8>> {
     let id = response_id(response).ok_or_else(|| {
         errors::labelled(
             errors::INVALID_TYPE,

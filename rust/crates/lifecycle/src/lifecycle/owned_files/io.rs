@@ -41,7 +41,7 @@ pub(super) fn relative_to_text(root: &Path, value: &str) -> String {
     encoded::path_string(path)
 }
 
-pub fn regular_file(root: &Path, relative: &str, label: &str) -> Result<PathBuf, String> {
+pub fn regular_file(root: &Path, relative: &str, label: &str) -> errors::Result<PathBuf> {
     let relative = canonical_relative(&Value::String(relative.to_string()), label)?;
     if is_symlink(root) || !is_dir(root) {
         return Err(encoded::install_error(format!(
@@ -118,7 +118,7 @@ fn relative_text(target: &Path, root: &Path) -> Option<String> {
     relative_under(target, root).map(|value| encoded::path_string(&value))
 }
 
-pub fn read_bytes(target: &Path, root: &Path, label: &str) -> Result<Vec<u8>, String> {
+pub fn read_bytes(target: &Path, root: &Path, label: &str) -> errors::Result<Vec<u8>> {
     let Some(relative) = relative_text(target, root) else {
         return Err(errors::labelled(
             errors::INVALID_VALUE,
@@ -177,7 +177,7 @@ pub fn read_bytes(target: &Path, root: &Path, label: &str) -> Result<Vec<u8>, St
     Ok(content)
 }
 
-fn real_parent(target: &Path, root: &Path) -> Result<(), String> {
+fn real_parent(target: &Path, root: &Path) -> errors::Result<()> {
     if is_symlink(root) {
         return Err(encoded::install_error(
             "installed payload root is a symlink",
@@ -253,7 +253,7 @@ pub fn write_bytes(
     content: &[u8],
     mode: u32,
     root: Option<&Path>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let parent_owned = target.parent().map(Path::to_path_buf);
     let fallback = match parent_owned {
         Some(path) if !path.as_os_str().is_empty() => path,
@@ -278,7 +278,7 @@ pub fn write_bytes(
         std::process::id(),
         encoded::uuid_hex32()
     ));
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> errors::Result<()> {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true).mode(mode);
         let mut file = options
@@ -380,7 +380,7 @@ pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     Some(target.to_string())
 }
 
-pub fn remove_stale_temporaries(root: &Path, relative: &str) -> Result<(), String> {
+pub fn remove_stale_temporaries(root: &Path, relative: &str) -> errors::Result<()> {
     let relative = canonical_relative(&Value::String(relative.to_string()), "owned file")?;
     let parts: Vec<&str> = relative.split('/').collect();
     let mut directory = root.to_path_buf();
@@ -414,7 +414,7 @@ pub fn remove_stale_temporaries(root: &Path, relative: &str) -> Result<(), Strin
     Ok(())
 }
 
-pub fn read_json_object(target: &Path, label: &str) -> Result<Value, String> {
+pub fn read_json_object(target: &Path, label: &str) -> errors::Result<Value> {
     let content = match std::fs::read_to_string(encoded::fs_path(target)) {
         Ok(value) => value,
         Err(_) => {
@@ -447,7 +447,7 @@ pub fn read_canonical_json(
     target: &Path,
     label: &str,
     expected_sha256: Option<&str>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let parent = match target.parent() {
         Some(path) if !path.as_os_str().is_empty() => path.to_path_buf(),
         _ => PathBuf::from("."),

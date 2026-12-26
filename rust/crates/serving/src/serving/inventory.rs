@@ -40,11 +40,11 @@ pub fn installed_executable(root: &str) -> String {
     }
 }
 
-fn inventory_error() -> String {
+fn inventory_error() -> errors::ProductError {
     digest::payload_digest_error("serving payload files do not match the declared inventory")
 }
 
-fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
+fn runtime_paths(value: &Value) -> errors::Result<Vec<String>> {
     match value {
         Value::Object(_) => Ok(digest::object_view(value)
             .map(|map| map.keys().cloned().collect())
@@ -85,7 +85,7 @@ fn runtime_paths(value: &Value) -> Result<Vec<String>, String> {
     }
 }
 
-pub fn validated_serving_payload_sha256(file_digests: Value) -> Result<String, String> {
+pub fn validated_serving_payload_sha256(file_digests: Value) -> errors::Result<String> {
     let paths = runtime_paths(&file_digests)?;
     let executable = executable();
     if !paths.contains(&executable) || paths.iter().any(|path| !is_runtime_file(path)) {

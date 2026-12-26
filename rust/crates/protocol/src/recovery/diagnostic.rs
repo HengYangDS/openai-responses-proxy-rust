@@ -26,7 +26,7 @@ fn push(out: &mut Vec<u32>, text: &str) {
     out.extend(text.chars().map(u32::from));
 }
 
-pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
+pub fn format_diagnostic(diagnostic: &Value) -> errors::Result<String> {
     let (class_name, attrs) = instance(diagnostic).ok_or_else(|| {
         errors::labelled(
             errors::MISSING_ATTRIBUTE,
@@ -36,7 +36,7 @@ pub fn format_diagnostic(diagnostic: &Value) -> Result<String, String> {
             ),
         )
     })?;
-    let field = |name: &str| -> Result<&Value, String> {
+    let field = |name: &str| -> errors::Result<&Value> {
         attrs.get(name).ok_or_else(|| {
             errors::labelled(
                 errors::MISSING_ATTRIBUTE,
@@ -115,7 +115,7 @@ fn instance(value: &Value) -> Option<(String, DictRef<'_>)> {
     Some((name, attrs))
 }
 
-fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
+fn format_counts(value: &Value) -> errors::Result<Vec<u32>> {
     let Some(dict) = as_dict(value) else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
@@ -143,7 +143,7 @@ fn format_counts(value: &Value) -> Result<Vec<u32>, String> {
     Ok(out)
 }
 
-fn text_points(value: &Value) -> Result<Vec<u32>, String> {
+fn text_points(value: &Value) -> errors::Result<Vec<u32>> {
     if let Some(points) = string_points(value) {
         return Ok(points);
     }

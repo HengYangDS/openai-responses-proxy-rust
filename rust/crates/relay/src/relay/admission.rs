@@ -1,5 +1,6 @@
 //! Process-local handler and request-admission counts.
 
+use crate::runtime::errors;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::{Mutex, MutexGuard};
 
@@ -124,7 +125,7 @@ fn url_hostname(host: &str) -> Result<Option<String>, ()> {
     Ok(Some(hostname.to_lowercase()))
 }
 
-pub fn is_local_client(address: &str, headers: &Value) -> Result<bool, String> {
+pub fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
     if !is_loopback_client(address) {
         return Ok(false);
     }
@@ -154,12 +155,12 @@ fn display_scalar(value: &Value) -> String {
     }
 }
 
-pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> Result<Value, String> {
+pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> errors::Result<Value> {
     if let Some(transport) = super::transport::handler_transport(handler) {
         let want = usize::try_from(length).unwrap_or(0);
         return match transport.read_request_body(want, timeout) {
             Ok(body) => Ok(json!([{"$bytes": body}, ""])),
-            Err(reason) => Ok(json!([null, reason])),
+            Err(reason) => Ok(json!([null, reason.to_string()])),
         };
     }
     let _deadline = super::clock::monotonic() + timeout;
@@ -190,7 +191,7 @@ pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> Result<V
     Ok(json!([{"$bytes": body}, ""]))
 }
 
-fn read1(reader: &Value, want: i64) -> Result<Vec<u8>, String> {
+fn read1(reader: &Value, want: i64) -> errors::Result<Vec<u8>> {
     // An encoded value cannot carry a live stream; the socket reader itself has no data here.
     let _ = (reader, want);
     Err(encoded::attr_error(reader, "read1"))

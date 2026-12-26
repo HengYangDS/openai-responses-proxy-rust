@@ -231,7 +231,7 @@ pub fn rotate(
     incoming_bytes: i64,
     max_bytes: i64,
     backup_count: i64,
-) -> Result<i64, String> {
+) -> errors::Result<i64> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(_) => return Ok(0),
@@ -298,7 +298,7 @@ fn segment(path: &Path, index: i64) -> PathBuf {
     path.with_file_name(format!("{name}.{index}"))
 }
 
-fn unlink_missing_ok(path: &Path) -> Result<(), String> {
+fn unlink_missing_ok(path: &Path) -> errors::Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -306,7 +306,7 @@ fn unlink_missing_ok(path: &Path) -> Result<(), String> {
     }
 }
 
-fn replace(from: &Path, to: &Path) -> Result<(), String> {
+fn replace(from: &Path, to: &Path) -> errors::Result<()> {
     fs::rename(from, to).map_err(|error| errors::labelled(errors::IO, &error.to_string()))
 }
 

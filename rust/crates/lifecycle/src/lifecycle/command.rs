@@ -49,7 +49,7 @@ fn expand_user(text: &str) -> String {
     }
 }
 
-pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
+pub fn path(home: &str, environment: &Value) -> errors::Result<PathBuf> {
     let configured = match encoded::dict_get(environment, "XDG_BIN_HOME")? {
         Some(value) if is_true(&value) => match value {
             Value::String(text) => text,
@@ -77,7 +77,7 @@ pub fn path(home: &str, environment: &Value) -> Result<PathBuf, String> {
     Ok(directory.join(identity::COMMAND_NAME))
 }
 
-pub fn status_without_payload(command_path: &Path) -> Result<Value, String> {
+pub fn status_without_payload(command_path: &Path) -> errors::Result<Value> {
     let exists = std::fs::symlink_metadata(encoded::fs_path(command_path)).is_ok();
     let mut map = Map::new();
     map.insert(
@@ -128,7 +128,7 @@ fn classify(command_path: &Path, target: &Path) -> (String, String) {
     ("foreign".to_string(), String::new())
 }
 
-pub fn snapshot(command_path: &Path, target: &Path) -> Result<Snapshot, String> {
+pub fn snapshot(command_path: &Path, target: &Path) -> errors::Result<Snapshot> {
     let (state, kind) = classify(command_path, target);
     if state == "foreign" {
         return Err(encoded::install_error(
@@ -159,7 +159,7 @@ pub fn snapshot(command_path: &Path, target: &Path) -> Result<Snapshot, String> 
     })
 }
 
-pub fn snapshot_bytes(value: &Snapshot) -> Result<Vec<u8>, String> {
+pub fn snapshot_bytes(value: &Snapshot) -> errors::Result<Vec<u8>> {
     digest::canonical_json(json!({
         "schema_version": SNAPSHOT_SCHEMA,
         "state": value.state,
@@ -171,7 +171,7 @@ pub fn snapshot_bytes(value: &Snapshot) -> Result<Vec<u8>, String> {
     }))
 }
 
-pub fn write_snapshot(root: &Path, value: &Snapshot) -> Result<(), String> {
+pub fn write_snapshot(root: &Path, value: &Snapshot) -> errors::Result<()> {
     owned_files::write_bytes(
         &root.join(SNAPSHOT_FILENAME),
         &snapshot_bytes(value)?,
@@ -184,7 +184,7 @@ fn is_int(value: &Value) -> bool {
     matches!(value, Value::Number(number) if !number.is_f64())
 }
 
-pub fn read_snapshot(root: &Path, expected_sha256: Option<&str>) -> Result<Snapshot, String> {
+pub fn read_snapshot(root: &Path, expected_sha256: Option<&str>) -> errors::Result<Snapshot> {
     let value = owned_files::read_canonical_json(
         &root.join(SNAPSHOT_FILENAME),
         "command snapshot",
@@ -258,7 +258,7 @@ fn path_compare(text: &str) -> String {
     encoded::path_string(Path::new(text))
 }
 
-fn remove_snapshot(command_path: &Path, previous: &Snapshot) -> Result<(), String> {
+fn remove_snapshot(command_path: &Path, previous: &Snapshot) -> errors::Result<()> {
     if !matches_snapshot(command_path, Some(previous)) {
         return Err(encoded::install_error("command path changed ownership"));
     }
@@ -270,7 +270,7 @@ fn discard_temporary(temporary: &Path) {
     let _ = std::fs::remove_file(encoded::fs_path(temporary));
 }
 
-fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
+fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> errors::Result<()> {
     if previous.kind != "symlink" {
         return Err(encoded::install_error("command snapshot kind is invalid"));
     }
@@ -284,7 +284,7 @@ fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> 
         std::process::id(),
         encoded::uuid_hex32()
     ));
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> errors::Result<()> {
         std::fs::create_dir_all(encoded::fs_path(parent))
             .map_err(|_| encoded::install_error("native command restoration failed"))?;
         symlink(target, encoded::fs_path(&temporary))
@@ -301,7 +301,7 @@ pub fn project(
     command_path: &Path,
     target: &Path,
     previous: Option<&Snapshot>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let target_meta = std::fs::symlink_metadata(encoded::fs_path(target));
     let target_ok = target_meta
         .as_ref()
@@ -344,7 +344,7 @@ pub fn project(
             encoded::uuid_hex32()
         ));
     let mut removed_previous = false;
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> errors::Result<()> {
         if let Some(parent) = command_path.parent() {
             std::fs::create_dir_all(encoded::fs_path(parent))
                 .map_err(|error| digest::io_error_json(&error, parent))?;
@@ -386,7 +386,7 @@ pub fn require_detachable(
     command_path: &Path,
     target: &Path,
     previous: &Snapshot,
-) -> Result<String, String> {
+) -> errors::Result<String> {
     let (state, _kind) = classify(command_path, target);
     if state == "foreign" && !matches_snapshot(command_path, Some(previous)) {
         return Err(encoded::install_error("command path changed ownership"));
@@ -394,7 +394,7 @@ pub fn require_detachable(
     Ok(state)
 }
 
-pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
+pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> errors::Result<()> {
     if require_detachable(command_path, target, previous)? == "absent" {
         return Ok(());
     }
@@ -406,7 +406,7 @@ pub fn require_restorable(
     command_path: &Path,
     target: &Path,
     previous: &Snapshot,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let previous_path = Path::new(&previous.path);
     if previous.state == "owned" && matches_snapshot(previous_path, Some(previous)) {
         return Ok(());
@@ -417,7 +417,7 @@ pub fn require_restorable(
     Ok(())
 }
 
-pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> Result<(), String> {
+pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> errors::Result<()> {
     require_restorable(command_path, target, previous)?;
     let previous_path = Path::new(&previous.path);
     if previous.state == "owned" && matches_snapshot(previous_path, Some(previous)) {
@@ -437,7 +437,7 @@ pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> Resul
     Ok(())
 }
 
-pub fn remove(command_path: &Path, target: &Path) -> Result<bool, String> {
+pub fn remove(command_path: &Path, target: &Path) -> errors::Result<bool> {
     let (state, _kind) = classify(command_path, target);
     if state == "absent" {
         return Ok(false);
@@ -450,7 +450,7 @@ pub fn remove(command_path: &Path, target: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
-pub fn status(command_path: &Path, target: &Path) -> Result<Value, String> {
+pub fn status(command_path: &Path, target: &Path) -> errors::Result<Value> {
     let (state, kind) = classify(command_path, target);
     let mut map = Map::new();
     map.insert("state".to_string(), Value::String(state));
@@ -469,7 +469,7 @@ pub fn status(command_path: &Path, target: &Path) -> Result<Value, String> {
     Ok(Value::Object(map))
 }
 
-pub fn require_absent(command_path: &Path) -> Result<(), String> {
+pub fn require_absent(command_path: &Path) -> errors::Result<()> {
     if lexists(command_path) {
         return Err(encoded::install_error("command path changed ownership"));
     }

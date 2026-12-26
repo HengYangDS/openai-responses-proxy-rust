@@ -1,5 +1,6 @@
 //! Trusted system tools and bounded command execution for native lifecycle operations.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -77,7 +78,7 @@ pub fn run_bounded(
     stdin: Option<&[u8]>,
     timeout: Duration,
     step: &str,
-) -> Result<ToolOutput, String> {
+) -> errors::Result<ToolOutput> {
     run_bounded_with_env(program, args, stdin, &[], timeout, step)
 }
 
@@ -89,7 +90,7 @@ pub fn run_bounded_with_env(
     environment: &[(String, String)],
     timeout: Duration,
     step: &str,
-) -> Result<ToolOutput, String> {
+) -> errors::Result<ToolOutput> {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -124,11 +125,11 @@ pub fn run_bounded_with_env(
                     if let Some(handle) = stdin_writer {
                         let _ = handle.join();
                     }
-                    return Err(format!("{step} timed out"));
+                    return Err(errors::plain(format!("{step} timed out")));
                 }
                 std::thread::sleep(Duration::from_millis(20));
             }
-            Err(_) => return Err(format!("{step} could not be observed")),
+            Err(_) => return Err(errors::plain(format!("{step} could not be observed"))),
         }
     };
     if let Some(handle) = stdin_writer {
@@ -142,22 +143,28 @@ pub fn run_bounded_with_env(
 }
 
 /// Run one bounded command and read its standard output as text.
-pub fn run_text(program: &Path, args: &[&str], step: &str) -> Result<ToolOutput, String> {
+pub fn run_text(program: &Path, args: &[&str], step: &str) -> errors::Result<ToolOutput> {
     let output = run_bounded(program, args, None, Duration::from_secs(30), step)?;
     Ok(output)
 }
 
 /// Require the exact command's successful exit.
-pub fn require_success(output: &ToolOutput, step: &str) -> Result<(), String> {
+pub fn require_success(output: &ToolOutput, step: &str) -> errors::Result<()> {
     if output.code == 0 {
         return Ok(());
     }
     let detail = output.stderr_text();
     let detail = detail.trim();
     if detail.is_empty() {
-        Err(format!("{step} failed (exit {})", output.code))
+        Err(errors::plain(format!(
+            "{step} failed (exit {})",
+            output.code
+        )))
     } else {
-        Err(format!("{step} failed (exit {}): {detail}", output.code))
+        Err(errors::plain(format!(
+            "{step} failed (exit {}): {detail}",
+            output.code
+        )))
     }
 }
 

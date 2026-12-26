@@ -1,5 +1,6 @@
 //! Listener configuration.
 
+use crate::errors;
 use std::collections::HashMap;
 
 use super::identity::{ENVIRONMENT_PREFIX, PRODUCT_SLUG};
@@ -309,15 +310,18 @@ fn integer(
     default: i64,
     minimum: i64,
     maximum: i64,
-) -> Result<i64, String> {
+) -> errors::Result<i64> {
     let raw = source
         .get(key)
         .cloned()
         .unwrap_or_else(|| default.to_string());
-    let value = parse_decimal_int(&raw)
-        .ok_or_else(|| format!("{key} must be an integer in {minimum}..{maximum}"))?;
+    let value = parse_decimal_int(&raw).ok_or_else(|| {
+        errors::plain(format!("{key} must be an integer in {minimum}..{maximum}"))
+    })?;
     if !(minimum..=maximum).contains(&value) {
-        return Err(format!("{key} must be an integer in {minimum}..{maximum}"));
+        return Err(errors::plain(format!(
+            "{key} must be an integer in {minimum}..{maximum}"
+        )));
     }
     Ok(value)
 }
@@ -337,7 +341,7 @@ fn number(
     default: f64,
     minimum: f64,
     maximum: f64,
-) -> Result<f64, String> {
+) -> errors::Result<f64> {
     let raw = source
         .get(key)
         .cloned()
@@ -348,16 +352,16 @@ fn number(
         .ok()
         .filter(|v| v.is_finite() && *v >= minimum && *v <= maximum);
     let Some(value) = value else {
-        return Err(format!(
+        return Err(errors::plain(format!(
             "{key} must be a finite number in {}..{}",
             fmt_general(minimum),
             fmt_general(maximum)
-        ));
+        )));
     };
     Ok(value)
 }
 
-pub fn listener_port(source: &HashMap<String, String>) -> Result<i64, String> {
+pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<i64> {
     integer(source, &proxy_port_env(), DEFAULT_PORT, 1, 65535)
 }
 
@@ -371,7 +375,7 @@ pub fn watchdog_log_path(source: &HashMap<String, String>) -> String {
         .unwrap_or_else(|| posix_join(&state_dir(source), "watchdog.log"))
 }
 
-pub fn load(source: &HashMap<String, String>) -> Result<Settings, String> {
+pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
     Ok(Settings {
         host: listener_host().to_string(),
         port: listener_port(source)?,

@@ -9,7 +9,7 @@ use super::upstream_client;
 use super::upstream_handlers::deadline_opener;
 use crate::runtime::errors;
 
-fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
+fn set_read_timeout(response: &Value, timeout: f64) -> errors::Result<()> {
     let handle = encoded::get_attr(response, "fp")?;
     if handle.is_null() {
         return Ok(());
@@ -48,7 +48,7 @@ fn set_read_timeout(response: &Value, timeout: f64) -> Result<(), String> {
     ))
 }
 
-fn read1_from(response: &Value, max_bytes: i64) -> Result<Vec<u8>, String> {
+fn read1_from(response: &Value, max_bytes: i64) -> errors::Result<Vec<u8>> {
     let read1 = encoded::get_attr(response, "read1")?;
     let _ = max_bytes;
     Err(errors::labelled(
@@ -65,7 +65,7 @@ pub fn read_chunk(
     deadline: f64,
     max_bytes: i64,
     idle_timeout: Option<f64>,
-) -> Result<Vec<u8>, String> {
+) -> errors::Result<Vec<u8>> {
     if upstream_client::is_rust_response(response) {
         return upstream_client::read_chunk(response, deadline, max_bytes, idle_timeout);
     }
@@ -95,7 +95,7 @@ pub fn read_chunk(
     Ok(chunk)
 }
 
-pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> Result<Vec<u8>, String> {
+pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> errors::Result<Vec<u8>> {
     let mut payload: Vec<u8> = Vec::new();
     loop {
         let remaining = max_bytes as i128 + 1 - payload.len() as i128;
@@ -122,7 +122,7 @@ pub fn close_quietly(response: &Value) {
     let _ = encoded::get_attr(response, "close");
 }
 
-pub fn http_error_response(error: &str) -> Option<Value> {
+pub fn http_error_response(error: &errors::ProductError) -> Option<Value> {
     upstream_client::http_error_response(error)
 }
 
@@ -132,7 +132,7 @@ pub fn open_request(
     headers: &Value,
     body: &[u8],
     timeout: f64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let base = url.split('#').next().unwrap_or(url);
     let scheme = match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
@@ -161,7 +161,7 @@ pub fn open_request(
 }
 
 /// `Request(url, ...)` validation followed by `opener.open(url, timeout=timeout)`.
-pub fn open_url(url: &str, timeout: f64) -> Result<Value, String> {
+pub fn open_url(url: &str, timeout: f64) -> errors::Result<Value> {
     let base = url.split('#').next().unwrap_or(url);
     let scheme = match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
@@ -199,7 +199,7 @@ pub fn urlopen_direct(
     request: &Value,
     timeout: f64,
     deadline: Option<f64>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let _opener = deadline.map(|value| deadline_opener(&json!(value), &Value::Null));
     if encoded::is_str(request) {
         let url = encoded::str_text(request).unwrap_or_default();
@@ -222,7 +222,7 @@ pub fn urlopen_direct(
     open_request_protocol(&protocol, host.as_deref(), timeout)
 }
 
-fn url_error(reason: &str) -> String {
+fn url_error(reason: &str) -> errors::ProductError {
     encoded::error_json(
         errors::UPSTREAM_TRANSPORT,
         &format!("upstream transport error: {reason}"),
@@ -234,7 +234,7 @@ fn open_request_protocol(
     protocol: &str,
     host: Option<&str>,
     _timeout: f64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     if !matches!(protocol, "http" | "https") {
         if matches!(protocol, "ftp" | "file" | "data" | "unknown") {
             return Err(url_error(&format!(

@@ -1,5 +1,6 @@
 //! Reverse transition from a verified retained predecessor.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::Map;
@@ -14,7 +15,7 @@ use super::support::{install_error, require_no_transaction};
 pub fn begin_retained(
     ctx: &InstallationContext,
     predecessor_generation: &str,
-) -> Result<PayloadTransaction, String> {
+) -> errors::Result<PayloadTransaction> {
     let installed = records::read_installed(ctx)?
         .ok_or_else(|| install_error("retained rollback requires an installed release"))?;
     let installed_version = records::require_version(&installed)?;

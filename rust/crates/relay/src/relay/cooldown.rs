@@ -1,5 +1,6 @@
 //! Provider-neutral bounded cooldown for repeated upstream failures.
 
+use crate::runtime::errors;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -56,7 +57,7 @@ pub fn remaining(key: &str, now: Option<f64>) -> Value {
     }
 }
 
-pub fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> Result<i64, String> {
+pub fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> errors::Result<i64> {
     let raw_value = encoded::dict_get_opt(headers, "Retry-After")?
         .unwrap_or_else(|| Value::String(String::new()));
     let raw =

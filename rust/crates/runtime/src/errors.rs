@@ -1,6 +1,8 @@
-//! Product error classes and the `<class>: <message>` error text format.
+//! Product error classes and the typed product error.
 
-use serde_json::{Map, Value};
+use std::fmt;
+
+use serde_json::{Map, Value, json};
 
 pub const INVALID_VALUE: &str = "InvalidValueError";
 pub const INVALID_TYPE: &str = "InvalidTypeError";
@@ -31,37 +33,202 @@ pub const READ_TIMEOUT_UNAVAILABLE: &str = "ReadTimeoutUnavailableError";
 pub const CONFIGURATION: &str = "ConfigurationError";
 pub const UNKNOWN: &str = "UnknownError";
 
-/// The error text `"<class>: <message>"`.
-pub fn labelled(class: &str, message: &str) -> String {
-    format!("{class}: {message}")
+/// A product result carrying a [`ProductError`].
+pub type Result<T> = std::result::Result<T, ProductError>;
+
+/// A product error in one of three wire forms.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductError(Box<Repr>);
+
+#[derive(Clone, Debug, PartialEq)]
+enum Repr {
+    Plain(String),
+    Labelled {
+        class: String,
+        message: String,
+    },
+    Encoded {
+        class: String,
+        message: String,
+        args: Option<Value>,
+        filename: Option<String>,
+    },
 }
 
-/// The class label of an error text: `$error.type` for a JSON error, else the text before the first colon.
-pub fn class_of(error: &str) -> String {
-    if let Ok(value) = serde_json::from_str::<Value>(error)
-        && let Some(kind) = value
-            .get("$error")
-            .and_then(|e| e.get("type"))
-            .and_then(Value::as_str)
-    {
-        return kind.to_string();
+impl ProductError {
+    /// An unlabelled error text such as a CLI usage message or a sentinel string.
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self(Box::new(Repr::Plain(text.into())))
     }
-    error
-        .split_once(':')
-        .map_or(error, |(kind, _)| kind)
-        .to_string()
+
+    /// The error text `"<class>: <message>"`.
+    pub fn labelled(class: &str, message: impl Into<String>) -> Self {
+        Self(Box::new(Repr::Labelled {
+            class: class.to_string(),
+            message: message.into(),
+        }))
+    }
+
+    /// The encoded JSON error `{"$error": {"type": class, "message": message, "args": args}}`.
+    pub fn encoded(class: &str, message: impl Into<String>, args: Option<Value>) -> Self {
+        Self::encoded_with_filename(class, message, args, None)
+    }
+
+    /// An encoded error that also carries the `filename` field of an OS error.
+    pub fn encoded_with_filename(
+        class: &str,
+        message: impl Into<String>,
+        args: Option<Value>,
+        filename: Option<String>,
+    ) -> Self {
+        Self(Box::new(Repr::Encoded {
+            class: class.to_string(),
+            message: message.into(),
+            args,
+            filename,
+        }))
+    }
+
+    /// Parses a wire error text back into a typed error.
+    pub fn parse(text: &str) -> Self {
+        if let Ok(value) = serde_json::from_str::<Value>(text)
+            && let Some(error) = value.get("$error")
+            && let Some(class) = error.get("type").and_then(Value::as_str)
+        {
+            let message = error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let args = error.get("args").cloned();
+            return Self::encoded(class, message, args);
+        }
+        match text.split_once(": ") {
+            Some((class, message)) => Self::labelled(class, message),
+            None => Self::plain(text),
+        }
+    }
+
+    /// The class label: the encoded `$error.type`, the text before the first colon, or the whole text.
+    pub fn class(&self) -> &str {
+        match self.0.as_ref() {
+            Repr::Plain(text) => text.split_once(':').map_or(text, |(kind, _)| kind),
+            Repr::Labelled { class, .. } | Repr::Encoded { class, .. } => class,
+        }
+    }
+
+    /// The message: the encoded `$error.message`, the text after `"<class>: "`, or the whole text.
+    pub fn message(&self) -> &str {
+        match self.0.as_ref() {
+            Repr::Plain(text) => text.split_once(": ").map_or(text, |(_, message)| message),
+            Repr::Labelled { message, .. } | Repr::Encoded { message, .. } => message,
+        }
+    }
+
+    /// The message when the error carries the given class.
+    pub fn message_of(&self, class: &str) -> Option<&str> {
+        match self.0.as_ref() {
+            Repr::Labelled {
+                class: own,
+                message,
+            }
+            | Repr::Encoded {
+                class: own,
+                message,
+                ..
+            } if own == class => Some(message),
+            _ => None,
+        }
+    }
+
+    /// Whether the error carries the given class label.
+    pub fn is_class(&self, class: &str) -> bool {
+        match self.0.as_ref() {
+            Repr::Plain(_) => false,
+            Repr::Labelled { class: own, .. } | Repr::Encoded { class: own, .. } => own == class,
+        }
+    }
+
+    /// The structured `args` of an encoded error.
+    pub fn args(&self) -> Option<&Value> {
+        match self.0.as_ref() {
+            Repr::Encoded { args, .. } => args.as_ref(),
+            _ => None,
+        }
+    }
 }
 
-/// Whether the error text carries the given class label.
-pub fn is_class(error: &str, class: &str) -> bool {
-    error
-        .strip_prefix(class)
-        .is_some_and(|rest| rest.starts_with(':'))
+impl ProductError {
+    fn wire(&self) -> String {
+        match self.0.as_ref() {
+            Repr::Plain(text) => text.clone(),
+            Repr::Labelled { class, message } => format!("{class}: {message}"),
+            Repr::Encoded {
+                class,
+                message,
+                args,
+                filename,
+            } => {
+                let mut error = Map::new();
+                error.insert("type".to_string(), json!(class));
+                error.insert("message".to_string(), json!(message));
+                if let Some(args) = args {
+                    error.insert("args".to_string(), args.clone());
+                }
+                if let Some(filename) = filename {
+                    error.insert("filename".to_string(), json!(filename));
+                }
+                json!({"$error": error}).to_string()
+            }
+        }
+    }
 }
 
-/// The message after `"<class>: "`, when the error text carries the class.
-pub fn message_of<'a>(error: &'a str, class: &str) -> Option<&'a str> {
-    error.strip_prefix(class)?.strip_prefix(": ")
+impl fmt::Display for ProductError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.wire())
+    }
+}
+
+impl std::error::Error for ProductError {}
+
+impl From<String> for ProductError {
+    fn from(text: String) -> Self {
+        Self::plain(text)
+    }
+}
+
+impl From<&str> for ProductError {
+    fn from(text: &str) -> Self {
+        Self::plain(text)
+    }
+}
+
+impl PartialEq<str> for ProductError {
+    fn eq(&self, other: &str) -> bool {
+        self.wire() == other
+    }
+}
+
+impl PartialEq<&str> for ProductError {
+    fn eq(&self, other: &&str) -> bool {
+        self.wire() == *other
+    }
+}
+
+impl PartialEq<String> for ProductError {
+    fn eq(&self, other: &String) -> bool {
+        self.wire() == *other
+    }
+}
+
+/// An unlabelled error text.
+pub fn plain(text: impl Into<String>) -> ProductError {
+    ProductError::plain(text)
+}
+
+/// The error text `"<class>: <message>"`.
+pub fn labelled(class: &str, message: &str) -> ProductError {
+    ProductError::labelled(class, message)
 }
 
 /// The lone key of a one-entry marker object, if it is one.
@@ -80,24 +247,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn class_of_reads_text_and_json_errors() {
-        assert_eq!(class_of("InvalidValueError: bad"), "InvalidValueError");
-        assert_eq!(class_of("plain failure"), "plain failure");
+    fn class_and_message_read_every_form() {
+        let plain = ProductError::plain("plain failure");
+        assert_eq!(plain.class(), "plain failure");
+        assert_eq!(plain.message(), "plain failure");
+        assert!(!plain.is_class(INVALID_VALUE));
+
+        let labelled = ProductError::labelled(INVALID_VALUE, "bad");
+        assert_eq!(labelled.class(), INVALID_VALUE);
+        assert_eq!(labelled.message(), "bad");
+        assert!(labelled.is_class(INVALID_VALUE));
+        assert!(!labelled.is_class(INVALID_TYPE));
+        assert_eq!(labelled.message_of(INVALID_VALUE), Some("bad"));
+        assert_eq!(labelled.message_of(INVALID_TYPE), None);
+        assert_eq!(labelled.to_string(), "InvalidValueError: bad");
+        assert_eq!(labelled, "InvalidValueError: bad");
+        assert_eq!(labelled, String::from("InvalidValueError: bad"));
+
+        let encoded = ProductError::encoded(
+            UPSTREAM_TRANSPORT,
+            "upstream transport error: no host given",
+            Some(json!(["no host given"])),
+        );
+        assert_eq!(encoded.class(), UPSTREAM_TRANSPORT);
+        assert_eq!(encoded.message(), "upstream transport error: no host given");
+        assert_eq!(encoded.args(), Some(&json!(["no host given"])));
         assert_eq!(
-            class_of(r#"{"$error":{"type":"IoError","message":"m"}}"#),
-            "IoError"
+            encoded.to_string(),
+            r#"{"$error":{"type":"UpstreamTransportError","message":"upstream transport error: no host given","args":["no host given"]}}"#
+        );
+        assert!(encoded.is_class(UPSTREAM_TRANSPORT));
+        assert_eq!(
+            encoded.message_of(UPSTREAM_TRANSPORT),
+            Some("upstream transport error: no host given")
         );
     }
 
     #[test]
-    fn class_checks_and_message_extraction() {
-        assert!(is_class("InvalidValueError: bad", INVALID_VALUE));
-        assert!(!is_class("InvalidValueErrorX: bad", INVALID_VALUE));
-        assert_eq!(
-            message_of("InstallError: bad port", INSTALL),
-            Some("bad port")
-        );
-        assert_eq!(message_of("InvalidValueError: bad", INSTALL), None);
+    fn labelled_helper_matches_the_wire_text() {
         assert_eq!(labelled(INSTALL, "bad"), "InstallError: bad");
     }
 }

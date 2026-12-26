@@ -1,5 +1,6 @@
 //! Status and doctor evidence assembly.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -58,7 +59,7 @@ fn rollback_status(ctx: &context::InstallationContext) -> Value {
 
 pub(super) fn load_retained_or_none(
     ctx: &context::InstallationContext,
-) -> Result<Option<(String, String)>, String> {
+) -> errors::Result<Option<(String, String)>> {
     let selection = generation::read(ctx)?;
     let root = generation::root(ctx);
     if selection.is_none() {

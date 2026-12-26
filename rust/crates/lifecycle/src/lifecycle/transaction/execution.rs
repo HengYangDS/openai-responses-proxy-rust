@@ -1,5 +1,6 @@
 //! Forward and reverse payload transitions.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
@@ -63,12 +64,12 @@ impl PayloadTransaction {
         self.fresh
     }
 
-    pub fn context(&self) -> Result<RuntimeContext, String> {
+    pub fn context(&self) -> errors::Result<RuntimeContext> {
         generation::context(&self.ctx, &self.transaction_id)
     }
 
     /// Return the source-side successor identity used for health proof.
-    pub fn expected(&self) -> Result<Value, String> {
+    pub fn expected(&self) -> errors::Result<Value> {
         match &self.source {
             Source::Retained { identity } => {
                 let mut value = Value::Object(identity.identity_fields());
@@ -101,7 +102,7 @@ impl PayloadTransaction {
         }
     }
 
-    fn owned_journal(&self, for_rollback: bool) -> Result<Value, String> {
+    fn owned_journal(&self, for_rollback: bool) -> errors::Result<Value> {
         let journal = records::read_journal(&self.ctx)?;
         let transaction_id = journal
             .get("transaction_id")
@@ -123,7 +124,7 @@ impl PayloadTransaction {
         Ok(journal)
     }
 
-    fn write_journal(&self) -> Result<(), String> {
+    fn write_journal(&self) -> errors::Result<()> {
         let journal = self.owned_journal(false)?;
         let files = records::removal_files(&journal)?
             .as_object()
@@ -150,7 +151,7 @@ impl PayloadTransaction {
         )
     }
 
-    fn require_committed_payload_integrity(&self) -> Result<(), String> {
+    fn require_committed_payload_integrity(&self) -> errors::Result<()> {
         let verified = projection::verify_payload_manifest(&self.context()?)?;
         let parts = verified.get("$tuple").and_then(Value::as_array);
         let ok = parts
@@ -170,7 +171,7 @@ impl PayloadTransaction {
     }
 
     /// Materialize one immutable candidate without changing the active generation.
-    pub fn commit_projection(&mut self) -> Result<(), String> {
+    pub fn commit_projection(&mut self) -> errors::Result<()> {
         if self.state != "prepared" {
             return Err(install_error("payload transaction is not prepared"));
         }
@@ -190,7 +191,7 @@ impl PayloadTransaction {
             std::os::unix::fs::PermissionsExt::from_mode(0o700),
         );
         let mut mutated = false;
-        let result = (|| -> Result<(), String> {
+        let result = (|| -> errors::Result<()> {
             if let Source::Retained { identity } = &self.source {
                 let candidate = self.context()?;
                 let observed =
@@ -254,7 +255,7 @@ impl PayloadTransaction {
     }
 
     /// Atomically select and project the already materialized candidate.
-    pub fn activate(&mut self) -> Result<(), String> {
+    pub fn activate(&mut self) -> errors::Result<()> {
         if self.state != "materialized" {
             return Err(install_error("payload transaction is not materialized"));
         }
@@ -280,7 +281,7 @@ impl PayloadTransaction {
     }
 
     /// Record installation success only after deployment proves SERVING.
-    pub fn finalize(&mut self, runtime: &Value) -> Result<(), String> {
+    pub fn finalize(&mut self, runtime: &Value) -> errors::Result<()> {
         if self.state != "activated" {
             return Err(install_error("payload transaction is not activated"));
         }
@@ -309,7 +310,7 @@ impl PayloadTransaction {
     }
 
     /// Restore the exact prior payload, receipt and command, or their absence.
-    pub fn rollback(&mut self) -> Result<(), String> {
+    pub fn rollback(&mut self) -> errors::Result<()> {
         if self.state == "rolled_back" {
             return Ok(());
         }
@@ -348,7 +349,7 @@ impl PayloadTransaction {
     }
 
     /// Keep committed bytes and rollback while marking an unknown outcome.
-    pub fn preserve_for_recovery(&mut self, reason: &str) -> Result<(), String> {
+    pub fn preserve_for_recovery(&mut self, reason: &str) -> errors::Result<()> {
         if !matches!(self.state.as_str(), "materialized" | "activated") {
             return Err(install_error(
                 "only a materialized transaction can require recovery",
@@ -383,7 +384,7 @@ impl PayloadTransaction {
 pub fn begin(
     ctx: &InstallationContext,
     artifact: AdmittedArtifact,
-) -> Result<PayloadTransaction, String> {
+) -> errors::Result<PayloadTransaction> {
     candidate::validate(&artifact)?;
     let previous = records::read_installed(ctx)?;
     let current_selection = generation::read(ctx)?;

@@ -1,5 +1,6 @@
 //! Installed release version helpers.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Value, json};
 
 use super::super::encoded;
@@ -27,7 +28,7 @@ fn compare_digit_strings(left: &str, right: &str) -> std::cmp::Ordering {
     left.len().cmp(&right.len()).then_with(|| left.cmp(right))
 }
 
-pub fn compare_versions(left: &str, right: &str) -> Result<i64, String> {
+pub fn compare_versions(left: &str, right: &str) -> errors::Result<i64> {
     let Some(left_parts) = version_segments(left) else {
         return Err(encoded::install_error(
             "installed release state version is invalid",
@@ -52,7 +53,7 @@ pub fn compare_versions(left: &str, right: &str) -> Result<i64, String> {
     })
 }
 
-pub fn is_version(value: &Value) -> Result<Value, String> {
+pub fn is_version(value: &Value) -> errors::Result<Value> {
     Ok(Value::Bool(
         matches!(value, Value::String(text) if is_version_text(text)),
     ))
@@ -81,7 +82,7 @@ fn int_value(text: &str) -> Value {
     json!({"$int": digits})
 }
 
-pub fn version_key(value: &str) -> Result<Value, String> {
+pub fn version_key(value: &str) -> errors::Result<Value> {
     let Some(parts) = version_segments(value) else {
         return Err(encoded::install_error(
             "installed release state version is invalid",

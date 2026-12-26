@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::exchange::{
     INPUT_VARIANT_DIALOGUE_SLOTS, MAX_ATTEMPTS, PROVIDER_BOUND_DEGRADATION_SLOTS,
-    RESPONSE_FAILED_DIALOGUE_SLOTS, attr, attr_f64, attr_truthy, backoff, error_label,
-    exchange_log, exchange_pause, exchange_upstream,
+    RESPONSE_FAILED_DIALOGUE_SLOTS, attr, attr_f64, attr_truthy, backoff, exchange_log,
+    exchange_pause, exchange_upstream,
 };
 use super::exchange_recovery::{
     accepted_recovery, exhaust_response_failed, input_variant_exhausted, recover_capacity,
@@ -15,19 +15,23 @@ use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 use crate::runtime::errors;
 
-pub fn is_exchange_deadline(error: &str) -> bool {
-    errors::is_class(error, upstream::EXCHANGE_DEADLINE)
+pub fn is_exchange_deadline(error: &errors::ProductError) -> bool {
+    error.is_class(upstream::EXCHANGE_DEADLINE)
 }
 
-pub(super) fn is_http_error(error: &str) -> bool {
-    errors::is_class(error, errors::UPSTREAM_HTTP)
+pub(super) fn is_http_error(error: &errors::ProductError) -> bool {
+    error.is_class(errors::UPSTREAM_HTTP)
 }
 
-fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<String, String> {
+fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> errors::Result<String> {
     let resolved;
     let error = match error {
-        Value::String(text) if is_http_error(text) => {
-            resolved = upstream::http_error_response(text).unwrap_or_else(|| error.clone());
+        Value::String(text) => {
+            let parsed = errors::ProductError::parse(text);
+            if !is_http_error(&parsed) {
+                return Err(errors::plain("not an upstream HTTP error"));
+            }
+            resolved = upstream::http_error_response(&parsed).unwrap_or_else(|| error.clone());
             &resolved
         }
         other => other,
@@ -43,10 +47,10 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
             if is_exchange_deadline(&failure) {
                 return Err(failure);
             }
-            let reason = if errors::is_class(&failure, upstream::RESPONSE_SIZE) {
+            let reason = if failure.is_class(upstream::RESPONSE_SIZE) {
                 "response_too_large".to_string()
             } else {
-                error_label(&failure)
+                failure.class().to_string()
             };
             telemetry::record_failure("upstream_error_body_unreadable");
             let handler = attr(exchange, "handler")?;
@@ -168,9 +172,13 @@ fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> Result<Strin
     Ok("terminal".to_string())
 }
 
-fn transport_error(exchange: &mut Value, error: &str, attempt: i64) -> Result<String, String> {
-    if errors::is_class(error, upstream::UPSTREAM_OUTCOME_UNKNOWN) {
-        let detail = format!("exception={} ", error_label(error));
+fn transport_error(
+    exchange: &mut Value,
+    error: &errors::ProductError,
+    attempt: i64,
+) -> errors::Result<String> {
+    if error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN) {
+        let detail = format!("exception={} ", error.class());
         if attr_truthy(exchange, "used_input_variant_dialogue")? {
             input_variant_exhausted(exchange, &detail)?;
         }
@@ -189,7 +197,7 @@ fn transport_error(exchange: &mut Value, error: &str, attempt: i64) -> Result<St
         } else {
             "input_variant_recovery_transport_error"
         };
-        let context = format!("exception={}", error_label(error));
+        let context = format!("exception={}", error.class());
         if capacity {
             telemetry::record_failure(code);
         } else {
@@ -219,17 +227,17 @@ fn transport_error(exchange: &mut Value, error: &str, attempt: i64) -> Result<St
                 "attempt={}/{} exception={} ",
                 transient_retries_used + 1,
                 MAX_ATTEMPTS - 1,
-                error_label(error),
+                error.class(),
             ),
         )?;
         exchange_pause(exchange, backoff(transient_retries_used))?;
         return Ok("retry".to_string());
     }
-    transport_exhausted(exchange, &format!("exception={} ", error_label(error)))?;
+    transport_exhausted(exchange, &format!("exception={} ", error.class()))?;
     Ok("terminal".to_string())
 }
 
-fn transport_exhausted(exchange: &mut Value, detail: &str) -> Result<(), String> {
+fn transport_exhausted(exchange: &mut Value, detail: &str) -> errors::Result<()> {
     telemetry::record_failure("upstream_transport_error");
     let handler = attr(exchange, "handler")?;
     let body = live_response::error_payload(
@@ -244,19 +252,19 @@ fn transport_exhausted(exchange: &mut Value, detail: &str) -> Result<(), String>
 }
 
 /// `open_upstream(exchange)`: open an upstream response or emit the bounded terminal error.
-pub fn open_upstream(mut exchange: Value) -> Result<Option<Value>, String> {
+pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
     let total = MAX_ATTEMPTS
         + settings::response_failed_max_stages()
         + RESPONSE_FAILED_DIALOGUE_SLOTS
         + INPUT_VARIANT_DIALOGUE_SLOTS
         + PROVIDER_BOUND_DEGRADATION_SLOTS;
-    let outcome = (|| -> Result<Option<Value>, String> {
+    let outcome = (|| -> errors::Result<Option<Value>> {
         for attempt in 0..total {
             let response = match exchange_upstream(&exchange, None, None) {
                 Ok(response) => response,
                 Err(error) => {
                     if is_http_error(&error) {
-                        let error_value = Value::String(error);
+                        let error_value = Value::String(error.to_string());
                         if http_error(&mut exchange, &error_value, attempt)? == "retry" {
                             continue;
                         }

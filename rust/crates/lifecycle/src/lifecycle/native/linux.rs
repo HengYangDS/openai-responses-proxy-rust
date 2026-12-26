@@ -11,12 +11,12 @@ use super::{ServiceAdapter, ServiceError, process};
 #[derive(Debug)]
 pub struct SystemdAdapter;
 
-fn failed(message: impl Into<String>) -> ServiceError {
-    ServiceError::Failed(message.into())
+fn failed(message: impl ToString) -> ServiceError {
+    ServiceError::Failed(message.to_string())
 }
 
-fn unavailable(message: impl Into<String>) -> ServiceError {
-    ServiceError::Unavailable(message.into())
+fn unavailable(message: impl ToString) -> ServiceError {
+    ServiceError::Unavailable(message.to_string())
 }
 
 fn unit_path(ctx: &context::InstallationContext) -> PathBuf {

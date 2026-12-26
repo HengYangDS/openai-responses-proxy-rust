@@ -2,7 +2,7 @@
 
 use crate::protocol::replay::values::string_points;
 use crate::runtime::errors;
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 pub fn is_space(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}')
@@ -33,7 +33,7 @@ pub fn is_instance(value: &Value) -> bool {
     instance_name(value).is_some()
 }
 
-pub fn attr_error(value: &Value, name: &str) -> String {
+pub fn attr_error(value: &Value, name: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
@@ -44,7 +44,7 @@ pub fn attr_error(value: &Value, name: &str) -> String {
     )
 }
 
-pub fn setattr_error(value: &Value, name: &str) -> String {
+pub fn setattr_error(value: &Value, name: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
@@ -56,7 +56,7 @@ pub fn setattr_error(value: &Value, name: &str) -> String {
 }
 
 /// Attribute lookup on an encoded value: only encoded instance fields are readable.
-pub fn get_attr(value: &Value, name: &str) -> Result<Value, String> {
+pub fn get_attr(value: &Value, name: &str) -> errors::Result<Value> {
     if let Value::Object(map) = value
         && is_instance(value)
         && let Some(Value::Object(attrs)) = map.get("attrs")
@@ -78,7 +78,7 @@ pub fn has_attr(value: &Value, name: &str) -> bool {
 }
 
 /// Attribute assignment: an encoded instance has a dictionary; every other scalar has none.
-pub fn set_attr(value: &mut Value, name: &str, item: Value) -> Result<(), String> {
+pub fn set_attr(value: &mut Value, name: &str, item: Value) -> errors::Result<()> {
     if is_instance(value)
         && let Value::Object(map) = value
         && let Some(Value::Object(attrs)) = map.get_mut("attrs")
@@ -147,7 +147,7 @@ pub fn value_eq(left: &Value, right: &Value) -> bool {
     }
 }
 
-pub fn dict_get_opt(value: &Value, key: &str) -> Result<Option<Value>, String> {
+pub fn dict_get_opt(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     let entries = dict_entries(value).ok_or_else(|| attr_error(value, "get"))?;
     let wanted = Value::String(key.to_string());
     Ok(entries
@@ -157,7 +157,7 @@ pub fn dict_get_opt(value: &Value, key: &str) -> Result<Option<Value>, String> {
 }
 
 /// Membership of `name` in an encoded container value.
-pub fn contains(value: &Value, name: &str) -> Result<bool, String> {
+pub fn contains(value: &Value, name: &str) -> errors::Result<bool> {
     if let Some(entries) = dict_entries(value) {
         let wanted = Value::String(name.to_string());
         return Ok(entries.iter().any(|(k, _)| value_eq(k, &wanted)));
@@ -182,14 +182,14 @@ pub fn contains(value: &Value, name: &str) -> Result<bool, String> {
     }
 }
 
-fn not_iterable(value: &Value) -> String {
+fn not_iterable(value: &Value) -> errors::ProductError {
     errors::labelled(
         errors::INVALID_TYPE,
         &format!("value of type '{}' is not iterable", type_name(value)),
     )
 }
 
-pub fn dict_items(value: &Value) -> Result<Vec<(Value, Value)>, String> {
+pub fn dict_items(value: &Value) -> errors::Result<Vec<(Value, Value)>> {
     dict_entries(value).ok_or_else(|| attr_error(value, "items"))
 }
 
@@ -256,12 +256,6 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
-pub fn error_json(kind: &str, message: &str, args: Option<Value>) -> String {
-    let mut error = Map::new();
-    error.insert("type".to_string(), json!(kind));
-    error.insert("message".to_string(), json!(message));
-    if let Some(args) = args {
-        error.insert("args".to_string(), args);
-    }
-    json!({"$error": error}).to_string()
+pub fn error_json(kind: &str, message: &str, args: Option<Value>) -> errors::ProductError {
+    errors::ProductError::encoded(kind, message, args)
 }

@@ -156,7 +156,7 @@ pub fn log(message: &str) {
     let _ = std::io::stderr().write_all(payload.as_bytes());
 }
 
-fn append_line(path: &PathBuf, payload: &str) -> Result<(), String> {
+fn append_line(path: &PathBuf, payload: &str) -> errors::Result<()> {
     let max_bytes = settings::proxy_log_max_bytes();
     let backup_count = settings::proxy_log_backup_count();
     let _ =

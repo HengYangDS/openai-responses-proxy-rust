@@ -27,19 +27,19 @@ pub struct CommandError {
 }
 
 impl CommandError {
-    fn new(code: &str, message: impl Into<String>, next_command: String) -> Self {
+    fn new(code: &str, message: impl ToString, next_command: String) -> Self {
         Self {
             code: code.to_string(),
-            message: message.into(),
+            message: message.to_string(),
             next_command,
         }
     }
 
-    fn lifecycle(message: impl Into<String>) -> Self {
+    fn lifecycle(message: impl ToString) -> Self {
         Self::new("lifecycle_error", message, command_line(&["doctor"]))
     }
 
-    fn install_input(message: impl Into<String>) -> Self {
+    fn install_input(message: impl ToString) -> Self {
         Self::new(
             "install_input_invalid",
             message,
@@ -55,11 +55,11 @@ impl CommandError {
         )
     }
 
-    fn recovery_required(message: impl Into<String>) -> Self {
+    fn recovery_required(message: impl ToString) -> Self {
         Self::new("recovery_required", message, command_line(&["recover"]))
     }
 
-    fn recovery_state(message: impl Into<String>) -> Self {
+    fn recovery_state(message: impl ToString) -> Self {
         Self::new(
             "recovery_state_invalid",
             message,
@@ -67,7 +67,7 @@ impl CommandError {
         )
     }
 
-    fn rollback_state(message: impl Into<String>) -> Self {
+    fn rollback_state(message: impl ToString) -> Self {
         Self::new(
             "rollback_state_invalid",
             message,
@@ -76,13 +76,14 @@ impl CommandError {
     }
 }
 
-fn error_detail(error: &str) -> String {
-    errors::message_of(error, errors::INSTALL)
-        .unwrap_or(error)
-        .to_string()
+fn error_detail(error: &errors::ProductError) -> String {
+    error
+        .message_of(errors::INSTALL)
+        .map(str::to_string)
+        .unwrap_or_else(|| error.to_string())
 }
 
-fn lifecycle_failure(error: String) -> CommandError {
+fn lifecycle_failure(error: errors::ProductError) -> CommandError {
     CommandError::lifecycle(error_detail(&error))
 }
 

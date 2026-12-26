@@ -16,11 +16,11 @@ pub use crate::runtime::errors::{
     UPSTREAM_OUTCOME_UNKNOWN,
 };
 
-pub fn exchange_deadline(message: &str) -> String {
+pub fn exchange_deadline(message: &str) -> errors::ProductError {
     errors::labelled(EXCHANGE_DEADLINE, message)
 }
 
-pub fn remaining_until(deadline: f64) -> Result<f64, String> {
+pub fn remaining_until(deadline: f64) -> errors::Result<f64> {
     let remaining = deadline - clock::monotonic();
     if remaining <= 0.0 {
         return Err(exchange_deadline(
@@ -38,12 +38,12 @@ struct Lookup {
 struct LookupInner {
     done: bool,
     addresses: Vec<Value>,
-    error: Option<String>,
+    error: Option<errors::ProductError>,
 }
 
 type LookupKey = (String, i64);
 type LookupMessage = (LookupKey, Arc<Lookup>);
-type LookupResult = Result<Vec<Value>, String>;
+type LookupResult = errors::Result<Vec<Value>>;
 
 struct Resolver {
     state: Mutex<ResolverState>,
@@ -88,7 +88,7 @@ fn resolver() -> &'static Resolver {
     })
 }
 
-fn gaierror(code: i64, text: &str) -> String {
+fn gaierror(code: i64, text: &str) -> errors::ProductError {
     encoded::error_json(
         errors::NAME_RESOLUTION,
         &format!("[Errno {code}] {text}"),
@@ -96,7 +96,7 @@ fn gaierror(code: i64, text: &str) -> String {
     )
 }
 
-fn platform_gaierror(text: &str) -> String {
+fn platform_gaierror(text: &str) -> errors::ProductError {
     let lower = text.to_ascii_lowercase();
     if cfg!(target_os = "macos") {
         if lower.contains("nodename nor servname provided") {
@@ -171,7 +171,7 @@ pub use super::upstream_io::{
     close_quietly, http_error_response, open_request, read_body, read_chunk, urlopen_direct,
 };
 
-fn lookup_native(host: &str, port: i64) -> Result<Vec<Value>, String> {
+fn lookup_native(host: &str, port: i64) -> errors::Result<Vec<Value>> {
     idna_check(host)?;
     if host.contains('\0') {
         return Err(errors::labelled(
@@ -240,7 +240,7 @@ fn worker() {
     }
 }
 
-fn wait_limits(remaining: f64) -> Result<(), String> {
+fn wait_limits(remaining: f64) -> errors::Result<()> {
     if remaining.is_nan() {
         return Err(errors::labelled(
             errors::INVALID_VALUE,
@@ -256,7 +256,7 @@ fn wait_limits(remaining: f64) -> Result<(), String> {
     Ok(())
 }
 
-fn wait_lookup(lookup: &Arc<Lookup>, deadline: f64) -> Result<Vec<Value>, String> {
+fn wait_lookup(lookup: &Arc<Lookup>, deadline: f64) -> errors::Result<Vec<Value>> {
     let remaining = remaining_until(deadline)?;
     let mut inner = lock(&lookup.inner);
     if !inner.done {
@@ -279,7 +279,7 @@ fn wait_lookup(lookup: &Arc<Lookup>, deadline: f64) -> Result<Vec<Value>, String
     Ok(inner.addresses.clone())
 }
 
-fn resolver_resolve(host: &str, port: i64, deadline: f64) -> Result<Vec<Value>, String> {
+fn resolver_resolve(host: &str, port: i64, deadline: f64) -> errors::Result<Vec<Value>> {
     let key = (host.to_string(), port);
     let resolver = resolver();
     let lookup = {
@@ -350,7 +350,7 @@ fn is_numeric_address(host: &str) -> Option<IpAddr> {
     literal.parse::<Ipv6Addr>().ok().map(IpAddr::V6)
 }
 
-pub fn resolve(host: &str, port: i64, deadline: f64) -> Result<Vec<Value>, String> {
+pub fn resolve(host: &str, port: i64, deadline: f64) -> errors::Result<Vec<Value>> {
     let Some(address) = is_numeric_address(host) else {
         return resolver_resolve(host, port, deadline);
     };

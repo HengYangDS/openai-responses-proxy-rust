@@ -1,5 +1,6 @@
 //! Release archive names, checksums, and ustar members.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -31,7 +32,7 @@ pub(super) fn parse_archive_name(name: &str) -> Option<(String, String)> {
     Some((version.to_string(), platform.to_string()))
 }
 
-pub(super) fn parse_checksums(content: &[u8]) -> Result<Map<String, Value>, String> {
+pub(super) fn parse_checksums(content: &[u8]) -> errors::Result<Map<String, Value>> {
     let text = std::str::from_utf8(content)
         .map_err(|_| install_error("release checksum manifest is malformed"))?;
     let mut parsed = Map::new();
@@ -62,7 +63,7 @@ pub(super) struct Member {
     pub(super) content: Vec<u8>,
 }
 
-pub(super) fn field_text(field: &[u8]) -> Result<String, String> {
+pub(super) fn field_text(field: &[u8]) -> errors::Result<String> {
     let end = field
         .iter()
         .position(|byte| *byte == 0)
@@ -72,7 +73,7 @@ pub(super) fn field_text(field: &[u8]) -> Result<String, String> {
         .map_err(|_| install_error("release archive is malformed"))
 }
 
-pub(super) fn octal(field: &[u8]) -> Result<u64, String> {
+pub(super) fn octal(field: &[u8]) -> errors::Result<u64> {
     let text = String::from_utf8_lossy(field)
         .trim_matches(|character: char| character == '\0' || character == ' ')
         .to_string();
@@ -88,7 +89,7 @@ pub(super) fn octal(field: &[u8]) -> Result<u64, String> {
     u64::from_str_radix(&text, 8).map_err(|_| install_error("release archive is malformed"))
 }
 
-pub(super) fn parse_tar(bytes: &[u8]) -> Result<Vec<Member>, String> {
+pub(super) fn parse_tar(bytes: &[u8]) -> errors::Result<Vec<Member>> {
     let mut members = Vec::new();
     let mut offset = 0usize;
     while offset + 512 <= bytes.len() {

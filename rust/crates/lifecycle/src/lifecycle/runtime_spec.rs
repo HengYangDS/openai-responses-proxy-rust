@@ -41,7 +41,7 @@ pub fn path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(FILENAME)
 }
 
-pub fn content(ctx: &InstallationContext) -> Result<Vec<u8>, String> {
+pub fn content(ctx: &InstallationContext) -> errors::Result<Vec<u8>> {
     let mut payload = Map::new();
     payload.insert("schema_version".to_string(), json!(SCHEMA_VERSION));
     payload.insert("install_dir".to_string(), json!(ctx.install_dir));
@@ -104,7 +104,7 @@ pub fn content(ctx: &InstallationContext) -> Result<Vec<u8>, String> {
     digest::canonical_json(Value::Object(payload))
 }
 
-pub fn write(ctx: &RuntimeContext) -> Result<PathBuf, String> {
+pub fn write(ctx: &RuntimeContext) -> errors::Result<PathBuf> {
     let target = path(ctx);
     owned_files::write_bytes(
         &target,
@@ -115,7 +115,7 @@ pub fn write(ctx: &RuntimeContext) -> Result<PathBuf, String> {
     Ok(target)
 }
 
-fn project(value: &Value) -> Result<Map<String, Value>, String> {
+fn project(value: &Value) -> errors::Result<Map<String, Value>> {
     let map = encoded::dict_view(value).cloned().unwrap_or_default();
     let install_dir = map.get("install_dir").cloned().unwrap_or(Value::Null);
     let log_dir = map.get("log_dir").cloned().unwrap_or(Value::Null);
@@ -196,7 +196,7 @@ fn owned_carrier_location(target: &Path, install_dir: &str) -> bool {
         && encoded::realpath(parent) == store
 }
 
-fn read(target: &Path) -> Result<Value, String> {
+fn read(target: &Path) -> errors::Result<Value> {
     let value = owned_files::read_canonical_json(target, "native runtime configuration", None)?;
     let Some(map) = encoded::dict_view(&value) else {
         return Err(encoded::install_error(
@@ -245,16 +245,16 @@ fn read(target: &Path) -> Result<Value, String> {
         .iter()
         .map(|(key, item)| (key.clone(), encoded::value_text(item)))
         .collect();
-    config::load(&source).map_err(encoded::install_error)?;
+    config::load(&source).map_err(|error| encoded::install_error(error.to_string()))?;
     Ok(value)
 }
 
-pub fn environment(target: &Path) -> Result<Value, String> {
+pub fn environment(target: &Path) -> errors::Result<Value> {
     let value = read(target)?;
     Ok(Value::Object(project(&value)?))
 }
 
-fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
+fn path_from_value(executable: &Value) -> errors::Result<PathBuf> {
     match executable {
         Value::String(text) => Ok(PathBuf::from(text)),
         Value::Object(map) if map.len() == 1 && map.contains_key("$path") => {
@@ -300,7 +300,7 @@ fn path_from_value(executable: &Value) -> Result<PathBuf, String> {
     }
 }
 
-pub fn from_executable(executable: &Value) -> Result<PathBuf, String> {
+pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     let path = path_from_value(executable)?;
     let resolved = match std::fs::canonicalize(encoded::fs_path(&path)) {
         Ok(value) => value,
@@ -338,7 +338,7 @@ mod tests {
     fn from_executable_rejects_a_path_outside_the_payload_layout() {
         let value = json!("/definitely/missing/file");
         let error = from_executable(&value).unwrap_err();
-        assert!(error.contains("\"IoError\""));
+        assert!(error.to_string().contains("\"IoError\""));
     }
 
     #[test]

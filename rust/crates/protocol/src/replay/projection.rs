@@ -118,10 +118,11 @@ fn metric_i64(value: Option<&Value>) -> i64 {
     }
 }
 
-fn rejected_reason(error: &str) -> String {
-    errors::message_of(error, errors::PROJECTION_REJECTED)
-        .unwrap_or(error)
-        .to_string()
+fn rejected_reason(error: &errors::ProductError) -> String {
+    error
+        .message_of(errors::PROJECTION_REJECTED)
+        .map(str::to_string)
+        .unwrap_or_else(|| error.to_string())
 }
 
 /// `sanitize_responses_body(raw, *, degrade_encrypted_agents=False)`.

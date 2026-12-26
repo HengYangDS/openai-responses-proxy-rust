@@ -17,7 +17,7 @@ const TERMINALS: [&str; 4] = [
     "error",
 ];
 
-pub fn exhausted_payload(attempts: i64) -> Result<Vec<u8>, String> {
+pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
     live_response::error_payload(
         "Upstream stream ended before content after bounded reconnects; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
@@ -32,7 +32,7 @@ pub struct StreamResult {
     pub events: i64,
     pub wrote_downstream: bool,
     pub detail: String,
-    pub error: Option<String>,
+    pub error: Option<errors::ProductError>,
     pub failure_code: String,
     pub upstream_request_id: String,
     pub last_event_type: String,
@@ -93,13 +93,13 @@ fn chunk_frame(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn handler_write(handler: &Value, data: &[u8]) -> Result<(), String> {
+fn handler_write(handler: &Value, data: &[u8]) -> errors::Result<()> {
     super::downstream::write_handler(handler, data)
 }
 
-fn validation_reason(error: &str) -> String {
-    if errors::is_class(error, errors::RESPONSE_VALIDATION)
-        && error.contains("invalid_responses_event")
+fn validation_reason(error: &errors::ProductError) -> String {
+    if error.is_class(errors::RESPONSE_VALIDATION)
+        && error.message().contains("invalid_responses_event")
     {
         "invalid_responses_event".to_string()
     } else {
@@ -111,7 +111,7 @@ struct StreamState {
     event_count: i64,
     terminal_event: Option<String>,
     upstream_detail: String,
-    upstream_error: Option<String>,
+    upstream_error: Option<errors::ProductError>,
     failure_code: String,
     upstream_request_id: String,
     last_event_type: String,
@@ -122,7 +122,7 @@ struct StreamState {
     prelude_bytes: i64,
 }
 
-type FirstWrite<'a> = &'a mut dyn FnMut(&Value, &[u8]) -> Result<(), String>;
+type FirstWrite<'a> = &'a mut dyn FnMut(&Value, &[u8]) -> errors::Result<()>;
 
 impl StreamState {
     fn emit(
@@ -132,7 +132,7 @@ impl StreamState {
         hold: bool,
         on_first_write: FirstWrite<'_>,
         response: &Value,
-    ) -> Result<(), String> {
+    ) -> errors::Result<()> {
         if hold && !self.wrote_downstream {
             require_buffer_budget(self.prelude_bytes + data.len() as i64).map_err(|_| {
                 errors::labelled(
@@ -164,7 +164,7 @@ impl StreamState {
         hold_provider_bound: bool,
         on_first_write: FirstWrite<'_>,
         response: &Value,
-    ) -> Result<(), String> {
+    ) -> errors::Result<()> {
         let payload = match live_response::sse_event_data(event.to_vec()) {
             Ok(payload) => payload,
             Err(error) => {
@@ -237,7 +237,7 @@ pub fn read_one_stream(
     on_first_write: FirstWrite<'_>,
     deadline: Option<f64>,
     hold_provider_bound: bool,
-) -> Result<StreamResult, String> {
+) -> errors::Result<StreamResult> {
     let deadline = deadline.unwrap_or_else(|| clock::monotonic() + settings::upstream_timeout());
     let mut state = StreamState {
         event_count: 0,
@@ -267,11 +267,11 @@ pub fn read_one_stream(
                 clean_end = bytes.is_empty();
                 bytes
             }
-            Err(error) if errors::is_class(&error, upstream::INCOMPLETE_RESPONSE) => {
+            Err(error) if error.is_class(upstream::INCOMPLETE_RESPONSE) => {
                 state.upstream_detail = "incomplete_read".to_string();
                 Vec::new()
             }
-            Err(error) if errors::is_class(&error, upstream::EXCHANGE_DEADLINE) => {
+            Err(error) if error.is_class(upstream::EXCHANGE_DEADLINE) => {
                 state.upstream_detail = "timeout".to_string();
                 state.upstream_error = Some(error);
                 state.upstream_detail = "deadline".to_string();
@@ -337,7 +337,7 @@ pub fn read_one_stream(
                 response,
             );
             if let Err(error) = result {
-                if errors::is_class(&error, errors::STREAM_BUFFER_LIMIT) {
+                if error.is_class(errors::STREAM_BUFFER_LIMIT) {
                     state.terminal_event = None;
                     state.upstream_detail = "buffer_limit".to_string();
                     state.failure_code = "stream_buffer_limit".to_string();
@@ -380,7 +380,7 @@ pub fn record_stream_failure(
     path: &str,
     attempt: i64,
     defer_provider_bound: bool,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     if result.terminal.as_deref() == Some("response.failed") && !defer_provider_bound {
         let code = &result.failure_code;
         telemetry::record_upstream_classification(&format!("sse_{code}"));

@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
 
 use super::{addressing, clock, encoded, upstream, upstream_idna};
-use crate::runtime::errors;
 
 #[test]
 fn resolve_accepts_loopback_http_and_remote_https() {
@@ -78,7 +77,7 @@ fn deadline_opener_uses_supplied_context() {
 #[test]
 fn remaining_until_rejects_expired_deadline() {
     let error = upstream::remaining_until(-1.0).expect_err("expired deadline");
-    assert!(errors::is_class(&error, upstream::EXCHANGE_DEADLINE));
+    assert!(error.is_class(upstream::EXCHANGE_DEADLINE));
     let remaining = upstream::remaining_until(clock::monotonic() + 30.0).expect("future deadline");
     assert!(remaining > 0.0 && remaining <= 30.0);
 }
@@ -99,6 +98,7 @@ fn encoded_conversions_follow_markers() {
     assert!(
         encoded::dict_items(&json!("ab"))
             .unwrap_err()
+            .to_string()
             .contains("has no attribute 'items'")
     );
 }
@@ -107,8 +107,8 @@ fn encoded_conversions_follow_markers() {
 fn idna_check_reports_empty_and_long_labels() {
     assert!(upstream_idna::idna_check("example.com").is_ok());
     let empty = upstream_idna::idna_check("a..b").expect_err("empty label");
-    assert!(empty.contains("label empty"));
+    assert!(empty.to_string().contains("label empty"));
     let long = format!("{}.com", "a".repeat(64));
     let too_long = upstream_idna::idna_check(&long).expect_err("long label");
-    assert!(too_long.contains("label too long"));
+    assert!(too_long.to_string().contains("label too long"));
 }

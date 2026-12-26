@@ -43,7 +43,7 @@ pub fn command_line(arguments: &[&str]) -> String {
     parts.join(" ")
 }
 
-pub fn next_action(command: &str, evidence: &Value) -> Result<Option<String>, String> {
+pub fn next_action(command: &str, evidence: &Value) -> errors::Result<Option<String>> {
     let state = encoded::dict_get(evidence, "state")?.unwrap_or(Value::Null);
     let state_text = if json::truthy(&state) {
         json::text(&state)
@@ -123,7 +123,7 @@ fn rest_keys(evidence: &Map<String, Value>, allowed: &[&str]) -> BTreeSet<String
         .collect()
 }
 
-fn validate_status(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_status(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state");
     if !is_state(
         state,
@@ -215,7 +215,7 @@ fn validate_status(evidence: &Map<String, Value>) -> Result<String, String> {
     Ok(state.and_then(Value::as_str).unwrap_or("").to_string())
 }
 
-fn validate_doctor(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_doctor(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state");
     if !is_state(
         state,
@@ -258,7 +258,7 @@ fn validate_doctor(evidence: &Map<String, Value>) -> Result<String, String> {
     Ok(state.and_then(Value::as_str).unwrap_or("").to_string())
 }
 
-fn validate_install(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_install(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state").and_then(Value::as_str).unwrap_or("");
     if matches!(state, "installed" | "upgraded" | "unchanged")
         && evidence.len() == 2
@@ -279,7 +279,7 @@ fn validate_install(evidence: &Map<String, Value>) -> Result<String, String> {
     Err("install result is invalid".into())
 }
 
-fn validate_reload(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_reload(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state").and_then(Value::as_str).unwrap_or("");
     if state == "reloaded" {
         let old_pid = evidence.get("old_pid");
@@ -307,7 +307,7 @@ fn validate_reload(evidence: &Map<String, Value>) -> Result<String, String> {
     Err("reload result is invalid".into())
 }
 
-fn validate_rollback(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_rollback(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state").and_then(Value::as_str).unwrap_or("");
     match state {
         "unavailable"
@@ -339,7 +339,7 @@ fn validate_rollback(evidence: &Map<String, Value>) -> Result<String, String> {
     }
 }
 
-fn validate_recover(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_recover(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state").and_then(Value::as_str).unwrap_or("");
     if state == "not_required" && evidence.len() == 1 {
         return Ok(state.to_string());
@@ -373,7 +373,7 @@ fn validate_recover(evidence: &Map<String, Value>) -> Result<String, String> {
     Err("recover result is invalid".into())
 }
 
-fn validate_uninstall(evidence: &Map<String, Value>) -> Result<String, String> {
+fn validate_uninstall(evidence: &Map<String, Value>) -> errors::Result<String> {
     let state = evidence.get("state").and_then(Value::as_str).unwrap_or("");
     let rest = rest_keys(evidence, &["state", "stopped", "command_removed"]);
     let rest_ok = rest.is_empty()
@@ -396,7 +396,7 @@ fn validate_uninstall(evidence: &Map<String, Value>) -> Result<String, String> {
     Err("uninstall result is invalid".into())
 }
 
-pub fn admit(command: &str, raw: Option<&Value>) -> Result<Success, String> {
+pub fn admit(command: &str, raw: Option<&Value>) -> errors::Result<Success> {
     let Some(raw) = raw else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
@@ -427,7 +427,7 @@ pub fn admit(command: &str, raw: Option<&Value>) -> Result<Success, String> {
         "rollback" => validate_rollback(&evidence)?,
         "recover" => validate_recover(&evidence)?,
         "uninstall" => validate_uninstall(&evidence)?,
-        _ => return Err(format!("{command} result is invalid")),
+        _ => return Err(errors::plain(format!("{command} result is invalid"))),
     };
     let exit_code = if command == "doctor" && evidence.get("ok") == Some(&json!(false)) {
         1

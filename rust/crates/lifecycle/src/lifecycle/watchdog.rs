@@ -8,6 +8,8 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use openai_responses_proxy_rust_runtime::errors;
+
 use serde_json::Value;
 
 use openai_responses_proxy_rust_runtime::{bounded_log, config};
@@ -62,14 +64,16 @@ fn sleep(seconds: f64) {
     std::thread::sleep(Duration::from_secs_f64(seconds.max(0.05)));
 }
 
-fn environment() -> Result<(HashMap<String, String>, String, String), String> {
+fn environment() -> errors::Result<(HashMap<String, String>, String, String)> {
     let executable = std::env::current_exe()
-        .map_err(|_| "running product executable is unavailable".to_string())?;
+        .map_err(|_| errors::plain("running product executable is unavailable"))?;
     let carrier =
         runtime_spec::from_executable(&Value::String(executable.to_string_lossy().into_owned()))?;
     let projected = runtime_spec::environment(&carrier)?;
     let Value::Object(map) = projected else {
-        return Err("runtime configuration environment is invalid".to_string());
+        return Err(errors::plain(
+            "runtime configuration environment is invalid",
+        ));
     };
     let source: HashMap<String, String> = map
         .into_iter()

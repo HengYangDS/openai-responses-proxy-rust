@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use openai_responses_proxy_rust_runtime::errors;
 mod deps;
 mod diagnostic;
 mod execution;
@@ -14,11 +15,11 @@ mod json;
 
 use serde_json::Value;
 
-pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> Result<String, String> {
+pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> errors::Result<String> {
     Ok(execution::retry_disposition(code, &err_body))
 }
 
-pub fn exhausted_payload(attempts: i64) -> Result<Vec<u8>, String> {
+pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
     crate::protocol::error_payload(
         "Upstream rejected bounded Responses recovery; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
@@ -37,7 +38,7 @@ pub fn compact_request(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     execution::compact_request(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
@@ -50,18 +51,18 @@ pub fn recover_dialogue(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     execution::recover_dialogue(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
-pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> Result<bool, String> {
+pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> errors::Result<bool> {
     Ok(execution::is_exact_validation_error(
         status_code,
         &error_body,
     ))
 }
 
-pub fn format_diagnostic(diagnostic: Value) -> Result<String, String> {
+pub fn format_diagnostic(diagnostic: Value) -> errors::Result<String> {
     diagnostic::format_diagnostic(&diagnostic)
 }
 
@@ -77,7 +78,7 @@ pub fn build_recovery(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let out = input::build_recovery(&raw, budget, input_dependencies, prompt_cache_key_removed)?;
     let recovery = match out.recovery {
         Some(bytes) => json::bytes_value(&bytes),

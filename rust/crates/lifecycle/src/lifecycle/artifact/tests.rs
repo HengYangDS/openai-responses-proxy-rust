@@ -134,11 +134,12 @@ fn admit_refuses_foreign_platform_and_invalid_signature() {
     assert!(
         admit(&archive, &anchor)
             .unwrap_err()
+            .to_string()
             .contains("checksum signature is unavailable")
     );
     std::fs::write(directory.join("SHA256SUMS.sig"), b"not a signature").unwrap();
     let error = admit(&archive, &anchor).unwrap_err();
-    assert!(error.contains("signature"), "{error}");
+    assert!(error.to_string().contains("signature"), "{error}");
     let _ = std::fs::remove_dir_all(&directory);
 }
 

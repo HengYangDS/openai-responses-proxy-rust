@@ -1,5 +1,6 @@
 //! Transaction terminal effects and exact disposal.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -10,7 +11,7 @@ use super::super::{
     command, context::InstallationContext, encoded, generation, owned_files, projection, records,
 };
 
-fn journal_state(journal: &Value) -> Result<String, String> {
+fn journal_state(journal: &Value) -> errors::Result<String> {
     match encoded::dict_get(journal, "state")? {
         Some(Value::String(state)) => Ok(state),
         _ => Err(encoded::install_error(
@@ -19,7 +20,7 @@ fn journal_state(journal: &Value) -> Result<String, String> {
     }
 }
 
-fn journal_text(journal: &Value, field: &str) -> Result<String, String> {
+fn journal_text(journal: &Value, field: &str) -> errors::Result<String> {
     match encoded::dict_get(journal, field)? {
         Some(Value::String(value)) => Ok(value),
         _ => Err(encoded::install_error(
@@ -28,7 +29,7 @@ fn journal_text(journal: &Value, field: &str) -> Result<String, String> {
     }
 }
 
-fn journal_optional_text(journal: &Value, field: &str) -> Result<Option<String>, String> {
+fn journal_optional_text(journal: &Value, field: &str) -> errors::Result<Option<String>> {
     match encoded::dict_get(journal, field)? {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(value)) => Ok(Some(value)),
@@ -38,11 +39,11 @@ fn journal_optional_text(journal: &Value, field: &str) -> Result<Option<String>,
     }
 }
 
-fn journal_snapshot_sha(journal: &Value) -> Result<Option<String>, String> {
+fn journal_snapshot_sha(journal: &Value) -> errors::Result<Option<String>> {
     journal_optional_text(journal, "snapshot_sha256")
 }
 
-fn previous_pair(journal: &Value) -> Result<Option<generation::Selection>, String> {
+fn previous_pair(journal: &Value) -> errors::Result<Option<generation::Selection>> {
     let previous = journal_optional_text(journal, "previous_generation")?;
     let predecessor = journal_optional_text(journal, "previous_predecessor")?;
     Ok(previous.map(|active| generation::Selection {
@@ -67,7 +68,7 @@ fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-fn remaining_after_purge(value: &Value) -> Result<Vec<String>, String> {
+fn remaining_after_purge(value: &Value) -> errors::Result<Vec<String>> {
     let items = match value.get("$tuple").and_then(Value::as_array) {
         Some(items) => items,
         None => return Err(encoded::install_error("payload disposal result is invalid")),
@@ -87,13 +88,13 @@ fn remaining_after_purge(value: &Value) -> Result<Vec<String>, String> {
 }
 
 /// Return whether a reverse transition targets the selected predecessor itself.
-pub fn reuses_retained_generation(journal: &Value) -> Result<bool, String> {
+pub fn reuses_retained_generation(journal: &Value) -> errors::Result<bool> {
     let transaction_id = encoded::dict_get(journal, "transaction_id")?.unwrap_or(Value::Null);
     let predecessor = encoded::dict_get(journal, "previous_predecessor")?.unwrap_or(Value::Null);
     Ok(encoded::value_eq(&transaction_id, &predecessor))
 }
 
-fn require_real_directory(root: &Path) -> Result<(), String> {
+fn require_real_directory(root: &Path) -> errors::Result<()> {
     if is_symlink(root) || !is_dir(root) {
         return Err(encoded::install_error(
             "payload transaction root is not a real directory",
@@ -105,7 +106,7 @@ fn require_real_directory(root: &Path) -> Result<(), String> {
 fn remove_transaction_root(
     ctx: &InstallationContext,
     snapshot_sha256: Option<&str>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let root = records::transaction_root(ctx);
     if !exists_or_symlink(&root) {
         return Ok(());
@@ -142,7 +143,7 @@ fn remove_transaction_root(
     Ok(())
 }
 
-fn remove_stale_root_temporaries(ctx: &InstallationContext) -> Result<(), String> {
+fn remove_stale_root_temporaries(ctx: &InstallationContext) -> errors::Result<()> {
     let install = Path::new(&ctx.install_dir);
     if !exists_or_symlink(install) {
         return Ok(());
@@ -159,7 +160,7 @@ fn remove_stale_root_temporaries(ctx: &InstallationContext) -> Result<(), String
 fn retained_predecessor(
     ctx: &InstallationContext,
     previous: &str,
-) -> Result<Option<String>, String> {
+) -> errors::Result<Option<String>> {
     let predecessor = generation::path(ctx, previous)?;
     if !exists_or_symlink(&predecessor) {
         return Ok(None);
@@ -170,7 +171,7 @@ fn retained_predecessor(
 fn select_retention(
     ctx: &InstallationContext,
     journal: &Value,
-) -> Result<generation::Selection, String> {
+) -> errors::Result<generation::Selection> {
     let active = journal_text(journal, "transaction_id")?;
     let fresh = encoded::dict_get(journal, "fresh")?.unwrap_or(Value::Bool(false));
     let previous_generation = journal_optional_text(journal, "previous_generation")?;
@@ -207,7 +208,7 @@ fn select_retention(
     }
 }
 
-fn removal_map(journal: &Value) -> Result<Map<String, Value>, String> {
+fn removal_map(journal: &Value) -> errors::Result<Map<String, Value>> {
     let files = records::removal_files(journal)?;
     files
         .as_object()
@@ -220,7 +221,7 @@ pub fn complete_transaction(
     ctx: &InstallationContext,
     journal: &Value,
     outcome: &str,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let mut terminal = journal.as_object().cloned().unwrap_or_default();
     terminal.remove("phase");
     terminal.remove("reason");
@@ -233,7 +234,7 @@ pub fn complete_transaction(
     finish_cleanup(ctx, &terminal)
 }
 
-fn remove_candidate_generation(ctx: &InstallationContext, journal: &Value) -> Result<(), String> {
+fn remove_candidate_generation(ctx: &InstallationContext, journal: &Value) -> errors::Result<()> {
     if reuses_retained_generation(journal)? {
         return Ok(());
     }
@@ -257,7 +258,7 @@ fn installed_backup_path(ctx: &InstallationContext) -> std::path::PathBuf {
 }
 
 /// Preserve the prior installed release record before an activated candidate can write one.
-pub fn backup_installed_state(ctx: &InstallationContext) -> Result<(), String> {
+pub fn backup_installed_state(ctx: &InstallationContext) -> errors::Result<()> {
     let installed = records::installed_path(ctx);
     if !exists_or_symlink(&installed) {
         return Ok(());
@@ -271,7 +272,7 @@ pub fn backup_installed_state(ctx: &InstallationContext) -> Result<(), String> {
 }
 
 /// Restore the installed release record after an activated candidate did not finalize.
-pub fn restore_installed_state(ctx: &InstallationContext) -> Result<(), String> {
+pub fn restore_installed_state(ctx: &InstallationContext) -> errors::Result<()> {
     let root = records::transaction_root(ctx);
     let backup = installed_backup_path(ctx);
     let target = records::installed_path(ctx);
@@ -293,7 +294,7 @@ pub fn restore_prior_projection(
     ctx: &InstallationContext,
     journal: &Value,
     previous: Option<&generation::Selection>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let selection = generation::read(ctx)?;
     let candidate = journal_text(journal, "transaction_id")?;
     let candidate_ctx = generation::context(ctx, &candidate)?;
@@ -354,7 +355,7 @@ pub fn restore_prior_projection(
 }
 
 /// Resume only disposal; terminal projections and supervision remain unchanged.
-pub fn finish_cleanup(ctx: &InstallationContext, journal: &Value) -> Result<Value, String> {
+pub fn finish_cleanup(ctx: &InstallationContext, journal: &Value) -> errors::Result<Value> {
     remove_stale_root_temporaries(ctx)?;
     let state = journal_state(journal)?;
     let mut working = journal.clone();
@@ -439,12 +440,12 @@ pub fn finish_cleanup(ctx: &InstallationContext, journal: &Value) -> Result<Valu
 }
 
 /// Record one serving installation and close its retained transaction.
-pub fn close_finalized(ctx: &InstallationContext, journal: &Value) -> Result<Value, String> {
+pub fn close_finalized(ctx: &InstallationContext, journal: &Value) -> errors::Result<Value> {
     select_retention(ctx, journal)?;
     complete_transaction(ctx, journal, "finalized")
 }
 
-pub fn recover(ctx: &InstallationContext) -> Result<Value, String> {
+pub fn recover(ctx: &InstallationContext) -> errors::Result<Value> {
     let journal = records::read_journal(ctx)?;
     let state = journal_state(&journal)?;
     match state.as_str() {

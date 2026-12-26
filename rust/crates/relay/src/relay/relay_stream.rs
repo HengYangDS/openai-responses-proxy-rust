@@ -7,8 +7,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::downstream::{
-    self, DOWNSTREAM_DEADLINE, error_label, send_payload, send_stream_headers, set_handler_close,
-    write_handler,
+    self, DOWNSTREAM_DEADLINE, send_payload, send_stream_headers, set_handler_close, write_handler,
 };
 use super::exchange;
 use super::sse::{self, StreamResult};
@@ -30,7 +29,7 @@ fn read_stream(
     deadline: f64,
     hold: bool,
     headers_sent: &Cell<bool>,
-) -> Result<StreamResult, String> {
+) -> errors::Result<StreamResult> {
     let outcome = sse::read_one_stream(
         handler,
         stream,
@@ -46,23 +45,26 @@ fn read_stream(
     outcome
 }
 
-fn is_client_closed(error: &str) -> bool {
-    errors::is_class(error, errors::CLIENT_CLOSED)
+fn is_client_closed(error: &errors::ProductError) -> bool {
+    error.is_class(errors::CLIENT_CLOSED)
 }
 
-fn is_http_error(error: &str) -> bool {
-    errors::is_class(error, errors::UPSTREAM_HTTP)
+fn is_http_error(error: &errors::ProductError) -> bool {
+    error.is_class(errors::UPSTREAM_HTTP)
 }
 
-fn log_reconnect_failed(request_id: i64, error: &str, path: &str) {
+fn log_reconnect_failed(request_id: i64, error: &errors::ProductError, path: &str) {
     operational_log::log(&format!(
         "req={request_id} event=sse_reconnect_failed exception={} path={}",
-        error_label(error),
+        error.class(),
         operational_log::safe_request_path(path),
     ));
 }
 
-fn relay_degraded_http_error(relay: &mut RelayContext<'_>, error: &str) -> Result<(), String> {
+fn relay_degraded_http_error(
+    relay: &mut RelayContext<'_>,
+    error: &errors::ProductError,
+) -> errors::Result<()> {
     let Some(response) = upstream::http_error_response(error) else {
         let _ = set_handler_close(relay.exchange);
         operational_log::log(&format!(
@@ -121,7 +123,7 @@ struct RelayContext<'a> {
     degraded_in_stream: bool,
 }
 
-fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, String> {
+fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOutcome> {
     let headers_sent = Cell::new(false);
     let reopen_enabled = relay.reopen_enabled;
     let max_attempts: i64 = if reopen_enabled { 6 } else { 1 };
@@ -184,7 +186,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
                                 let deadline_hit = exchange::is_exchange_deadline(&error)
                                     || clock::monotonic() >= relay.deadline;
                                 outcome_unknown =
-                                    errors::is_class(&error, upstream::UPSTREAM_OUTCOME_UNKNOWN);
+                                    error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN);
                                 if deadline_hit {
                                     result.detail = "deadline".to_string();
                                 }
@@ -267,7 +269,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
                 log_reconnect_failed(relay.request_id, &error, relay.path);
                 let deadline_hit =
                     exchange::is_exchange_deadline(&error) || clock::monotonic() >= relay.deadline;
-                let outcome = errors::is_class(&error, upstream::UPSTREAM_OUTCOME_UNKNOWN);
+                let outcome = error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN);
                 if deadline_hit {
                     result.detail = "deadline".to_string();
                 }
@@ -321,8 +323,8 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
     } else {
         let label = result
             .error
-            .as_deref()
-            .map(error_label)
+            .as_ref()
+            .map(|error| error.class().to_string())
             .unwrap_or_else(|| "none".to_string());
         operational_log::log(&format!(
             "req={} event=sse_end_without_terminal detail={} exception={label} reason={} events={} path={safe_path} last={}",
@@ -342,7 +344,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> Result<RelayOutcome, St
     })
 }
 
-fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> Result<(), String> {
+fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors::Result<()> {
     if outcome.http_relayed {
         return Ok(());
     }
@@ -422,7 +424,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> Result
     Ok(())
 }
 
-fn guarded(exchange: &mut Value, response: &Value) -> Result<(), String> {
+fn guarded(exchange: &mut Value, response: &Value) -> errors::Result<()> {
     let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
@@ -455,7 +457,7 @@ fn guarded(exchange: &mut Value, response: &Value) -> Result<(), String> {
 }
 
 /// `relay_sse(exchange, response)`: relay one Responses SSE stream with bounded recovery.
-pub fn relay_sse(exchange: &mut Value, response: Value) -> Result<(), String> {
+pub fn relay_sse(exchange: &mut Value, response: Value) -> errors::Result<()> {
     let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
@@ -468,7 +470,7 @@ pub fn relay_sse(exchange: &mut Value, response: Value) -> Result<(), String> {
         Err(error) => {
             if is_client_closed(&error) {
                 downstream::client_closed(exchange)
-            } else if errors::is_class(&error, DOWNSTREAM_DEADLINE) {
+            } else if error.is_class(DOWNSTREAM_DEADLINE) {
                 set_handler_close(exchange)?;
                 exchange::exchange_log(exchange, "downstream_write_deadline", "")
             } else {
@@ -476,7 +478,7 @@ pub fn relay_sse(exchange: &mut Value, response: Value) -> Result<(), String> {
                 exchange::exchange_log(
                     exchange,
                     "stream_handler_exception",
-                    &format!("exception={} ", error_label(&error)),
+                    &format!("exception={} ", error.class()),
                 )
             }
         }

@@ -1,5 +1,6 @@
 //! Immutable payload generations selected from one stable control root.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -22,7 +23,7 @@ pub struct Selection {
     pub predecessor: Option<String>,
 }
 
-fn require_name(generation: &str) -> Result<(), String> {
+fn require_name(generation: &str) -> errors::Result<()> {
     if identity::is_payload_generation_name_text(generation) {
         Ok(())
     } else {
@@ -36,7 +37,7 @@ pub fn root(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(GENERATIONS_DIRNAME)
 }
 
-pub fn path(ctx: &InstallationContext, generation: &str) -> Result<PathBuf, String> {
+pub fn path(ctx: &InstallationContext, generation: &str) -> errors::Result<PathBuf> {
     require_name(generation)?;
     Ok(root(ctx).join(generation))
 }
@@ -45,7 +46,7 @@ pub fn selector_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(SELECTOR_FILENAME)
 }
 
-pub fn context(ctx: &InstallationContext, generation: &str) -> Result<RuntimeContext, String> {
+pub fn context(ctx: &InstallationContext, generation: &str) -> errors::Result<RuntimeContext> {
     let executable = inventory::installed_executable(&path(ctx, generation)?.to_string_lossy());
     Ok(ctx.for_executable(executable))
 }
@@ -72,7 +73,7 @@ fn is_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
+pub fn read(ctx: &InstallationContext) -> errors::Result<Option<Selection>> {
     let selector = selector_path(ctx);
     if !exists_or_symlink(&selector) {
         return Ok(None);
@@ -104,18 +105,18 @@ pub fn read(ctx: &InstallationContext) -> Result<Option<Selection>, String> {
     }))
 }
 
-pub fn selected_context(ctx: &InstallationContext) -> Result<Option<RuntimeContext>, String> {
+pub fn selected_context(ctx: &InstallationContext) -> errors::Result<Option<RuntimeContext>> {
     match read(ctx)? {
         None => Ok(None),
         Some(selection) => Ok(Some(context(ctx, &selection.active)?)),
     }
 }
 
-pub fn require_selected_context(ctx: &InstallationContext) -> Result<RuntimeContext, String> {
+pub fn require_selected_context(ctx: &InstallationContext) -> errors::Result<RuntimeContext> {
     selected_context(ctx)?.ok_or_else(|| encoded::install_error(NO_SELECTION))
 }
 
-pub fn owned_contexts(ctx: &InstallationContext) -> Result<Vec<RuntimeContext>, String> {
+pub fn owned_contexts(ctx: &InstallationContext) -> errors::Result<Vec<RuntimeContext>> {
     let generations = root(ctx);
     if !exists_or_symlink(&generations) {
         return Ok(Vec::new());
@@ -150,7 +151,7 @@ fn require_generation(
     ctx: &InstallationContext,
     generation: &str,
     role: &str,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let selected = path(ctx, generation)?;
     if is_symlink(&selected) || !is_dir(&selected) {
         return Err(encoded::install_error(format!(
@@ -170,7 +171,7 @@ pub fn select(
     ctx: &InstallationContext,
     active: &str,
     predecessor: Option<&str>,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     require_generation(ctx, active, "active")?;
     if let Some(predecessor) = predecessor {
         require_generation(ctx, predecessor, "predecessor")?;
@@ -193,7 +194,7 @@ pub fn select(
     )
 }
 
-pub fn clear(ctx: &InstallationContext) -> Result<(), String> {
+pub fn clear(ctx: &InstallationContext) -> errors::Result<()> {
     let selector = selector_path(ctx);
     if is_symlink(&selector) {
         return Err(encoded::install_error(
@@ -223,7 +224,7 @@ fn remaining_from_purge(value: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> Result<(), String> {
+pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> errors::Result<()> {
     let selection = read(ctx)?;
     if let Some(selection) = &selection
         && (generation == selection.active || selection.predecessor.as_deref() == Some(generation))
@@ -270,7 +271,7 @@ pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> Res
     Ok(())
 }
 
-pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> Result<Value, String> {
+pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> errors::Result<Value> {
     let mut keep = vec![selection.active.clone()];
     if let Some(predecessor) = &selection.predecessor {
         keep.push(predecessor.clone());
@@ -298,7 +299,7 @@ pub fn prune(
     ctx: &InstallationContext,
     selection: &Selection,
     files: &Value,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let generations = root(ctx);
     if is_symlink(&generations) || !is_dir(&generations) {
         return Err(encoded::install_error(

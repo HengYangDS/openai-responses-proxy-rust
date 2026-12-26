@@ -138,9 +138,10 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
                     input_dependencies = deps;
                 }
                 Err(error) => {
-                    let reason = errors::message_of(&error, errors::PROJECTION_REJECTED)
+                    let reason = error
+                        .message_of(errors::PROJECTION_REJECTED)
                         .map(str::to_string)
-                        .unwrap_or(error);
+                        .unwrap_or_else(|| error.to_string());
                     return failed(reason, prompt_cache_key_removed);
                 }
             }
@@ -201,7 +202,7 @@ fn none_tuple() -> Value {
     json!({"$tuple": [Value::Null, Value::Null]})
 }
 
-fn none() -> Result<Value, String> {
+fn none() -> errors::Result<Value> {
     Ok(none_tuple())
 }
 
@@ -318,7 +319,7 @@ pub fn compact_request(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let Some(bounded_budget) = budget_of(raw, budget) else {
         return none();
     };
@@ -405,7 +406,7 @@ pub fn build_recovery(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<(Option<Vec<u8>>, Option<RecoveryMetrics>), String> {
+) -> errors::Result<(Option<Vec<u8>>, Option<RecoveryMetrics>)> {
     Ok(
         match try_build(raw, budget, input_dependencies, prompt_cache_key_removed)? {
             Some((recovery, metrics)) => (Some(recovery), Some(metrics)),
@@ -419,7 +420,7 @@ fn try_build(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Option<(Vec<u8>, RecoveryMetrics)>, String> {
+) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics)>> {
     if budget <= 0 {
         return Ok(None);
     }
@@ -497,7 +498,7 @@ pub fn recover_dialogue(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let Some(bounded_budget) = budget_of(raw, budget) else {
         return none();
     };

@@ -1,5 +1,6 @@
 //! One portable projection of an installed native product runtime.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::collections::HashMap;
 
 use sha2::{Digest, Sha256};
@@ -102,7 +103,7 @@ impl RuntimeContext {
     }
 }
 
-pub fn validate_port(port: i64) -> Result<i64, String> {
+pub fn validate_port(port: i64) -> errors::Result<i64> {
     if !(1..=config::MAX_TCP_PORT).contains(&port) {
         return Err(encoded::install_error(
             "port must be an integer in 1..65535",
@@ -116,7 +117,7 @@ pub fn validate_log_retention(
     name: &str,
     minimum: i64,
     maximum: i64,
-) -> Result<i64, String> {
+) -> errors::Result<i64> {
     if !(minimum..=maximum).contains(&value) {
         return Err(encoded::install_error(format!(
             "{name} must be an integer in {minimum}..{maximum}"
@@ -132,7 +133,7 @@ impl InstallationContext {
         proxy_log_backup_count: i64,
         watchdog_log_max_bytes: i64,
         watchdog_log_backup_count: i64,
-    ) -> Result<Self, String> {
+    ) -> errors::Result<Self> {
         let environment = process_environment();
         let home = config::home_dir();
         let mut context = Self {
@@ -197,7 +198,8 @@ impl InstallationContext {
                 }
             }
         }
-        let settings = config::load(&projected).map_err(encoded::install_error)?;
+        let settings =
+            config::load(&projected).map_err(|error| encoded::install_error(error.to_string()))?;
         context.request_body_max_bytes = settings.request_body_max_bytes;
         context.request_body_timeout = settings.request_body_timeout;
         context.sse_buffer_max_bytes = settings.sse_buffer_max_bytes;

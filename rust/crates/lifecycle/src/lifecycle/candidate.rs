@@ -1,5 +1,6 @@
 //! Validation and materialization of one admitted native payload candidate.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Duration;
@@ -16,8 +17,8 @@ use super::projection;
 use super::records;
 use super::system_tools;
 
-fn invalid(message: &str) -> String {
-    message.to_string()
+fn invalid(message: &str) -> errors::ProductError {
+    errors::plain(message)
 }
 
 fn is_runtime_state(name: &str) -> bool {
@@ -63,7 +64,7 @@ fn digests(artifact: &AdmittedArtifact) -> Map<String, Value> {
 }
 
 /// Build the installed manifest for one validated candidate.
-pub fn manifest_for(artifact: &AdmittedArtifact) -> Result<Value, String> {
+pub fn manifest_for(artifact: &AdmittedArtifact) -> errors::Result<Value> {
     projection::manifest_for_digests(
         &artifact.version,
         &Value::Object(digests(artifact)),
@@ -72,7 +73,7 @@ pub fn manifest_for(artifact: &AdmittedArtifact) -> Result<Value, String> {
 }
 
 /// Reject an admitted candidate whose payload contract is inconsistent.
-pub fn validate(artifact: &AdmittedArtifact) -> Result<(), String> {
+pub fn validate(artifact: &AdmittedArtifact) -> errors::Result<()> {
     if !records::is_version_text(&artifact.version) {
         return Err(invalid("released payload version is invalid"));
     }
@@ -141,7 +142,7 @@ pub fn reject_unowned_collisions(
     ctx: &RuntimeContext,
     previous_owned: &BTreeSet<String>,
     candidate_paths: &[String],
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);
     let mut paths: Vec<&str> = candidate_paths.iter().map(String::as_str).collect();
@@ -159,7 +160,7 @@ pub fn reject_unowned_collisions(
 }
 
 /// Write candidate bytes, manifest, receipt and runtime configuration into one generation.
-pub fn write_projection(ctx: &RuntimeContext, artifact: &AdmittedArtifact) -> Result<(), String> {
+pub fn write_projection(ctx: &RuntimeContext, artifact: &AdmittedArtifact) -> errors::Result<()> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);
     for blob in &artifact.files {
@@ -190,7 +191,7 @@ pub fn write_projection(ctx: &RuntimeContext, artifact: &AdmittedArtifact) -> Re
 }
 
 /// Start the exact installed native executable before supervision begins.
-pub fn prewarm(ctx: &RuntimeContext) -> Result<(), String> {
+pub fn prewarm(ctx: &RuntimeContext) -> errors::Result<()> {
     let payload_dir = ctx.payload_dir();
     let environment = native_environment(Path::new(&payload_dir), Path::new(&ctx.log_dir));
     let output = system_tools::run_bounded_with_env(

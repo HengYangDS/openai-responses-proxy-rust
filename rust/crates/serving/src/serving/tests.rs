@@ -46,7 +46,7 @@ fn sha256_file_hashes_content_and_reports_missing_paths() {
     std::fs::remove_file(&path).unwrap();
     let missing = std::env::temp_dir().join("serving-test-missing-path");
     let error = digest::sha256_file(&missing).unwrap_err();
-    assert!(error.contains("\"IoError\""));
+    assert!(error.to_string().contains("\"IoError\""));
 }
 
 #[test]
@@ -83,7 +83,11 @@ fn runtime_payload_matches_maps_manifest_field_names_and_none() {
     assert!(identity::runtime_payload_matches(&runtime, &expected).unwrap());
     assert!(identity::runtime_payload_matches(&json!({}), &json!({"release": null})).unwrap());
     let error = identity::runtime_payload_matches(&json!(0), &json!({})).unwrap_err();
-    assert!(error.contains("value of type 'integer' has no attribute 'get'"));
+    assert!(
+        error
+            .to_string()
+            .contains("value of type 'integer' has no attribute 'get'")
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Exact disposal authority for a full uninstall.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -12,7 +13,7 @@ use super::super::{
 use super::completion::finish_cleanup;
 use super::support::exists_or_symlink;
 
-fn purged_release(ctx: &InstallationContext) -> Result<(String, String), String> {
+fn purged_release(ctx: &InstallationContext) -> errors::Result<(String, String)> {
     if let Some(installed) = records::read_installed(ctx)? {
         let version = records::require_version(&installed)?;
         let receipt = encoded::dict_get(&installed, "receipt_sha256")?.unwrap_or(Value::Null);
@@ -48,7 +49,7 @@ fn purged_release(ctx: &InstallationContext) -> Result<(String, String), String>
 }
 
 /// Record exact disposal authority after supervision and processes have exited.
-pub fn purge(ctx: &InstallationContext) -> Result<Value, String> {
+pub fn purge(ctx: &InstallationContext) -> errors::Result<Value> {
     if records::status(ctx)?.is_some() {
         return Err(encoded::install_error(
             "complete payload recovery before uninstalling",

@@ -1,5 +1,6 @@
 //! Owned payload disposal.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -28,7 +29,7 @@ fn disposal_identity(root: &Path, target: &Path) -> Result<Vec<(u64, u64)>, std:
     Ok(identities)
 }
 
-fn disposal_failure(relative: &str, error: &std::io::Error) -> String {
+fn disposal_failure(relative: &str, error: &std::io::Error) -> errors::ProductError {
     let detail = match error.raw_os_error() {
         Some(code) => format!(" (OS error {code})"),
         None => String::new(),
@@ -38,7 +39,7 @@ fn disposal_failure(relative: &str, error: &std::io::Error) -> String {
     ))
 }
 
-fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
+fn remaining_paths(install: &Path) -> errors::Result<Vec<String>> {
     let Ok(_metadata) = std::fs::symlink_metadata(encoded::fs_path(install)) else {
         return Ok(Vec::new());
     };
@@ -85,7 +86,7 @@ fn remaining_paths(install: &Path) -> Result<Vec<String>, String> {
     Ok(remaining)
 }
 
-pub fn purge_owned_files(root: &Path, files: &Value) -> Result<Value, String> {
+pub fn purge_owned_files(root: &Path, files: &Value) -> errors::Result<Value> {
     let Some(map) = encoded::dict_view(files) else {
         return Err(encoded::attribute_error(files, "items"));
     };

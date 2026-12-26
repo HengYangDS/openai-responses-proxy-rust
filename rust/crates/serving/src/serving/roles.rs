@@ -10,7 +10,7 @@ pub const PREWARM_MODE: &str = "--internal-prewarm";
 pub const LISTENER_ROLES: [&str; 1] = [LISTENER_MODE];
 pub const RUNTIME_ROLES: [&str; 3] = [LISTENER_MODE, WATCHDOG_MODE, PREWARM_MODE];
 
-pub fn current_executable() -> Result<PathBuf, String> {
+pub fn current_executable() -> errors::Result<PathBuf> {
     let unavailable = || {
         errors::labelled(
             errors::RUNTIME_STATE,

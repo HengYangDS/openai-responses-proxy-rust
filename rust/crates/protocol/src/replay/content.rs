@@ -14,11 +14,11 @@ use url::is_replayable_image_url;
 pub(super) const OPAQUE_CONTENT_MARKER: &str =
     "[opaque provider content omitted: not portable across providers]";
 /// The error the source raises for every rejected structure.
-pub(super) fn reject<T>(reason: &str) -> Result<T, String> {
+pub(super) fn reject<T>(reason: &str) -> errors::Result<T> {
     Err(errors::labelled(errors::PROJECTION_REJECTED, reason))
 }
 
-fn reject_value(reason: &str) -> String {
+fn reject_value(reason: &str) -> errors::ProductError {
     errors::labelled(errors::PROJECTION_REJECTED, reason)
 }
 
@@ -30,7 +30,7 @@ fn is_in(value: Option<&Value>, choices: &[&str]) -> bool {
     choices.iter().any(|c| is_str(value, c))
 }
 
-fn text_block_value(typed: &DictRef<'_>, block_type: Option<&Value>) -> Result<Vec<u32>, String> {
+fn text_block_value(typed: &DictRef<'_>, block_type: Option<&Value>) -> errors::Result<Vec<u32>> {
     if is_str(block_type, "input_text") {
         if !typed.keys_within(&["type", "text", "prompt_cache_breakpoint"]) {
             return reject("invalid_text_block");
@@ -116,7 +116,7 @@ pub(super) fn project_input_content(
     allow_images: bool,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<InputContent, String> {
+) -> errors::Result<InputContent> {
     if let Some(points) = string_points(value)
         && !points.is_empty()
     {
@@ -235,7 +235,7 @@ pub(super) fn project_assistant_text(
     value: &Value,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<AssistantText, String> {
+) -> errors::Result<AssistantText> {
     if let Some(points) = string_points(value) {
         if !points.is_empty() {
             if root_ciphertext != 0 && encrypted_marker {
@@ -329,6 +329,6 @@ pub(super) fn project_assistant_text(
 }
 
 /// The exported `reject`: always the source's error.
-pub(super) fn reject_exported(reason: String) -> Result<Value, String> {
+pub(super) fn reject_exported(reason: String) -> errors::Result<Value> {
     Err(reject_value(&reason))
 }

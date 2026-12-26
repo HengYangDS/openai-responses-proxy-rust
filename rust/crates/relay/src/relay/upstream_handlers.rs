@@ -1,5 +1,6 @@
 //! Upstream header, casefold and opener helpers.
 
+use crate::runtime::errors;
 use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_runtime::identity;
@@ -11,7 +12,7 @@ pub fn user_agent() -> String {
     format!("{}/{}", identity::PRODUCT_SLUG, identity::VERSION)
 }
 
-pub fn header_value(headers: &Value, name: &str, default: &str) -> Result<Value, String> {
+pub fn header_value(headers: &Value, name: &str, default: &str) -> errors::Result<Value> {
     let normalized = casefold(name);
     for (key, value) in encoded::dict_items(headers)? {
         let key_text =

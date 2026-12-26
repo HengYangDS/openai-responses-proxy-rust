@@ -1,5 +1,6 @@
 //! Symlink-safe paths, file I/O, and inventories for owned payload bytes.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -21,7 +22,7 @@ pub const OWNED_PAYLOAD_METADATA: [&str; 3] = [
     inventory::RUNTIME_CONFIG_FILENAME,
 ];
 
-pub fn canonical_relative(value: &Value, label: &str) -> Result<String, String> {
+pub fn canonical_relative(value: &Value, label: &str) -> errors::Result<String> {
     let Value::String(text) = value else {
         return Err(encoded::install_error(format!(
             "{label} path must be a non-empty string"
@@ -61,7 +62,7 @@ fn repr_text(text: &str) -> String {
     }
 }
 
-pub fn declared_files(manifest: &Value) -> Result<Value, String> {
+pub fn declared_files(manifest: &Value) -> errors::Result<Value> {
     let files = encoded::dict_get(manifest, "files")?.unwrap_or(Value::Null);
     let Some(map) = encoded::dict_view(&files) else {
         return Err(encoded::install_error(
@@ -84,7 +85,7 @@ pub fn declared_files(manifest: &Value) -> Result<Value, String> {
     Ok(json!({"$set": paths}))
 }
 
-pub fn current_inventory(root: &Path) -> Result<Value, String> {
+pub fn current_inventory(root: &Path) -> errors::Result<Value> {
     let manifest = read_json_object(
         &root.join(inventory::MANIFEST_FILENAME),
         "installed payload manifest",
@@ -120,7 +121,7 @@ pub fn path(root: &Path, relative: &str) -> PathBuf {
     result
 }
 
-pub fn remove_empty_owned_directories(install: &Path, owned: &[String]) -> Result<(), String> {
+pub fn remove_empty_owned_directories(install: &Path, owned: &[String]) -> errors::Result<()> {
     let mut directories: Vec<String> = Vec::new();
     for relative in owned {
         let parts: Vec<&str> = relative.split('/').collect();

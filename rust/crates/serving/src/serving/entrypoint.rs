@@ -79,7 +79,7 @@ fn server_bindings() -> server::Bindings {
     }
 }
 
-fn listener_port(source: &HashMap<String, String>) -> Result<i64, String> {
+fn listener_port(source: &HashMap<String, String>) -> errors::Result<i64> {
     runtime_config::listener_port(source)
 }
 
@@ -114,7 +114,7 @@ pub fn runtime_status() -> Map<String, Value> {
     }
 }
 
-pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
+pub fn bootstrap(executable: Option<PathBuf>) -> errors::Result<Bootstrap> {
     let selected = match executable {
         Some(executable) => executable,
         None => roles::current_executable()?,
@@ -137,13 +137,13 @@ pub fn bootstrap(executable: Option<PathBuf>) -> Result<Bootstrap, String> {
     })
 }
 
-pub fn create_server(address: Option<(String, i64)>) -> Result<ResilientProxyServer, String> {
+pub fn create_server(address: Option<(String, i64)>) -> errors::Result<ResilientProxyServer> {
     let address = match address {
         Some(address) => address,
         None => (
             runtime_config::listener_host().to_string(),
             listener_port(&environment_source())
-                .map_err(|error| errors::labelled(errors::CONFIGURATION, &error))?,
+                .map_err(|error| errors::labelled(errors::CONFIGURATION, &error.to_string()))?,
         ),
     };
     ResilientProxyServer::new(address, server_bindings(), true)
@@ -157,10 +157,7 @@ pub fn run() -> i32 {
             }
         }
         Err(error) => {
-            let class = error
-                .split_once(": ")
-                .map(|(kind, _)| kind)
-                .unwrap_or(&error);
+            let class = error.class();
             let class = class.rsplit('.').next().unwrap_or(class);
             log_line(&format!("event=payload_identity_error exception={class}"));
             return 2;
@@ -182,10 +179,7 @@ pub fn run() -> i32 {
     let server = match create_server(None) {
         Ok(server) => Arc::new(server),
         Err(error) => {
-            let class = error
-                .split_once(": ")
-                .map(|(kind, _)| kind)
-                .unwrap_or(&error);
+            let class = error.class();
             log_line(&format!(
                 "event=listener_bind_failed listener={host}:{port} exception={class}"
             ));

@@ -18,7 +18,7 @@ pub enum Deps {
     Invalid(String),
 }
 
-pub fn attr_error(type_name: &str, attr: &str) -> String {
+pub fn attr_error(type_name: &str, attr: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!("value of type '{type_name}' has no attribute '{attr}'"),
@@ -45,14 +45,14 @@ impl Deps {
             }
         })
     }
-    pub fn required(&self) -> Result<&BTreeSet<i64>, String> {
+    pub fn required(&self) -> errors::Result<&BTreeSet<i64>> {
         match self {
             Deps::Valid(d) => Ok(&d.required),
             Deps::Invalid(name) => Err(attr_error(name, "required")),
         }
     }
 
-    pub fn allows(&self, retained: &BTreeSet<i64>) -> Result<bool, String> {
+    pub fn allows(&self, retained: &BTreeSet<i64>) -> errors::Result<bool> {
         match self {
             Deps::Valid(d) => Ok(d.required.is_subset(retained)
                 && d.edges.iter().all(|(dependent, call)| {

@@ -36,8 +36,11 @@ pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
     ))
 }
 
-fn error_message(error: &str) -> &str {
-    errors::message_of(error, errors::INSTALL).unwrap_or(error)
+fn error_message(error: &errors::ProductError) -> String {
+    error
+        .message_of(errors::INSTALL)
+        .map(str::to_string)
+        .unwrap_or_else(|| error.to_string())
 }
 
 fn exists_or_symlink(path: &Path) -> bool {
@@ -62,7 +65,7 @@ fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-pub fn status(ctx: &InstallationContext) -> Result<Option<Value>, String> {
+pub fn status(ctx: &InstallationContext) -> errors::Result<Option<Value>> {
     let root = transaction_root(ctx);
     let journal_path = journal_path(ctx);
     if !exists_or_symlink(&root) && !exists_or_symlink(&journal_path) {
@@ -101,11 +104,11 @@ pub fn status(ctx: &InstallationContext) -> Result<Option<Value>, String> {
     Ok(Some(Value::Object(result)))
 }
 
-fn journal_invalid() -> String {
+fn journal_invalid() -> errors::ProductError {
     encoded::install_error("payload transaction journal fields are invalid")
 }
 
-pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
+pub fn read_journal(ctx: &InstallationContext) -> errors::Result<Value> {
     let root = transaction_root(ctx);
     if is_symlink(&root) {
         return Err(encoded::install_error(
@@ -272,7 +275,7 @@ pub fn read_journal(ctx: &InstallationContext) -> Result<Value, String> {
     Ok(journal)
 }
 
-fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
+fn removal_files_value(journal: &Value) -> errors::Result<Map<String, Value>> {
     let files = encoded::dict_get(journal, "files")?.unwrap_or(Value::Null);
     let state = encoded::dict_get_or_null(journal, "state")?;
     let Some(map) = encoded::dict_view(&files) else {
@@ -323,7 +326,7 @@ fn removal_files_value(journal: &Value) -> Result<Map<String, Value>, String> {
     Ok(result)
 }
 
-pub fn removal_files(journal: &Value) -> Result<Value, String> {
+pub fn removal_files(journal: &Value) -> errors::Result<Value> {
     Ok(Value::Object(removal_files_value(journal)?))
 }
 
@@ -342,7 +345,7 @@ pub struct JournalWrite {
     pub snapshot_sha256: Option<String>,
 }
 
-pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> Result<(), String> {
+pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> errors::Result<()> {
     let mut journal = Map::new();
     journal.insert(
         "schema_version".to_string(),
@@ -375,12 +378,12 @@ pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> Result<(
     store_journal(ctx, &Value::Object(journal))
 }
 
-pub fn store_journal(ctx: &InstallationContext, journal: &Value) -> Result<(), String> {
+pub fn store_journal(ctx: &InstallationContext, journal: &Value) -> errors::Result<()> {
     let encoded = digest::canonical_json(journal.clone())?;
     owned_files::write_bytes(&journal_path(ctx), &encoded, 0o600, None)
 }
 
-pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> Result<(), String> {
+pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> errors::Result<()> {
     let journal = journal_path(ctx);
     let parent = match journal.parent() {
         Some(path) if !path.as_os_str().is_empty() => path.to_path_buf(),
@@ -393,7 +396,7 @@ pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> Result<(),
     owned_files::remove_stale_temporaries(&parent, &name)
 }
 
-pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String> {
+pub fn read_installed(ctx: &InstallationContext) -> errors::Result<Option<Value>> {
     let path = installed_path(ctx);
     if !exists_or_symlink(&path) {
         return Ok(None);
@@ -425,7 +428,7 @@ pub fn read_installed(ctx: &InstallationContext) -> Result<Option<Value>, String
     Ok(Some(state))
 }
 
-pub fn require_version(state: &Value) -> Result<String, String> {
+pub fn require_version(state: &Value) -> errors::Result<String> {
     let version = encoded::dict_get(state, "version")?.unwrap_or(Value::Null);
     match version {
         Value::String(text) if is_version_text(&text) => Ok(text),
@@ -435,7 +438,7 @@ pub fn require_version(state: &Value) -> Result<String, String> {
     }
 }
 
-pub fn require_command(state: &Value) -> Result<String, String> {
+pub fn require_command(state: &Value) -> errors::Result<String> {
     let command = encoded::dict_get(state, "command")?.unwrap_or(Value::Null);
     match command {
         Value::String(text) if !text.is_empty() && text.starts_with('/') => Ok(text),

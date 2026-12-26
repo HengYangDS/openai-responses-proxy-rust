@@ -269,7 +269,12 @@ fn deployment_success_and_failure_drive_the_fake_adapter() {
         None,
         None,
     );
-    assert!(result.unwrap_err().contains("native deployment failed"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("native deployment failed")
+    );
     assert_eq!(
         adapter.calls.borrow().as_slice(),
         &["install", "uninstall", "terminate"]

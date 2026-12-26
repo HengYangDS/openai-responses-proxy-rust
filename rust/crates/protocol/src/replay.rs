@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use openai_responses_proxy_rust_runtime::errors;
 mod content;
 pub mod input;
 pub mod items;
@@ -14,11 +15,11 @@ fn tuple(values: Vec<Value>) -> Value {
     json!({"$tuple": values})
 }
 
-pub fn reject(reason: String) -> Result<Value, String> {
+pub fn reject(reason: String) -> errors::Result<Value> {
     content::reject_exported(reason)
 }
 
-pub fn is_empty_text_content(value: Value) -> Result<bool, String> {
+pub fn is_empty_text_content(value: Value) -> errors::Result<bool> {
     Ok(content::is_empty_text_content(&value))
 }
 
@@ -29,7 +30,7 @@ pub fn project_input_content(
     allow_images: bool,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let out =
         content::project_input_content(&value, allow_images, encrypted_marker, root_ciphertext)?;
     Ok(tuple(vec![
@@ -47,7 +48,7 @@ pub fn project_assistant_text(
     value: Value,
     encrypted_marker: bool,
     root_ciphertext: i64,
-) -> Result<Value, String> {
+) -> errors::Result<Value> {
     let out = content::project_assistant_text(&value, encrypted_marker, root_ciphertext)?;
     Ok(tuple(vec![
         values::str_to_value(&out.text),
@@ -57,29 +58,29 @@ pub fn project_assistant_text(
     ]))
 }
 
-pub fn empty_assistant_placeholder(value: Value) -> Result<bool, String> {
+pub fn empty_assistant_placeholder(value: Value) -> errors::Result<bool> {
     Ok(content::empty_assistant_placeholder(&value))
 }
 
 ///
 /// `degrade_encrypted_agents` defaults to `False` in the source.
-pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Result<Value, String> {
+pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> errors::Result<Value> {
     input::project_input(items, degrade_encrypted_agents)
 }
 
-pub fn is_current_turn_control(item: Value) -> Result<bool, String> {
+pub fn is_current_turn_control(item: Value) -> errors::Result<bool> {
     Ok(items::is_current_turn_control(&item))
 }
 
-pub fn is_required_current_turn_item(item: Value) -> Result<bool, String> {
+pub fn is_required_current_turn_item(item: Value) -> errors::Result<bool> {
     Ok(items::is_required_current_turn_item(&item))
 }
 
-pub fn item_types() -> Result<Value, String> {
+pub fn item_types() -> errors::Result<Value> {
     Ok(items::item_types())
 }
 
-pub fn call_argument_fields() -> Result<Value, String> {
+pub fn call_argument_fields() -> errors::Result<Value> {
     Ok(items::call_argument_fields())
 }
 
@@ -174,6 +175,6 @@ mod tests {
     #[test]
     fn unknown_item_type_is_rejected() {
         let err = project_input(vec![json!({"type": "mystery"})], false).unwrap_err();
-        assert!(err.ends_with(": unknown_item_type"), "{err}");
+        assert!(err.to_string().ends_with(": unknown_item_type"), "{err}");
     }
 }

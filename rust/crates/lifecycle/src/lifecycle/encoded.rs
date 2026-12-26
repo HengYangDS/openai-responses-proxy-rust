@@ -53,7 +53,7 @@ pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     Some(map)
 }
 
-pub fn attribute_error(value: &Value, attribute: &str) -> String {
+pub fn attribute_error(value: &Value, attribute: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
@@ -63,14 +63,14 @@ pub fn attribute_error(value: &Value, attribute: &str) -> String {
     )
 }
 
-pub fn dict_get(value: &Value, key: &str) -> Result<Option<Value>, String> {
+pub fn dict_get(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     let Some(map) = dict_view(value) else {
         return Err(attribute_error(value, "get"));
     };
     Ok(map.get(key).cloned())
 }
 
-pub fn dict_get_or_null(value: &Value, key: &str) -> Result<Value, String> {
+pub fn dict_get_or_null(value: &Value, key: &str) -> errors::Result<Value> {
     Ok(dict_get(value, key)?.unwrap_or(Value::Null))
 }
 
@@ -78,8 +78,9 @@ pub fn value_eq(left: &Value, right: &Value) -> bool {
     identity::value_eq(left, right)
 }
 
-pub fn install_error(message: impl Into<String>) -> String {
-    errors::labelled(errors::INSTALL, &message.into())
+pub fn install_error(message: impl Into<String>) -> errors::ProductError {
+    let message = message.into();
+    errors::labelled(errors::INSTALL, &message)
 }
 
 pub fn fs_path(path: &Path) -> &Path {

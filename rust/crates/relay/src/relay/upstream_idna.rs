@@ -16,7 +16,12 @@ fn char_escape(c: char) -> String {
     }
 }
 
-fn unicode_encode_error(host: &str, start: usize, end: usize, reason: &str) -> String {
+fn unicode_encode_error(
+    host: &str,
+    start: usize,
+    end: usize,
+    reason: &str,
+) -> errors::ProductError {
     let message = if end == start + 1 {
         let ch = host.chars().nth(start).unwrap_or('\0');
         format!(
@@ -134,7 +139,7 @@ fn nameprep_approx(label: &str) -> String {
     out
 }
 
-pub(super) fn idna_check(host: &str) -> Result<(), String> {
+pub(super) fn idna_check(host: &str) -> errors::Result<()> {
     if host.is_empty() {
         return Ok(());
     }

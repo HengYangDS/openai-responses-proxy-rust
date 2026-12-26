@@ -18,15 +18,15 @@ use encode::encode_value;
 use json::{JVal, decode_json_bytes, parse_json};
 use request_id::{as_dict, find_request_id, string_points};
 
-fn invalid_event() -> String {
+fn invalid_event() -> errors::ProductError {
     errors::labelled(errors::RESPONSE_VALIDATION, "invalid_responses_event")
 }
 
-fn invalid_body() -> String {
+fn invalid_body() -> errors::ProductError {
     errors::labelled(errors::INVALID_VALUE, "invalid_responses_success_body")
 }
 
-pub fn validation_reason(error: Value) -> Result<String, String> {
+pub fn validation_reason(error: Value) -> errors::Result<String> {
     if let Value::Object(map) = &error
         && map.len() == 2
         && matches!(map.get("$object"), Some(Value::String(n)) if n == errors::RESPONSE_VALIDATION)
@@ -48,7 +48,7 @@ pub fn error_payload(
     code: String,
     reason: Option<String>,
     attempts: Option<i64>,
-) -> Result<Vec<u8>, String> {
+) -> errors::Result<Vec<u8>> {
     let mut out = String::from("{\"error\":{\"message\":");
     push_json_str(&mut out, &message);
     out.push_str(",\"type\":");
@@ -90,7 +90,7 @@ fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
-pub fn sse_event_data(raw_event: Vec<u8>) -> Result<Value, String> {
+pub fn sse_event_data(raw_event: Vec<u8>) -> errors::Result<Value> {
     let mut fields: Vec<&[u8]> = Vec::new();
     for line in splitlines(&raw_event) {
         let (name, value) = match line.iter().position(|&b| b == b':') {
@@ -139,7 +139,7 @@ fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-pub fn failure_diagnostic(error: Value) -> Result<Value, String> {
+pub fn failure_diagnostic(error: Value) -> errors::Result<Value> {
     let Some(dict) = as_dict(&error) else {
         return Ok(json!({"$tuple": ["unknown", "none"]}));
     };
@@ -172,7 +172,7 @@ fn token_matches(points: &[u32], extra: u32) -> bool {
             .all(|&c| matches!(c, 0x61..=0x7a | 0x30..=0x39 | 0x5f) || c == extra)
 }
 
-pub fn stream_error_code(event: Value) -> Result<String, String> {
+pub fn stream_error_code(event: Value) -> errors::Result<String> {
     let Some(dict) = as_dict(&event) else {
         return Ok("unknown".to_string());
     };
@@ -191,7 +191,7 @@ pub fn stream_error_code(event: Value) -> Result<String, String> {
     Ok(points.iter().filter_map(|&c| char::from_u32(c)).collect())
 }
 
-pub fn event_type_label(event_type: Value) -> Result<String, String> {
+pub fn event_type_label(event_type: Value) -> errors::Result<String> {
     let Some(points) = string_points(&event_type) else {
         return Ok("untyped".to_string());
     };
@@ -205,7 +205,7 @@ pub fn event_type_label(event_type: Value) -> Result<String, String> {
     }
 }
 
-pub fn validate_json_response(raw_response: Vec<u8>) -> Result<Value, String> {
+pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
     let chars = decode_json_bytes(&raw_response).map_err(|_| invalid_body())?;
     let payload = parse_json(&chars).map_err(|_| invalid_body())?;
     let JVal::Object(entries) = &payload else {

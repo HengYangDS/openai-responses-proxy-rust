@@ -1,5 +1,6 @@
 //! Tool-output, delivery and auxiliary projections for the replay input grammar.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::super::content::{
@@ -48,7 +49,7 @@ fn timeout_in_range(value: &Value) -> bool {
 pub(super) fn drop_local_tool_call(
     item: &DictRef<'_>,
     relationships: &mut ToolRelationships,
-) -> Result<ItemMetrics, String> {
+) -> errors::Result<ItemMetrics> {
     unknown_fields(item, LOCAL_TOOL_FIELDS, "unknown_local_shell_call_field")?;
     let status = item.get("status");
     let action = item.get("action");
@@ -113,7 +114,7 @@ fn delivery_message(header: &Value, output: &[u32]) -> Value {
 pub(super) fn project_output(
     item: &DictRef<'_>,
     relationships: &mut ToolRelationships,
-) -> Result<(Value, ItemMetrics), String> {
+) -> errors::Result<(Value, ItemMetrics)> {
     let item_type = item.get("type").cloned().unwrap_or(Value::Null);
     let is_function = str_equals(&item_type, "function_call_output");
     let allowed = if is_function {
@@ -201,7 +202,7 @@ pub(super) fn project_output(
 pub(super) fn project_detached_delivery(
     item: &DictRef<'_>,
     relationships: &mut ToolRelationships,
-) -> Result<(Value, ItemMetrics), String> {
+) -> errors::Result<(Value, ItemMetrics)> {
     let issue = relationships.observe_item(item);
     if !issue.is_empty() {
         return reject(issue);
@@ -226,7 +227,7 @@ pub(super) fn project_detached_delivery(
 
 pub(super) fn project_compaction_trigger(
     item: &DictRef<'_>,
-) -> Result<(Value, ItemMetrics), String> {
+) -> errors::Result<(Value, ItemMetrics)> {
     unknown_fields(item, &["type"], "unknown_compaction_trigger_field")?;
     Ok((
         json!({"type": "compaction_trigger"}),
@@ -234,7 +235,7 @@ pub(super) fn project_compaction_trigger(
     ))
 }
 
-pub(super) fn project_tool_catalog(item: &DictRef<'_>) -> Result<(Value, ItemMetrics), String> {
+pub(super) fn project_tool_catalog(item: &DictRef<'_>) -> errors::Result<(Value, ItemMetrics)> {
     unknown_fields(item, TOOL_CATALOG_FIELDS, "unknown_additional_tools_field")?;
     let role = item.get("role");
     let tools = item.get("tools").and_then(as_list);

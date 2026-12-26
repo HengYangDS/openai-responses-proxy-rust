@@ -12,7 +12,7 @@ use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value::{is_json_object, type_name};
 
 pub const SHA256_HEX_LENGTH: usize = 64;
-pub fn payload_digest_error(message: &str) -> String {
+pub fn payload_digest_error(message: &str) -> errors::ProductError {
     errors::labelled(errors::PAYLOAD_DIGEST, message)
 }
 
@@ -182,7 +182,7 @@ fn encode_canonical(value: &Value, out: &mut String) -> Result<(), ()> {
     Ok(())
 }
 
-pub fn canonical_json(value: Value) -> Result<Vec<u8>, String> {
+pub fn canonical_json(value: Value) -> errors::Result<Vec<u8>> {
     if !is_json_object_value(&value) {
         return Err(payload_digest_error(
             "canonical JSON requires a finite object with string keys",
@@ -215,7 +215,7 @@ fn decode_hex(text: &str) -> Vec<u8> {
     out
 }
 
-pub fn aggregate_entries(entries: &[(String, String)]) -> Result<String, String> {
+pub fn aggregate_entries(entries: &[(String, String)]) -> errors::Result<String> {
     let mut sorted: Vec<&(String, String)> = entries.iter().collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
     let mut aggregate = Sha256::new();
@@ -235,7 +235,7 @@ pub fn aggregate_entries(entries: &[(String, String)]) -> Result<String, String>
     Ok(hex_lower(&aggregate.finalize()))
 }
 
-pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, String> {
+pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<String> {
     let Some(map) = object_view(&file_digests) else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,
@@ -264,15 +264,19 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> Result<String, Stri
     aggregate_entries(&entries)
 }
 
-pub fn os_error_json(errno: i32, class: &str, strerror: &str, filename: &str) -> String {
+pub fn os_error_json(
+    errno: i32,
+    class: &str,
+    strerror: &str,
+    filename: &str,
+) -> errors::ProductError {
     let message = format!("[Errno {errno}] {strerror}: '{filename}'");
-    json!({"$error": {
-        "type": class,
-        "message": message,
-        "args": [errno, strerror],
-        "filename": filename,
-    }})
-    .to_string()
+    errors::ProductError::encoded_with_filename(
+        class,
+        message,
+        Some(json!([errno, strerror])),
+        Some(filename.to_string()),
+    )
 }
 
 fn strerror(errno: i32) -> &'static str {
@@ -308,13 +312,13 @@ pub fn normalize_path(path: &Path) -> String {
     }
 }
 
-pub fn io_error_json(error: &std::io::Error, path: &Path) -> String {
+pub fn io_error_json(error: &std::io::Error, path: &Path) -> errors::ProductError {
     let filename = normalize_path(path);
     let errno = error.raw_os_error().unwrap_or(5);
     os_error_json(errno, errors::IO, strerror(errno), &filename)
 }
 
-pub fn sha256_file(path: &Path) -> Result<String, String> {
+pub fn sha256_file(path: &Path) -> errors::Result<String> {
     let opened = if path.as_os_str().is_empty() {
         Path::new(".")
     } else {

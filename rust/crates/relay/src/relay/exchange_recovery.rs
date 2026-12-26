@@ -1,5 +1,6 @@
 //! Bounded recovery state transitions of one upstream exchange.
 
+use crate::runtime::errors;
 use serde_json::{Value, json};
 
 use super::exchange::{
@@ -14,7 +15,7 @@ const RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED: &str =
     "response_failed_dialogue_recovery_accepted";
 
 /// `Exchange.accepted_recovery()`.
-pub fn accepted_recovery(exchange: &Value) -> Result<(), String> {
+pub fn accepted_recovery(exchange: &Value) -> errors::Result<()> {
     if attr_truthy(exchange, "used_capacity_recovery")? {
         telemetry::record_counter("input_capacity_recovery_accepted", 1);
         exchange_log(exchange, "input_capacity_recovery_accepted", "")?;
@@ -65,7 +66,7 @@ pub fn accepted_recovery(exchange: &Value) -> Result<(), String> {
     Ok(())
 }
 
-pub fn input_variant_accepted(exchange: &Value) -> Result<(), String> {
+pub fn input_variant_accepted(exchange: &Value) -> errors::Result<()> {
     if !(attr_truthy(exchange, "used_input_variant_dialogue")?
         && encoded::truthy(&attr(exchange, "input_variant_metrics")?))
     {
@@ -87,7 +88,7 @@ pub fn input_variant_accepted(exchange: &Value) -> Result<(), String> {
     )
 }
 
-pub fn input_variant_exhausted(exchange: &Value, detail: &str) -> Result<(), String> {
+pub fn input_variant_exhausted(exchange: &Value, detail: &str) -> errors::Result<()> {
     telemetry::record_counter("input_variant_dialogue_recovery_exhausted", 1);
     telemetry::record_failure("input_variant_dialogue_recovery_exhausted");
     exchange_log(
@@ -97,7 +98,7 @@ pub fn input_variant_exhausted(exchange: &Value, detail: &str) -> Result<(), Str
     )
 }
 
-pub fn prepare_provider_bound_degradation(exchange: &mut Value) -> Result<bool, String> {
+pub fn prepare_provider_bound_degradation(exchange: &mut Value) -> errors::Result<bool> {
     if attr_truthy(exchange, "used_provider_bound_degradation")? {
         return Ok(false);
     }
@@ -125,7 +126,7 @@ pub fn prepare_provider_bound_degradation(exchange: &mut Value) -> Result<bool, 
     Ok(true)
 }
 
-pub fn apply_provider_bound_degradation(exchange: &mut Value) -> Result<bool, String> {
+pub fn apply_provider_bound_degradation(exchange: &mut Value) -> errors::Result<bool> {
     let prepared = attr(exchange, "_provider_bound_body")?;
     if prepared.is_null() {
         return Ok(false);
@@ -155,7 +156,7 @@ pub fn apply_provider_bound_degradation(exchange: &mut Value) -> Result<bool, St
     Ok(true)
 }
 
-pub fn provider_bound_accepted(exchange: &Value) -> Result<(), String> {
+pub fn provider_bound_accepted(exchange: &Value) -> errors::Result<()> {
     if !attr_truthy(exchange, "used_provider_bound_degradation")? {
         return Ok(());
     }
@@ -163,16 +164,16 @@ pub fn provider_bound_accepted(exchange: &Value) -> Result<(), String> {
     exchange_log(exchange, "provider_bound_content_recovery_accepted", "")
 }
 
-pub(super) fn dependencies_option(exchange: &Value) -> Result<Option<Value>, String> {
+pub(super) fn dependencies_option(exchange: &Value) -> errors::Result<Option<Value>> {
     let deps = attr(exchange, "input_dependencies")?;
     Ok((!deps.is_null()).then_some(deps))
 }
 
-pub(super) fn prompt_removed(exchange: &Value) -> Result<bool, String> {
+pub(super) fn prompt_removed(exchange: &Value) -> errors::Result<bool> {
     attr_truthy(exchange, "prompt_cache_key_removed")
 }
 
-pub(super) fn recover_input_variant(exchange: &mut Value) -> Result<bool, String> {
+pub(super) fn recover_input_variant(exchange: &mut Value) -> errors::Result<bool> {
     let body = attr_bytes(exchange, "attempt_body")?;
     let diagnostic = input_recovery::diagnose(&body);
     exchange_log(
@@ -213,7 +214,7 @@ pub(super) fn recover_response_failed(
     exchange: &mut Value,
     status_code: i64,
     disposition: &str,
-) -> Result<bool, String> {
+) -> errors::Result<bool> {
     if !(status_code == 400 && disposition == "full") {
         return Ok(false);
     }
@@ -292,7 +293,7 @@ pub(super) fn recover_response_failed(
     Ok(true)
 }
 
-pub(super) fn recover_capacity(exchange: &mut Value) -> Result<bool, String> {
+pub(super) fn recover_capacity(exchange: &mut Value) -> errors::Result<bool> {
     let result = crate::protocol::recovery::compact_request(
         attr_bytes(exchange, "attempt_body")?,
         settings::response_failed_compaction_budget(),
@@ -325,14 +326,14 @@ pub(super) fn recover_capacity(exchange: &mut Value) -> Result<bool, String> {
     Ok(true)
 }
 
-pub(super) fn recover_provider_bound_degradation(exchange: &mut Value) -> Result<bool, String> {
+pub(super) fn recover_provider_bound_degradation(exchange: &mut Value) -> errors::Result<bool> {
     if !prepare_provider_bound_degradation(exchange)? {
         return Ok(false);
     }
     apply_provider_bound_degradation(exchange)
 }
 
-pub(super) fn exhaust_response_failed(exchange: &mut Value) -> Result<(), String> {
+pub(super) fn exhaust_response_failed(exchange: &mut Value) -> errors::Result<()> {
     telemetry::record_counter("response_failed_recovery_exhausted", 1);
     telemetry::record_failure("response_failed_recovery_exhausted");
     let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;

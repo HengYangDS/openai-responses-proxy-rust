@@ -1,9 +1,10 @@
 //! Exchange construction and catalog relay helpers for the Responses relay.
 
+use crate::runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::addressing;
-use super::downstream::{self, error_label};
+use super::downstream;
 use super::exchange;
 use super::operational_log;
 use super::responses::handler_path;
@@ -14,7 +15,7 @@ pub(super) fn relay_catalog(
     request_id: i64,
     target: &addressing::Target,
     headers: &Value,
-) -> Result<(), String> {
+) -> errors::Result<()> {
     let deadline = super::clock::monotonic() + settings::catalog_timeout();
     let response = match exchange::open_readonly(&target.url, "GET", headers, deadline) {
         Ok(response) => response,
@@ -38,7 +39,7 @@ pub(super) fn relay_catalog(
             operational_log::log(&format!(
                 "req={request_id} event={code} upstream={} exception={} path={}",
                 target.origin,
-                error_label(&error),
+                error.class(),
                 operational_log::safe_request_path(&path),
             ));
             return Ok(());
@@ -57,7 +58,7 @@ pub(super) fn relay_catalog(
             operational_log::safe_request_path(&path),
         ));
     }
-    let mut log_failure = |detail: &str| -> Result<(), String> {
+    let mut log_failure = |detail: &str| -> errors::Result<()> {
         let path = handler_path(handler)?;
         operational_log::log(&format!(
             "req={request_id} event=catalog_body_failed upstream={} {detail} path={}",
@@ -66,7 +67,7 @@ pub(super) fn relay_catalog(
         ));
         Ok(())
     };
-    let mut deadline_failure = |error: &str| -> Result<(), String> {
+    let mut deadline_failure = |error: &str| -> errors::Result<()> {
         telemetry::record_failure("catalog_deadline_exceeded");
         let mut handler_copy = handler.clone();
         downstream::send_catalog_failure(
@@ -79,7 +80,7 @@ pub(super) fn relay_catalog(
         operational_log::log(&format!(
             "req={request_id} event=catalog_deadline_exceeded upstream={} exception={} path={}",
             target.origin,
-            error_label(error),
+            error,
             operational_log::safe_request_path(&path),
         ));
         Ok(())
@@ -156,7 +157,7 @@ pub(super) fn build_exchange(
     json!({"$object": "Exchange", "attrs": attrs})
 }
 
-pub(super) fn write_deadline_begin(handler: &Value) -> Result<(), String> {
+pub(super) fn write_deadline_begin(handler: &Value) -> errors::Result<()> {
     if super::transport::handler_transport(handler).is_some() {
         return Ok(());
     }

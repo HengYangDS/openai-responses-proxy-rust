@@ -1,5 +1,6 @@
 //! Verification of one signed native release asset before any installation mutation.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::time::Duration;
@@ -57,22 +58,22 @@ fn sha256_bytes(content: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
-fn install_error(message: impl Into<String>) -> String {
-    message.into()
+fn install_error(message: impl Into<String>) -> errors::ProductError {
+    errors::plain(message)
 }
 
 /// The released host platform this process can install on.
-pub fn host_platform() -> Result<&'static str, String> {
+pub fn host_platform() -> errors::Result<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => Ok("macos-arm64"),
         ("linux", "x86_64") => Ok("linux-x86_64"),
-        _ => {
-            Err("native installation is supported only on macos-arm64 and linux-x86_64".to_string())
-        }
+        _ => Err(errors::plain(
+            "native installation is supported only on macos-arm64 and linux-x86_64",
+        )),
     }
 }
 
-fn verify_signature(checksums: &[u8], signature: &Path, anchor: &[u8]) -> Result<(), String> {
+fn verify_signature(checksums: &[u8], signature: &Path, anchor: &[u8]) -> errors::Result<()> {
     let ssh_keygen = system_tools::posix_tool("ssh-keygen")
         .ok_or_else(|| install_error("release signature tool is unavailable"))?;
     let directory = std::env::temp_dir().join(format!(
@@ -84,7 +85,7 @@ fn verify_signature(checksums: &[u8], signature: &Path, anchor: &[u8]) -> Result
     std::fs::create_dir(&directory)
         .map_err(|_| install_error("release trust anchor is unavailable"))?;
     let materialised = directory.join("allowed-signers");
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> errors::Result<()> {
         std::fs::write(&materialised, anchor)
             .map_err(|_| install_error("release trust anchor is unavailable"))?;
         std::fs::set_permissions(&materialised, std::fs::Permissions::from_mode(0o600))
@@ -149,7 +150,7 @@ fn manifest_document(
     archive_bytes: &[u8],
     version: &str,
     platform: &str,
-) -> Result<Map<String, Value>, String> {
+) -> errors::Result<Map<String, Value>> {
     let value: Value = serde_json::from_slice(manifest)
         .map_err(|_| install_error("release platform manifest is malformed"))?;
     let Value::Object(document) = value else {
@@ -179,7 +180,7 @@ fn manifest_document(
     Ok(document)
 }
 
-fn canonical_member(relative: &str) -> Result<(), String> {
+fn canonical_member(relative: &str) -> errors::Result<()> {
     let relative = relative.strip_suffix('/').unwrap_or(relative);
     if relative.is_empty()
         || relative.starts_with('/')
@@ -198,7 +199,7 @@ fn archive_files(
     document: &Map<String, Value>,
     version: &str,
     platform: &str,
-) -> Result<Vec<ArtifactFile>, String> {
+) -> errors::Result<Vec<ArtifactFile>> {
     let Some(Value::Object(files)) = document.get("files") else {
         return Err(install_error("release archive inventory is invalid"));
     };
@@ -289,7 +290,7 @@ fn receipt(
     checksums: &[u8],
     anchor: &[u8],
     blobs: &[ArtifactFile],
-) -> Result<(Value, String), String> {
+) -> errors::Result<(Value, String)> {
     let serving_files: Vec<String> = blobs.iter().map(|blob| blob.path.clone()).collect();
     let mut digests = Map::new();
     for blob in blobs {
@@ -326,7 +327,7 @@ fn receipt(
 }
 
 /// Admit one archive whose checksum manifest has an authorized SSH signature.
-pub fn admit(asset: &Path, trust_anchor: &Path) -> Result<AdmittedArtifact, String> {
+pub fn admit(asset: &Path, trust_anchor: &Path) -> errors::Result<AdmittedArtifact> {
     if !asset.is_file() {
         return Err(install_error("native release archive is unavailable"));
     }

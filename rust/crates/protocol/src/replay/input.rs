@@ -1,5 +1,6 @@
 //! Project an input sequence with one replay grammar and tool-relationship owner.
 
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::content::{
@@ -95,7 +96,7 @@ const LOCAL_TOOL_FIELDS: &[&str] = &[
     "internal_chat_message_metadata_passthrough",
 ];
 
-pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> Result<(), String> {
+pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> errors::Result<()> {
     if item.keys_within(allowed) {
         Ok(())
     } else {
@@ -198,7 +199,7 @@ impl Metrics {
     }
 }
 
-fn project_message(item: &DictRef<'_>) -> Result<(Option<Value>, ItemMetrics), String> {
+fn project_message(item: &DictRef<'_>) -> errors::Result<(Option<Value>, ItemMetrics)> {
     unknown_fields(item, MESSAGE_FIELDS, "unknown_message_field")?;
     let role = item.get("role");
     let phase = item.get("phase").filter(|v| !v.is_null());
@@ -249,7 +250,7 @@ fn project_message(item: &DictRef<'_>) -> Result<(Option<Value>, ItemMetrics), S
     ))
 }
 
-fn agent_ciphertext(item: &DictRef<'_>) -> Result<i128, String> {
+fn agent_ciphertext(item: &DictRef<'_>) -> errors::Result<i128> {
     let mut ciphertext: Vec<&Value> = Vec::new();
     if let Some(value) = item.get("encrypted_content") {
         ciphertext.push(value);
@@ -277,7 +278,7 @@ fn agent_ciphertext(item: &DictRef<'_>) -> Result<i128, String> {
 fn project_agent_message(
     item: &DictRef<'_>,
     degrade_encrypted: bool,
-) -> Result<(Value, ItemMetrics), String> {
+) -> errors::Result<(Value, ItemMetrics)> {
     unknown_fields(item, AGENT_FIELDS, "unknown_agent_message_field")?;
     let author = item.get("author");
     let recipient = item.get("recipient");
@@ -348,7 +349,7 @@ fn project_agent_message(
 fn project_call(
     item: &DictRef<'_>,
     relationships: &mut ToolRelationships,
-) -> Result<(Value, ItemMetrics), String> {
+) -> errors::Result<(Value, ItemMetrics)> {
     let item_type = item.get("type").cloned().unwrap_or(Value::Null);
     let is_function = str_equals(&item_type, "function_call");
     let argument_field = if is_function { "arguments" } else { "input" };
@@ -417,7 +418,7 @@ fn project_call(
     ))
 }
 
-pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> Result<Value, String> {
+pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> errors::Result<Value> {
     let mut relationships = ToolRelationships::new();
     let mut projected: Vec<Value> = Vec::new();
     let mut metrics = Metrics::default();

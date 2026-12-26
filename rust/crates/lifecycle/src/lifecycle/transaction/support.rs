@@ -1,20 +1,21 @@
 //! Shared transaction guards and control-root checks.
 
+use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
 use serde_json::Value;
 
 use super::super::{context::InstallationContext, encoded, records};
 
-pub(super) fn install_error(message: impl Into<String>) -> String {
-    message.into()
+pub(super) fn install_error(message: impl Into<String>) -> errors::ProductError {
+    errors::plain(message)
 }
 
 pub(super) fn exists_or_symlink(path: &Path) -> bool {
     std::fs::symlink_metadata(encoded::fs_path(path)).is_ok()
 }
 
-pub(super) fn empty_or_absent_control_root(root: &Path) -> Result<bool, String> {
+pub(super) fn empty_or_absent_control_root(root: &Path) -> errors::Result<bool> {
     if !exists_or_symlink(root) {
         return Ok(true);
     }
@@ -33,7 +34,7 @@ pub(super) fn empty_or_absent_control_root(root: &Path) -> Result<bool, String> 
         .is_none())
 }
 
-pub(super) fn require_no_transaction(ctx: &InstallationContext) -> Result<(), String> {
+pub(super) fn require_no_transaction(ctx: &InstallationContext) -> errors::Result<()> {
     if let Some(state) = records::status(ctx)? {
         return if state.get("state").and_then(Value::as_str) == Some("invalid") {
             Err(install_error(
