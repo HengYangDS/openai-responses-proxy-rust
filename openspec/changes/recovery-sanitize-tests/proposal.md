@@ -2,7 +2,7 @@
 
 ## Why
 
-`protocol::recovery::execution::sanitize` is the shared envelope projection behind request recovery, but it has no direct unit tests. Its refusal branches (`invalid_json`, non-object request, bad `include`, empty or missing `input`, and projection rejection) and its successful normalization (`store` set to `false`, provider bindings removed, encrypted `include` trimmed) are reached only indirectly through `compact_request` and `recover_dialogue`.
+`protocol::recovery::execution::sanitize` is the shared envelope projection behind request recovery, but it has no direct unit tests. Its refusal branches (`invalid_json`, non-object request, bad `include`, empty or missing `input`, and projection rejection) and its successful normalization (`store` set to `false`, provider bindings removed, encrypted `include` trimmed while other entries stay, and tool-call dependencies carried) are reached only indirectly through `compact_request` and `recover_dialogue`.
 
 ## What Changes
 

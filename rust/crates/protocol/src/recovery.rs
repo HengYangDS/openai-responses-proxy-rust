@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn sanitize_projects_a_portable_request() {
-        let raw = br#"{"model":"gpt-5","store":true,"previous_response_id":"resp_1","conversation":"conv_1","prompt_cache_key":"key","include":["reasoning.encrypted_content"],"input":[{"type":"message","role":"user","content":"hi"}]}"#;
+        let raw = br#"{"model":"gpt-5","store":true,"previous_response_id":"resp_1","conversation":"conv_1","prompt_cache_key":"key","include":["reasoning.encrypted_content","message.input_image.file_id"],"input":[{"type":"message","role":"user","content":"hi"}]}"#;
         let out = execution::sanitize(raw);
         let body = out.body.expect("valid request keeps a body");
         let value: Value = serde_json::from_slice(&body).unwrap();
@@ -214,11 +214,18 @@ mod tests {
         for key in ["previous_response_id", "conversation", "prompt_cache_key"] {
             assert!(value.get(key).is_none(), "{key} must be removed");
         }
-        assert_eq!(value["include"], json!([]));
+        assert_eq!(value["include"], json!(["message.input_image.file_id"]));
         assert_eq!(value["input"][0]["content"], json!("hi"));
+    }
+
+    #[test]
+    fn sanitize_carries_tool_dependencies() {
+        let raw = br#"{"input":[{"type":"function_call","call_id":"call_1","name":"lookup","arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":"ok"}]}"#;
+        let out = execution::sanitize(raw);
+        assert!(out.body.is_some());
         assert_eq!(
             out.input_dependencies,
-            json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": []}}})
+            json!({"$object": "InputDependencies", "attrs": {"edges": [{"$tuple": [1, 0]}], "required": {"$set": []}}})
         );
     }
 
@@ -230,6 +237,7 @@ mod tests {
             br#"{"include":1}"#,
             br#"{"include":[1]}"#,
             br#"{"input":""}"#,
+            br#"{"input":1}"#,
             br#"{"input":[{"type":"computer_call"}]}"#,
             b"{}",
         ];

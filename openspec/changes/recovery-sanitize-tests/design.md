@@ -8,8 +8,8 @@
 
 **Goals:**
 
-- Pin the successful projection result: `store` is `false`, provider bindings are absent, `reasoning.encrypted_content` is gone from `include`, and `input_dependencies` is populated.
-- Pin every refusal branch to `body: None` with empty dependencies: malformed JSON, non-object JSON, `include` not a string array, empty-string `input`, missing `input`, and an `input` projection rejection.
+- Pin the successful projection result: `store` is `false`, provider bindings are absent, `reasoning.encrypted_content` is gone from `include` while another entry stays, and a `function_call`/`function_call_output` pair produces the dependency edge `[1, 0]`.
+- Pin every refusal branch to `body: None` with empty dependencies: malformed JSON, non-object JSON, `include` not a string array, empty-string `input`, non-array `input`, missing `input`, and an `input` projection rejection.
 
 **Non-Goals:**
 
@@ -20,7 +20,7 @@
 
 **Test location.** Add two tests to the existing `#[cfg(test)] mod tests` in `rust/crates/protocol/src/recovery.rs`; a sibling test module can reach `super::execution::sanitize` because `execution` is a private child module of `recovery`.
 
-**Assertions.** For the valid request, decode the returned body with `serde_json::from_slice` and assert the specific keys: `store == false`, no provider-binding keys, `include == []`, and the message input retained. For refusals, use a table of raw bodies and assert `body.is_none()` and `input_dependencies` equals the empty-dependency shape.
+**Assertions.** For the valid request, decode the returned body with `serde_json::from_slice` and assert the specific keys: `store == false`, no provider-binding keys, `include` keeps only the non-encrypted entry, and the message input is retained. A separate tool-call pair asserts the non-empty dependency edge. For refusals, use a table of raw bodies and assert `body.is_none()` and `input_dependencies` equals the empty-dependency shape.
 
 ## Risks / Trade-offs
 
