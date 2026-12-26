@@ -2,7 +2,7 @@
 
 ## Why
 
-Two lint suppressions remain in the workspace where the code can simply be simpler. `protocol::recovery::execution::Sanitized` carries `reason` and `prompt_cache_key_removed`, which no caller reads, so they exist only to satisfy a ported shape and are silenced with `#[expect(dead_code)]`. `lifecycle::native::adapter` uses `#[allow(unreachable_code)]` to keep a fallback block that only compiles for unsupported targets.
+Two removable lint suppressions remain in the workspace where the code can simply be simpler. `protocol::recovery::execution::Sanitized` carries `reason` and `prompt_cache_key_removed`, which no caller reads, so they exist only to satisfy a ported shape and are silenced with `#[expect(dead_code)]`. `lifecycle::native::adapter` uses `#[allow(unreachable_code)]` to keep a fallback block that only compiles for unsupported targets.
 
 ## What Changes
 

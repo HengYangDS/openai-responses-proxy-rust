@@ -46,19 +46,19 @@ pub trait ServiceAdapter {
     fn status(&self, ctx: &InstallationContext) -> Result<String, ServiceError>;
 }
 
-/// Return the adapter for the running host, or an unavailable one elsewhere.
+/// Return the adapter for the running host.
 #[cfg(target_os = "macos")]
 pub fn adapter() -> Box<dyn ServiceAdapter> {
     Box::new(macos::LaunchdAdapter)
 }
 
-/// Return the adapter for the running host, or an unavailable one elsewhere.
+/// Return the adapter for the running host.
 #[cfg(target_os = "linux")]
 pub fn adapter() -> Box<dyn ServiceAdapter> {
     Box::new(linux::SystemdAdapter)
 }
 
-/// Return the adapter for the running host, or an unavailable one elsewhere.
+/// Return the adapter for the running host.
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn adapter() -> Box<dyn ServiceAdapter> {
     Box::new(UnsupportedAdapter)
