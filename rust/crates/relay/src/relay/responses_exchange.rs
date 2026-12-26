@@ -95,20 +95,28 @@ pub(super) fn relay_catalog(
     )
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one parameter per Exchange dataclass field"
-)]
-pub(super) fn build_exchange(
-    handler: &Value,
-    method: &str,
-    request_id: i64,
-    body: Vec<u8>,
-    target: &addressing::Target,
-    headers: &Value,
-    input_dependencies: Value,
-    prompt_cache_key_removed: bool,
-) -> Value {
+pub(super) struct ExchangeRequest<'a> {
+    pub handler: &'a Value,
+    pub method: &'a str,
+    pub request_id: i64,
+    pub body: Vec<u8>,
+    pub target: &'a addressing::Target,
+    pub headers: &'a Value,
+    pub input_dependencies: Value,
+    pub prompt_cache_key_removed: bool,
+}
+
+pub(super) fn build_exchange(request: ExchangeRequest<'_>) -> Value {
+    let ExchangeRequest {
+        handler,
+        method,
+        request_id,
+        body,
+        target,
+        headers,
+        input_dependencies,
+        prompt_cache_key_removed,
+    } = request;
     let deadline = super::clock::monotonic() + settings::upstream_timeout();
     let mut attrs = Map::new();
     attrs.insert("handler".to_string(), handler.clone());

@@ -8,7 +8,9 @@ use super::addressing;
 use super::downstream;
 use super::exchange;
 use super::operational_log::{self, Throttle};
-use super::responses_exchange::{build_exchange, relay_catalog, write_deadline_begin};
+use super::responses_exchange::{
+    ExchangeRequest, build_exchange, relay_catalog, write_deadline_begin,
+};
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as replay_response;
 use crate::protocol::replay::projection as replay_request;
@@ -350,16 +352,16 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
         target.origin,
     ));
     telemetry::record_counter("responses_received", 1);
-    let mut exchange_value = build_exchange(
+    let mut exchange_value = build_exchange(ExchangeRequest {
         handler,
         method,
         request_id,
         body,
-        &target,
-        &headers,
-        projection.input_dependencies.clone(),
-        projection.prompt_cache_key_removed,
-    );
+        target: &target,
+        headers: &headers,
+        input_dependencies: projection.input_dependencies.clone(),
+        prompt_cache_key_removed: projection.prompt_cache_key_removed,
+    });
     let active = admission::admit_response();
     exchange::exchange_log(
         &exchange_value,
