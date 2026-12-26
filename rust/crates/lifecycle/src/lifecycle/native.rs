@@ -47,23 +47,27 @@ pub trait ServiceAdapter {
 }
 
 /// Return the adapter for the running host, or an unavailable one elsewhere.
+#[cfg(target_os = "macos")]
 pub fn adapter() -> Box<dyn ServiceAdapter> {
-    #[cfg(target_os = "macos")]
-    {
-        return Box::new(macos::LaunchdAdapter);
-    }
-    #[cfg(target_os = "linux")]
-    {
-        return Box::new(linux::SystemdAdapter);
-    }
-    #[allow(unreachable_code)]
-    {
-        Box::new(UnsupportedAdapter)
-    }
+    Box::new(macos::LaunchdAdapter)
 }
 
+/// Return the adapter for the running host, or an unavailable one elsewhere.
+#[cfg(target_os = "linux")]
+pub fn adapter() -> Box<dyn ServiceAdapter> {
+    Box::new(linux::SystemdAdapter)
+}
+
+/// Return the adapter for the running host, or an unavailable one elsewhere.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn adapter() -> Box<dyn ServiceAdapter> {
+    Box::new(UnsupportedAdapter)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 struct UnsupportedAdapter;
 
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 impl ServiceAdapter for UnsupportedAdapter {
     fn install(&self, _ctx: &RuntimeContext) -> Result<(), ServiceError> {
         Err(ServiceError::Unavailable(

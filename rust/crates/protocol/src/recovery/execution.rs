@@ -23,16 +23,6 @@ const ENCRYPTED_INCLUDE: &str = "reasoning.encrypted_content";
 
 pub struct Sanitized {
     pub body: Option<Vec<u8>>,
-    #[expect(
-        dead_code,
-        reason = "the ported sanitizer reports why a request was refused; callers read only the body today"
-    )]
-    pub reason: Option<String>,
-    #[expect(
-        dead_code,
-        reason = "the ported sanitizer reports whether prompt_cache_key was removed; callers read only the body today"
-    )]
-    pub prompt_cache_key_removed: bool,
     pub input_dependencies: Value,
 }
 
@@ -48,24 +38,16 @@ fn empty_deps() -> Value {
     json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": []}}})
 }
 
-fn rejected(reason: &str) -> Sanitized {
-    failed(reason.to_string(), false)
-}
-
-fn failed(reason: String, prompt_cache_key_removed: bool) -> Sanitized {
+fn failed() -> Sanitized {
     Sanitized {
         body: None,
-        reason: Some(reason),
-        prompt_cache_key_removed,
         input_dependencies: empty_deps(),
     }
 }
 
-fn ok(body: Vec<u8>, prompt_cache_key_removed: bool, input_dependencies: Value) -> Sanitized {
+fn ok(body: Vec<u8>, input_dependencies: Value) -> Sanitized {
     Sanitized {
         body: Some(body),
-        reason: None,
-        prompt_cache_key_removed,
         input_dependencies,
     }
 }
@@ -73,12 +55,11 @@ fn ok(body: Vec<u8>, prompt_cache_key_removed: bool, input_dependencies: Value) 
 /// `sanitize_responses_body(raw, degrade_encrypted_agents=False)`.
 pub fn sanitize(raw: &[u8]) -> Sanitized {
     let Some(payload_value) = json::loads_finite(raw) else {
-        return rejected("invalid_json");
+        return failed();
     };
     let Some(payload) = entries_of(&payload_value) else {
-        return rejected("request_not_object");
+        return failed();
     };
-    let prompt_cache_key_removed = dict_contains(&payload, "prompt_cache_key");
     let mut candidate = payload.clone();
     let store_normalized = !matches!(dict_get(&candidate, "store"), Some(Value::Bool(false)));
     set(&mut candidate, "store", Value::Bool(false));
@@ -96,10 +77,10 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
         .filter(|v| !v.is_null())
     {
         let Some(items) = as_list(&include) else {
-            return rejected("invalid_include");
+            return failed();
         };
         if !items.iter().all(is_str_value) {
-            return rejected("invalid_include");
+            return failed();
         }
         let trimmed: Vec<Value> = items
             .iter()
@@ -115,12 +96,12 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
     match dict_get(&candidate, "input").cloned() {
         Some(raw_input) if string_points(&raw_input).is_some() => {
             if string_points(&raw_input).is_some_and(|points| points.is_empty()) {
-                return rejected("empty_input");
+                return failed();
             }
         }
         Some(raw_input) => {
             let Some(items) = as_list(&raw_input) else {
-                return rejected("invalid_input");
+                return failed();
             };
             match project_input(items.to_vec(), false) {
                 Ok(out) => {
@@ -137,16 +118,10 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
                     }
                     input_dependencies = deps;
                 }
-                Err(error) => {
-                    let reason = error
-                        .message_of(errors::PROJECTION_REJECTED)
-                        .map(str::to_string)
-                        .unwrap_or_else(|| error.to_string());
-                    return failed(reason, prompt_cache_key_removed);
-                }
+                Err(_) => return failed(),
             }
         }
-        None => return rejected("invalid_input"),
+        None => return failed(),
     }
 
     let changed = store_normalized
@@ -155,15 +130,13 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
         || metrics_any
         || !dicts_equal(&candidate, &payload);
     if !changed {
-        return ok(raw.to_vec(), prompt_cache_key_removed, input_dependencies);
+        return ok(raw.to_vec(), input_dependencies);
     }
     let encoded = match json::dumps(&dict_to_value(&candidate), false, false) {
         Ok(bytes) => bytes,
-        Err(_) => {
-            return failed("serialization_failed".to_string(), prompt_cache_key_removed);
-        }
+        Err(_) => return failed(),
     };
-    ok(encoded, prompt_cache_key_removed, input_dependencies)
+    ok(encoded, input_dependencies)
 }
 
 /// `_budget`: bound a positive caller budget by the required compaction ratio.
