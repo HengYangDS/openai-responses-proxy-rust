@@ -23,19 +23,14 @@ pub(super) fn is_http_error(error: &errors::ProductError) -> bool {
     error.is_class(errors::UPSTREAM_HTTP)
 }
 
-fn http_error(exchange: &mut Value, error: &Value, attempt: i64) -> errors::Result<String> {
-    let resolved;
-    let error = match error {
-        Value::String(text) => {
-            let parsed = errors::ProductError::parse(text);
-            if !is_http_error(&parsed) {
-                return Err(errors::plain("not an upstream HTTP error"));
-            }
-            resolved = upstream::http_error_response(&parsed).unwrap_or_else(|| error.clone());
-            &resolved
-        }
-        other => other,
-    };
+fn http_error(
+    exchange: &mut Value,
+    error: &errors::ProductError,
+    attempt: i64,
+) -> errors::Result<String> {
+    let resolved =
+        upstream::http_error_response(error).unwrap_or_else(|| Value::String(error.to_string()));
+    let error = &resolved;
     let deadline = attr_f64(exchange, "deadline")?;
     let code_value = encoded::get_attr(error, "code")?;
     let status_code = encoded::as_int(&code_value).unwrap_or(0) as i64;
@@ -264,8 +259,7 @@ pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
                 Ok(response) => response,
                 Err(error) => {
                     if is_http_error(&error) {
-                        let error_value = Value::String(error.to_string());
-                        if http_error(&mut exchange, &error_value, attempt)? == "retry" {
+                        if http_error(&mut exchange, &error, attempt)? == "retry" {
                             continue;
                         }
                         return Ok(None);

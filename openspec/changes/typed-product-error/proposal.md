@@ -6,7 +6,7 @@ Every crate in the workspace returns `Result<T, String>` for errors. The error v
 
 ## What Changes
 
-- Add `ProductError` to `runtime::errors`: a cloneable error type with plain, labelled (`<class>: <message>`) and encoded (`$error` JSON) forms, `Display`, `std::error::Error`, `class()`, `message()`, `message_of()`, `is_class()` and `args()` accessors, and a `runtime::errors::Result<T>` alias.
+- Add `ProductError` to `runtime::errors`: a cloneable error type with plain, labelled (`<class>: <message>`) and encoded (`$error` JSON, optionally with `filename`) forms, `Display`, `std::error::Error`, `class()`, `message()`, `message_of()`, `is_class()` and `args()` accessors, `parse()` for existing wire text, and a `runtime::errors::Result<T>` alias.
 - Replace `Result<T, String>` with `Result<T, ProductError>` (or `errors::Result<T>`) in every crate and update the trait and callback signatures that carry error strings.
 - Replace the `class_of` / `is_class` / `message_of` string helpers and the `error_label` alias with `ProductError` methods; `error_json` / `os_error_json` / `io_error_json` return `ProductError`.
 - Keep the wire text byte-identical: `Display` renders the same `<class>: <message>` or `$error` JSON string that callers receive today.

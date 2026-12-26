@@ -37,7 +37,7 @@ pub const UNKNOWN: &str = "UnknownError";
 pub type Result<T> = std::result::Result<T, ProductError>;
 
 /// A product error in one of three wire forms.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct ProductError(Box<Repr>);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +90,9 @@ impl ProductError {
     }
 
     /// Parses a wire error text back into a typed error.
+    ///
+    /// A `$error` object keeps `type`, `message`, `args` and `filename`; other fields are
+    /// dropped. Text of the form `"<class>: <message>"` becomes labelled; anything else is plain.
     pub fn parse(text: &str) -> Self {
         if let Ok(value) = serde_json::from_str::<Value>(text)
             && let Some(error) = value.get("$error")
@@ -100,12 +103,18 @@ impl ProductError {
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             let args = error.get("args").cloned();
-            return Self::encoded(class, message, args);
+            let filename = error
+                .get("filename")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            return Self::encoded_with_filename(class, message, args, filename);
         }
-        match text.split_once(": ") {
-            Some((class, message)) => Self::labelled(class, message),
-            None => Self::plain(text),
+        if let Some((class, rest)) = text.split_once(':')
+            && let Some(message) = rest.strip_prefix(' ')
+        {
+            return Self::labelled(class, message);
         }
+        Self::plain(text)
     }
 
     /// The class label: the encoded `$error.type`, the text before the first colon, or the whole text.
@@ -119,7 +128,10 @@ impl ProductError {
     /// The message: the encoded `$error.message`, the text after `"<class>: "`, or the whole text.
     pub fn message(&self) -> &str {
         match self.0.as_ref() {
-            Repr::Plain(text) => text.split_once(": ").map_or(text, |(_, message)| message),
+            Repr::Plain(text) => text
+                .split_once(':')
+                .and_then(|(_, rest)| rest.strip_prefix(' '))
+                .unwrap_or(text),
             Repr::Labelled { message, .. } | Repr::Encoded { message, .. } => message,
         }
     }
@@ -190,6 +202,12 @@ impl fmt::Display for ProductError {
 }
 
 impl std::error::Error for ProductError {}
+
+impl PartialEq for ProductError {
+    fn eq(&self, other: &Self) -> bool {
+        self.wire() == other.wire()
+    }
+}
 
 impl From<String> for ProductError {
     fn from(text: String) -> Self {
@@ -286,5 +304,49 @@ mod tests {
     #[test]
     fn labelled_helper_matches_the_wire_text() {
         assert_eq!(labelled(INSTALL, "bad"), "InstallError: bad");
+    }
+
+    #[test]
+    fn parse_round_trips_every_form() {
+        let plain = ProductError::plain("plain failure");
+        assert_eq!(ProductError::parse(&plain.to_string()), plain);
+
+        let labelled = ProductError::labelled(INVALID_VALUE, "bad: worse");
+        assert_eq!(ProductError::parse(&labelled.to_string()), labelled);
+
+        let encoded = ProductError::encoded(UPSTREAM_TRANSPORT, "no host", Some(json!([1, "x"])));
+        assert_eq!(ProductError::parse(&encoded.to_string()), encoded);
+
+        let with_filename = ProductError::encoded_with_filename(
+            IO,
+            "cannot open",
+            Some(json!([2, "No such file"])),
+            Some("/tmp/x".to_string()),
+        );
+        let parsed = ProductError::parse(&with_filename.to_string());
+        assert_eq!(parsed, with_filename);
+        assert_eq!(parsed.to_string(), with_filename.to_string());
+    }
+
+    #[test]
+    fn plain_text_with_colons_keeps_the_whole_message() {
+        let error = ProductError::parse("a:b: c");
+        assert_eq!(error, "a:b: c");
+        assert_eq!(error.class(), "a");
+        assert_eq!(error.message(), "a:b: c");
+        assert!(!error.is_class("a"));
+        assert_eq!(error.message_of("a"), None);
+    }
+
+    #[test]
+    fn equality_compares_the_wire_text_across_forms() {
+        assert_eq!(
+            ProductError::plain("InvalidValueError: bad"),
+            ProductError::labelled(INVALID_VALUE, "bad")
+        );
+        assert_ne!(
+            ProductError::labelled(INVALID_VALUE, "bad"),
+            ProductError::labelled(INVALID_VALUE, "other")
+        );
     }
 }
