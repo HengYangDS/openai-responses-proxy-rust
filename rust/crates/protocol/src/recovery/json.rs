@@ -5,8 +5,8 @@ use crate::protocol::json::{JVal, decode_json_bytes, parse_json};
 use serde_json::{Map, Value, json};
 
 fn parse(raw: &[u8]) -> Option<JVal> {
-    let chars = decode_json_bytes(raw).ok()?;
-    parse_json(&chars).ok()
+    let chars = decode_json_bytes(raw)?;
+    parse_json(&chars)
 }
 
 /// Decodes JSON bytes into an encoded value; None on any decoding failure.

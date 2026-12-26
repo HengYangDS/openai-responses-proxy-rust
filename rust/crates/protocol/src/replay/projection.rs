@@ -89,8 +89,8 @@ fn empty_dependencies() -> Value {
 }
 
 fn finite_loads(raw: &[u8]) -> Option<Value> {
-    let chars = crate::protocol::json::decode_json_bytes(raw).ok()?;
-    let parsed = crate::protocol::json::parse_json(&chars).ok()?;
+    let chars = crate::protocol::json::decode_json_bytes(raw)?;
+    let parsed = crate::protocol::json::parse_json(&chars)?;
     if !is_finite(&parsed) {
         return None;
     }

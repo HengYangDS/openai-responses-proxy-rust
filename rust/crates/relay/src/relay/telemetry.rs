@@ -113,8 +113,8 @@ pub fn record_sanitization(metrics: &SanitizationMetrics) {
 }
 
 fn json_loads(payload: &[u8]) -> Option<Value> {
-    let chars = decode_json_bytes(payload).ok()?;
-    let value = parse_json(&chars).ok()?;
+    let chars = decode_json_bytes(payload)?;
+    let value = parse_json(&chars)?;
     Some(encode_value(&value))
 }
 

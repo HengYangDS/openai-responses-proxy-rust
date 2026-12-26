@@ -18,19 +18,11 @@ struct Parser<'a> {
     i: usize,
 }
 
-#[expect(
-    clippy::result_unit_err,
-    reason = "the decoder rejects invalid JSON with no payload"
-)]
-pub fn parse_json(chars: &[char]) -> Result<JVal, ()> {
+pub fn parse_json(chars: &[char]) -> Option<JVal> {
     let mut parser = Parser { chars, i: 0 };
     let value = parser.value(0)?;
     parser.skip_ws();
-    if parser.i != chars.len() {
-        Err(())
-    } else {
-        Ok(value)
-    }
+    (parser.i == chars.len()).then_some(value)
 }
 
 impl Parser<'_> {
@@ -50,21 +42,21 @@ impl Parser<'_> {
         }
     }
 
-    fn literal(&mut self, word: &str, value: JVal) -> Result<JVal, ()> {
+    fn literal(&mut self, word: &str, value: JVal) -> Option<JVal> {
         for expected in word.chars() {
             if self.bump() != Some(expected) {
-                return Err(());
+                return None;
             }
         }
-        Ok(value)
+        Some(value)
     }
 
-    fn value(&mut self, depth: usize) -> Result<JVal, ()> {
+    fn value(&mut self, depth: usize) -> Option<JVal> {
         if depth > 1000 {
-            return Err(());
+            return None;
         }
         self.skip_ws();
-        match self.peek().ok_or(())? {
+        match self.peek()? {
             '{' => self.object(depth),
             '[' => self.array(depth),
             '"' => self.string().map(JVal::Str),
@@ -77,14 +69,14 @@ impl Parser<'_> {
                 == Some(&"-Infinity".chars().collect::<Vec<_>>()[..]) =>
             {
                 self.i += 9;
-                Ok(JVal::Float(f64::NEG_INFINITY))
+                Some(JVal::Float(f64::NEG_INFINITY))
             }
             '-' | '0'..='9' => self.number(),
-            _ => Err(()),
+            _ => None,
         }
     }
 
-    fn number(&mut self) -> Result<JVal, ()> {
+    fn number(&mut self) -> Option<JVal> {
         let start = self.i;
         if self.peek() == Some('-') {
             self.i += 1;
@@ -92,7 +84,7 @@ impl Parser<'_> {
         match self.bump() {
             Some('0') => {
                 if matches!(self.peek(), Some('0'..='9')) {
-                    return Err(());
+                    return None;
                 }
             }
             Some('1'..='9') => {
@@ -100,14 +92,14 @@ impl Parser<'_> {
                     self.i += 1;
                 }
             }
-            _ => return Err(()),
+            _ => return None,
         }
         let mut is_float = false;
         if self.peek() == Some('.') {
             is_float = true;
             self.i += 1;
             if !matches!(self.bump(), Some('0'..='9')) {
-                return Err(());
+                return None;
             }
             while matches!(self.peek(), Some('0'..='9')) {
                 self.i += 1;
@@ -120,7 +112,7 @@ impl Parser<'_> {
                 self.i += 1;
             }
             if !matches!(self.bump(), Some('0'..='9')) {
-                return Err(());
+                return None;
             }
             while matches!(self.peek(), Some('0'..='9')) {
                 self.i += 1;
@@ -128,33 +120,33 @@ impl Parser<'_> {
         }
         let token: String = self.chars[start..self.i].iter().collect();
         if is_float {
-            return token.parse::<f64>().map(JVal::Float).map_err(|_| ());
+            return token.parse::<f64>().ok().map(JVal::Float);
         }
         if token.trim_start_matches('-').len() > 4300 {
-            return Err(());
+            return None;
         }
-        Ok(JVal::Int(if token == "-0" {
+        Some(JVal::Int(if token == "-0" {
             "0".to_string()
         } else {
             token
         }))
     }
 
-    fn hex4(&mut self) -> Result<u16, ()> {
+    fn hex4(&mut self) -> Option<u16> {
         let mut value = 0u16;
         for _ in 0..4 {
-            value = value * 16 + self.bump().and_then(|c| c.to_digit(16)).ok_or(())? as u16;
+            value = value * 16 + self.bump().and_then(|c| c.to_digit(16))? as u16;
         }
-        Ok(value)
+        Some(value)
     }
 
-    fn string(&mut self) -> Result<Vec<u32>, ()> {
+    fn string(&mut self) -> Option<Vec<u32>> {
         self.i += 1;
         let mut out = Vec::new();
         loop {
-            match self.bump().ok_or(())? {
-                '"' => return Ok(out),
-                '\\' => match self.bump().ok_or(())? {
+            match self.bump()? {
+                '"' => return Some(out),
+                '\\' => match self.bump()? {
                     '"' => out.push(0x22),
                     '\\' => out.push(0x5c),
                     '/' => out.push(0x2f),
@@ -185,31 +177,31 @@ impl Parser<'_> {
                             out.push(u32::from(high));
                         }
                     }
-                    _ => return Err(()),
+                    _ => return None,
                 },
-                c if (c as u32) < 0x20 => return Err(()),
+                c if (c as u32) < 0x20 => return None,
                 c => out.push(c as u32),
             }
         }
     }
 
-    fn object(&mut self, depth: usize) -> Result<JVal, ()> {
+    fn object(&mut self, depth: usize) -> Option<JVal> {
         self.i += 1;
         let mut entries: Vec<(Vec<u32>, JVal)> = Vec::new();
         self.skip_ws();
         if self.peek() == Some('}') {
             self.i += 1;
-            return Ok(JVal::Object(entries));
+            return Some(JVal::Object(entries));
         }
         loop {
             self.skip_ws();
             if self.peek() != Some('"') {
-                return Err(());
+                return None;
             }
             let key = self.string()?;
             self.skip_ws();
             if self.bump() != Some(':') {
-                return Err(());
+                return None;
             }
             let value = self.value(depth + 1)?;
             match entries.iter_mut().find(|(k, _)| *k == key) {
@@ -219,38 +211,34 @@ impl Parser<'_> {
             self.skip_ws();
             match self.bump() {
                 Some(',') => continue,
-                Some('}') => return Ok(JVal::Object(entries)),
-                _ => return Err(()),
+                Some('}') => return Some(JVal::Object(entries)),
+                _ => return None,
             }
         }
     }
 
-    fn array(&mut self, depth: usize) -> Result<JVal, ()> {
+    fn array(&mut self, depth: usize) -> Option<JVal> {
         self.i += 1;
         let mut items = Vec::new();
         self.skip_ws();
         if self.peek() == Some(']') {
             self.i += 1;
-            return Ok(JVal::Array(items));
+            return Some(JVal::Array(items));
         }
         loop {
             items.push(self.value(depth + 1)?);
             self.skip_ws();
             match self.bump() {
                 Some(',') => continue,
-                Some(']') => return Ok(JVal::Array(items)),
-                _ => return Err(()),
+                Some(']') => return Some(JVal::Array(items)),
+                _ => return None,
             }
         }
     }
 }
 
 /// `json.detect_encoding` followed by the strict codec it names.
-#[expect(
-    clippy::result_unit_err,
-    reason = "the decoder rejects invalid encoding with no payload"
-)]
-pub fn decode_json_bytes(bytes: &[u8]) -> Result<Vec<char>, ()> {
+pub fn decode_json_bytes(bytes: &[u8]) -> Option<Vec<char>> {
     if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {
         return utf32(&bytes[4..], true);
     }
@@ -292,15 +280,13 @@ pub fn decode_json_bytes(bytes: &[u8]) -> Result<Vec<char>, ()> {
     utf8(bytes)
 }
 
-fn utf8(bytes: &[u8]) -> Result<Vec<char>, ()> {
-    std::str::from_utf8(bytes)
-        .map(|s| s.chars().collect())
-        .map_err(|_| ())
+fn utf8(bytes: &[u8]) -> Option<Vec<char>> {
+    std::str::from_utf8(bytes).ok().map(|s| s.chars().collect())
 }
 
-fn utf16(bytes: &[u8], big_endian: bool) -> Result<Vec<char>, ()> {
+fn utf16(bytes: &[u8], big_endian: bool) -> Option<Vec<char>> {
     if !bytes.len().is_multiple_of(2) {
-        return Err(());
+        return None;
     }
     let (chunks, _) = bytes.as_chunks::<2>();
     let mut units = chunks.iter().map(|pair| {
@@ -313,24 +299,24 @@ fn utf16(bytes: &[u8], big_endian: bool) -> Result<Vec<char>, ()> {
     let mut out = Vec::with_capacity(chunks.len());
     while let Some(unit) = units.next() {
         let point = if (0xD800..=0xDBFF).contains(&unit) {
-            let low = units.next().ok_or(())?;
+            let low = units.next()?;
             if !(0xDC00..=0xDFFF).contains(&low) {
-                return Err(());
+                return None;
             }
             0x10000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00)
         } else if (0xDC00..=0xDFFF).contains(&unit) {
-            return Err(());
+            return None;
         } else {
             u32::from(unit)
         };
-        out.push(char::from_u32(point).ok_or(())?);
+        out.push(char::from_u32(point)?);
     }
-    Ok(out)
+    Some(out)
 }
 
-fn utf32(bytes: &[u8], big_endian: bool) -> Result<Vec<char>, ()> {
+fn utf32(bytes: &[u8], big_endian: bool) -> Option<Vec<char>> {
     if !bytes.len().is_multiple_of(4) {
-        return Err(());
+        return None;
     }
     let (quads, _) = bytes.as_chunks::<4>();
     quads
@@ -341,7 +327,7 @@ fn utf32(bytes: &[u8], big_endian: bool) -> Result<Vec<char>, ()> {
             } else {
                 u32::from_le_bytes(*quad)
             };
-            char::from_u32(point).ok_or(())
+            char::from_u32(point)
         })
         .collect()
 }
