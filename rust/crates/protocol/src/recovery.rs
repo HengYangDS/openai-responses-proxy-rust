@@ -203,4 +203,47 @@ mod tests {
             "MissingAttributeError: value of type 'object' has no attribute 'input_items_bucket'"
         );
     }
+
+    #[test]
+    fn sanitize_projects_a_portable_request() {
+        let raw = br#"{"model":"gpt-5","store":true,"previous_response_id":"resp_1","conversation":"conv_1","prompt_cache_key":"key","include":["reasoning.encrypted_content"],"input":[{"type":"message","role":"user","content":"hi"}]}"#;
+        let out = execution::sanitize(raw);
+        let body = out.body.expect("valid request keeps a body");
+        let value: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(value["store"], json!(false));
+        for key in ["previous_response_id", "conversation", "prompt_cache_key"] {
+            assert!(value.get(key).is_none(), "{key} must be removed");
+        }
+        assert_eq!(value["include"], json!([]));
+        assert_eq!(value["input"][0]["content"], json!("hi"));
+        assert_eq!(
+            out.input_dependencies,
+            json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": []}}})
+        );
+    }
+
+    #[test]
+    fn sanitize_refuses_malformed_requests_without_a_body() {
+        let cases: &[&[u8]] = &[
+            b"not json",
+            b"[]",
+            br#"{"include":1}"#,
+            br#"{"include":[1]}"#,
+            br#"{"input":""}"#,
+            br#"{"input":[{"type":"computer_call"}]}"#,
+            b"{}",
+        ];
+        for raw in cases {
+            let out = execution::sanitize(raw);
+            assert!(
+                out.body.is_none(),
+                "case {:?} must be refused",
+                String::from_utf8_lossy(raw)
+            );
+            assert_eq!(
+                out.input_dependencies,
+                json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": []}}})
+            );
+        }
+    }
 }
