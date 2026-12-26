@@ -49,6 +49,8 @@ rules:
       semantic owner, and reference the proposal and specs instead of restating them.
     - Keep execution history, logs and acceptance reports with their Git, CI and native evidence
       owners, not in design prose.
+    - Where a qualitative obligation is carried by a derived countable threshold or gate, the design
+      applies the Product Design Contract's Derived Measures And Protected Outcomes rule.
   tasks:
     - Use official checkboxes under numbered groups in dependency order, with numbering and nesting
       expressing one hierarchy. Each task keeps a stable identity, states one bounded action with
