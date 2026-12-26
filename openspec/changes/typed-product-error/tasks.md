@@ -5,4 +5,4 @@
 - [x] 3. Update error consumers, trait and callback signatures, and tests.
 - [x] 4. Run `cargo fmt`, `cargo test`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `ethos lane format --check`.
 - [x] 5. Obtain an independent review and resolve its findings.
-- [ ] 6. Run the full Proof.
+- [x] 6. Run the full Proof.
