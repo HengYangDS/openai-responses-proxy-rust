@@ -25,4 +25,4 @@ The JSON decoder in `protocol::protocol::json` reports a rejection with `Err(())
 ## Risks / Trade-offs
 
 - `Option` loses no information because no caller inspected the error; the public module keeps the same two function names and inputs.
-- Any external consumer of the library API would need to drop `.ok()`; the product ships one binary and the workspace is the only consumer.
+- Any external consumer of the library API would need to adapt to `Option`; the product ships one binary and the workspace is the only consumer.

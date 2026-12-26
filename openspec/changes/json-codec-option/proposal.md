@@ -7,7 +7,7 @@
 ## What Changes
 
 - Return `Option<JVal>` from `parse_json` and `Option<Vec<char>>` from `decode_json_bytes`, and make the private UTF decoders return `Option` too.
-- Update the five callers to use `?`, `ok_or_else` or `ok_or` directly and remove both `#[expect(clippy::result_unit_err)]` attributes.
+- Update the callers to use `?` or `ok_or_else` directly and remove both `#[expect(clippy::result_unit_err)]` attributes.
 
 ## Capabilities
 
