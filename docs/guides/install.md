@@ -91,8 +91,8 @@ Logs live beside the installation state under the product state directory (`watc
 - `rollback --to-release X.Y.Z` returns to the verified retained predecessor through the same
   transaction and health proof. It reports `unchanged` when the requested release is already
   installed and `unavailable` when no predecessor is retained.
-- `reload` restarts the supervised runtime, or starts it when stopped, and reports the new
-  listener pid.
+- `reload` restarts the supervised runtime and reports `reloaded` when the listener pid changes,
+  `started` otherwise, with the new listener pid.
 - `recover` resolves an interrupted transaction from its journal. `materialized`, `activated`, and
   `recovery_required` states roll back to the prior projection; `finalized` completes retention and
   pruning; `closed`, `rolled_back`, and `purged` resume exact disposal.

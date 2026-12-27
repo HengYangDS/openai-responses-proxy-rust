@@ -2,13 +2,13 @@
 
 ## Context
 
-The install guide summarizes `rollback` and `reload`. The command implementations return `unchanged` for a rollback whose target equals the installed version, and `started` when `reload` finds no running listener pid. The CLI help and CLI reference already describe the reload start case; the install guide should not contradict them.
+The install guide summarizes `rollback` and `reload`. The command implementations return `unchanged` for a rollback whose target equals the installed version, and `reload` returns `started` unless the previous and new listener pids differ. The CLI help and CLI reference already describe the reload start case; the install guide should not contradict them.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- The install guide's `rollback` and `reload` bullets match the observable command states.
+- The install guide's `rollback` and `reload` bullets match the observable command states (`unchanged`, `unavailable`, `reloaded`, `started`).
 
 **Non-Goals:**
 
