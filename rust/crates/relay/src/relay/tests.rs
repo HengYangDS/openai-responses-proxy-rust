@@ -65,3 +65,32 @@ fn encoded_conversions_follow_markers() {
             .contains("has no attribute 'items'")
     );
 }
+
+#[test]
+fn provider_bound_degradation_swaps_in_the_sanitized_body() {
+    use super::exchange::{apply_provider_bound_degradation, prepare_provider_bound_degradation};
+    use super::exchange_state::{ExchangeRequest, build_exchange};
+
+    let target = addressing::resolve("/http/localhost/v1/responses").expect("local target");
+    let body = br#"{"store":false,"input":[{"type":"agent_message","author":"a","recipient":"b","content":"hello","encrypted_content":"abc"}]}"#.to_vec();
+    let handler = json!({"$object": "Handler", "attrs": {"path": "/http/localhost/v1/responses"}});
+    let headers = json!({});
+    let mut exchange = build_exchange(ExchangeRequest {
+        handler: &handler,
+        method: "POST",
+        request_id: 7,
+        body: body.clone(),
+        target: &target,
+        headers: &headers,
+        input_dependencies: json!(null),
+        prompt_cache_key_removed: false,
+    });
+    assert!(prepare_provider_bound_degradation(&mut exchange).unwrap());
+    assert!(apply_provider_bound_degradation(&mut exchange).unwrap());
+    assert!(exchange.used_provider_bound_degradation);
+    assert!(exchange.provider_bound_body.is_none());
+    let text = String::from_utf8(exchange.attempt_body.clone()).unwrap();
+    assert!(text.contains("opaque provider content omitted"));
+    assert_ne!(exchange.attempt_body, body);
+    assert!(!prepare_provider_bound_degradation(&mut exchange).unwrap());
+}
