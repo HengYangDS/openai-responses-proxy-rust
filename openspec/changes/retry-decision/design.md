@@ -20,7 +20,7 @@
 
 ## Decisions
 
-**Pure decision module `exchange_decision.rs`.** `DecisionState` holds the counters and flags the ladder reads: `attempt`, `response_failed_stages`, `used_capacity_recovery`, `used_input_variant_dialogue`, and `declined` (a `Declined` struct with `provider_bound`, `input_variant` and `response_failed` set when that recovery attempt declined during this error). `AttemptOutcome` is `Http { status_code, disposition, exact, provider_bound }` or `Transport { outcome_unknown }`. `Disposition` is `None`, `Capacity` or `Full`, parsed from the protocol's disposition string at the boundary. `Action` names the next step: `ProviderBound`, `Capacity`, `CapacityRejected`, `InputVariantExhausted`, `InputVariant`, `ResponseFailed`, `ResponseFailedExhausted`, `Retry { backoff_index }`, `HttpTerminal`, `OutcomeUnknown`, `RecoveryTransportError` and `TransportExhausted`.
+**Pure decision module `exchange_decision.rs`.** `DecisionState` holds the counters and flags the ladder reads: `attempt`, `response_failed_stages`, `used_capacity_recovery`, `used_input_variant_dialogue`, and `declined` (a `Declined` struct with `provider_bound`, `input_variant` and `response_failed` set when that recovery attempt declined during this error). `AttemptOutcome` is `Http { status_code, disposition, exact, provider_bound }` or `Transport { outcome_unknown }`. `Disposition` is `None`, `Capacity`, `Full` or `Other`, parsed from the protocol's disposition string at the boundary so any unknown non-empty code keeps the old retryable treatment. `Action` names the next step: `ProviderBound`, `Capacity`, `CapacityRejected`, `InputVariantExhausted`, `InputVariant`, `ResponseFailed`, `ResponseFailedExhausted`, `Retry { backoff_index }`, `HttpTerminal`, `OutcomeUnknown`, `RecoveryTransportError` and `TransportExhausted`.
 
 **The ladder moves into `decide`.** The if-chains of `http_error` and `transport_error` become one match on the outcome with the same conditions and the same order. `transient_retries_used` is `attempt - response_failed_stages`; the retry ceiling stays `MAX_ATTEMPTS - 1`; a retry action carries the backoff index. `DecisionState::of(exchange, attempt)` is the single boundary that reads the state from `Exchange`.
 
@@ -33,4 +33,4 @@
 ## Risks / Trade-offs
 
 - The decision and the executor must stay in step: a missing decline mark would change the ladder. Unit tests pin the order and fall-throughs, and the existing tests plus the full Proof cover wire behaviour.
-- The module adds a source file and roughly a hundred lines of tests while removing the interleaved conditions from `exchange_retry.rs`.
+- The module adds a source file and a unit-test module while removing the interleaved conditions from `exchange_retry.rs`.

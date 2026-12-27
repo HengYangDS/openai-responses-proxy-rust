@@ -9,14 +9,16 @@ pub(super) enum Disposition {
     None,
     Capacity,
     Full,
+    Other,
 }
 
 impl Disposition {
     pub(super) fn from_code(code: &str) -> Self {
         match code {
+            "" => Self::None,
             "capacity" => Self::Capacity,
             "full" => Self::Full,
-            _ => Self::None,
+            _ => Self::Other,
         }
     }
 }
@@ -194,16 +196,32 @@ mod tests {
         assert_eq!(Disposition::from_code(""), Disposition::None);
         assert_eq!(Disposition::from_code("capacity"), Disposition::Capacity);
         assert_eq!(Disposition::from_code("full"), Disposition::Full);
-        assert_eq!(Disposition::from_code("other"), Disposition::None);
+        assert_eq!(Disposition::from_code("other"), Disposition::Other);
     }
 
     #[test]
     fn provider_bound_degradation_runs_before_capacity_recovery() {
         let mut s = state(0, 0);
-        let outcome = http(400, Disposition::None, false, true);
+        let outcome = http(400, Disposition::Capacity, false, true);
+        assert_eq!(decide(&s, outcome), Action::ProviderBound);
+        s.used_capacity_recovery = true;
         assert_eq!(decide(&s, outcome), Action::ProviderBound);
         s.decline(Decline::ProviderBound);
-        assert_eq!(decide(&s, outcome), Action::HttpTerminal);
+        assert_eq!(decide(&s, outcome), Action::CapacityRejected);
+        let mut free = state(0, 0);
+        assert_eq!(decide(&free, outcome), Action::ProviderBound);
+        free.decline(Decline::ProviderBound);
+        assert_eq!(decide(&free, outcome), Action::Capacity);
+        let mut plain = state(0, 0);
+        assert_eq!(
+            decide(&plain, http(400, Disposition::None, false, true)),
+            Action::ProviderBound
+        );
+        plain.decline(Decline::ProviderBound);
+        assert_eq!(
+            decide(&plain, http(400, Disposition::None, false, true)),
+            Action::HttpTerminal
+        );
     }
 
     #[test]
@@ -286,6 +304,10 @@ mod tests {
         assert_eq!(
             decide(&state(0, 0), http(503, Disposition::None, false, false)),
             Action::HttpTerminal
+        );
+        assert_eq!(
+            decide(&state(0, 0), http(503, Disposition::Other, false, false)),
+            Action::Retry { backoff_index: 0 }
         );
         assert_eq!(
             decide(&state(0, 0), http(400, Disposition::Full, false, false)),
