@@ -63,7 +63,7 @@ pub fn error_payload(
     Ok(out.into_bytes())
 }
 
-/// Append a JSON string literal with non-ASCII and control characters written as `\uXXXX` escapes.
+/// Append a JSON string literal, escaping quotes, backslashes and control characters; non-ASCII characters are written as UTF-16 `\uXXXX` escapes.
 fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars() {

@@ -194,7 +194,7 @@ pub fn request_scheme_text(base: &str, full: &str) -> errors::Result<String> {
     }
 }
 
-/// Extract the host from a URL, validating bracketed IPv6 hosts.
+/// Extract the host from a URL, rejecting malformed bracketed IPv6 hosts.
 fn unparse_host(url: &str) -> errors::Result<Option<String>> {
     let base = url.split('#').next().unwrap_or(url);
     let Some(colon) = base.find(':') else {

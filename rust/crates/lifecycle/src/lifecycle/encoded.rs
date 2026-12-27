@@ -91,7 +91,7 @@ pub fn fs_path(path: &Path) -> &Path {
     }
 }
 
-/// Normalize a path string: collapse duplicate slashes and `.` segments, and drop a trailing slash.
+/// Normalize a path string: collapse repeated slashes (keeping a leading `//`) and `.` segments, and drop a trailing slash.
 pub fn path_string(path: &Path) -> String {
     let text = path.to_string_lossy();
     if text.is_empty() {
