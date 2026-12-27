@@ -7,6 +7,7 @@ use super::exchange::{bool_text, dict_bool, dict_int, exchange_log, tuple_pair};
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{downstream, encoded, settings, telemetry};
+use crate::protocol::protocol;
 use crate::protocol::recovery::input as input_recovery;
 use crate::protocol::replay::projection as replay_projection;
 
@@ -316,7 +317,7 @@ pub(super) fn exhaust_response_failed(
     let stages = exchange.response_failed_stages;
     let dialogue = exchange.used_response_failed_dialogue;
     let attempts = stages + i64::from(dialogue) + 1;
-    let payload = crate::protocol::recovery::exhausted_payload(attempts)?;
+    let payload = protocol::recovery_exhausted_payload(attempts)?;
     downstream::send_payload(
         transport,
         503,

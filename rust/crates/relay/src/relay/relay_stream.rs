@@ -13,7 +13,7 @@ use super::exchange_state::Exchange;
 use super::sse::{self, StreamResult};
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, operational_log, telemetry, upstream};
-use crate::protocol::protocol as live_response;
+use crate::protocol::protocol;
 use crate::runtime::errors;
 
 struct RelayOutcome {
@@ -362,7 +362,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
         downstream::deadline_exceeded(relay.exchange, relay.transport)?;
     } else if stream.detail == "projection_failed" {
         if outcome.pre_content_exhausted {
-            let payload = live_response::error_payload(
+            let payload = protocol::error_payload(
                 "Upstream stream could not be projected safely; retry the turn".to_string(),
                 "upstream_unavailable".to_string(),
                 "stream_projection_failed".to_string(),
@@ -381,7 +381,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
         exchange::exchange_log(relay.exchange, "sse_projection_failed", "")?;
     } else if stream.detail == "buffer_limit" {
         if outcome.pre_content_exhausted {
-            let payload = live_response::error_payload(
+            let payload = protocol::error_payload(
                 "Upstream stream exceeded its pending byte budget".to_string(),
                 "upstream_unavailable".to_string(),
                 "stream_buffer_limit".to_string(),
@@ -419,7 +419,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
         if relay.used_input_variant {
             exchange::input_variant_exhausted(relay.exchange, "")?;
         }
-        let payload = sse::exhausted_payload(outcome.attempts)?;
+        let payload = protocol::stream_pre_content_exhausted_payload(outcome.attempts)?;
         send_payload(
             relay.transport,
             503,

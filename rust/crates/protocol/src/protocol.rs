@@ -61,6 +61,28 @@ pub fn error_payload(
     Ok(out.into_bytes())
 }
 
+/// Build the payload sent when bounded Responses recovery is exhausted.
+pub fn recovery_exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
+    error_payload(
+        "Upstream rejected bounded Responses recovery; retry the turn".to_string(),
+        "upstream_unavailable".to_string(),
+        "response_failed_recovery_exhausted".to_string(),
+        None,
+        Some(attempts),
+    )
+}
+
+/// Build the payload sent when a stream ends before content after bounded reconnects.
+pub fn stream_pre_content_exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
+    error_payload(
+        "Upstream stream ended before content after bounded reconnects; retry the turn".to_string(),
+        "upstream_unavailable".to_string(),
+        "stream_pre_content_exhausted".to_string(),
+        None,
+        Some(attempts),
+    )
+}
+
 /// Append a JSON string literal, escaping quotes, backslashes and control characters; non-ASCII characters are written as UTF-16 `\uXXXX` escapes.
 fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
@@ -243,6 +265,20 @@ mod tests {
         assert_eq!(
             text,
             r#"{"error":{"message":"a\"b\\c\u007f\u00e9\ud83d\ude00","type":"t","code":"c","reason":"r","attempts":3}}"#
+        );
+    }
+
+    #[test]
+    fn exhausted_payloads_are_terminal_errors() {
+        let recovery = recovery_exhausted_payload(3).unwrap();
+        assert_eq!(
+            String::from_utf8(recovery).unwrap(),
+            r#"{"error":{"message":"Upstream rejected bounded Responses recovery; retry the turn","type":"upstream_unavailable","code":"response_failed_recovery_exhausted","attempts":3}}"#
+        );
+        let stream = stream_pre_content_exhausted_payload(2).unwrap();
+        assert_eq!(
+            String::from_utf8(stream).unwrap(),
+            r#"{"error":{"message":"Upstream stream ended before content after bounded reconnects; retry the turn","type":"upstream_unavailable","code":"stream_pre_content_exhausted","attempts":2}}"#
         );
     }
 

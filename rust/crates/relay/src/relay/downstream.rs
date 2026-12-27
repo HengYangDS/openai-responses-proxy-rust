@@ -6,7 +6,7 @@ use super::exchange;
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, telemetry, upstream};
-use crate::protocol::protocol as live_response;
+use crate::protocol::protocol;
 use crate::runtime::errors;
 
 pub const HOP_BY_HOP: [&str; 12] = [
@@ -143,7 +143,7 @@ pub fn deadline_exceeded(
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
     telemetry::record_failure("upstream_deadline_exceeded");
-    let payload = live_response::error_payload(
+    let payload = protocol::error_payload(
         "Upstream exchange exceeded its total deadline; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
         "upstream_deadline_exceeded".to_string(),
@@ -163,7 +163,7 @@ pub fn outcome_unknown(
 ) -> errors::Result<()> {
     telemetry::record_counter("upstream_outcome_unknown", 1);
     telemetry::record_failure("upstream_outcome_unknown");
-    let payload = live_response::error_payload(
+    let payload = protocol::error_payload(
         "Upstream connection ended after the complete request was sent; the provider may have accepted it, so the proxy did not send it again. Retry the turn if it did not complete".to_string(),
         "upstream_unavailable".to_string(),
         "upstream_outcome_unknown".to_string(),
@@ -185,7 +185,7 @@ fn invalid_responses_success(
 ) -> errors::Result<()> {
     telemetry::record_counter("invalid_responses_success_bodies", 1);
     telemetry::record_failure("invalid_responses_success_body");
-    let payload = live_response::error_payload(
+    let payload = protocol::error_payload(
         "Upstream returned an invalid successful Responses body; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
         "invalid_responses_success_body".to_string(),
@@ -235,7 +235,7 @@ pub fn relay_responses_json(
     let deadline = exchange.deadline;
     let read = upstream::read_body(response, deadline, MAX_RESPONSES_JSON_BYTES);
     let validated = match read {
-        Ok(body) => live_response::validate_json_response(body),
+        Ok(body) => protocol::validate_json_response(body),
         Err(error) => Err(error),
     };
     upstream::close_quietly(response);
@@ -309,7 +309,7 @@ pub fn send_catalog_failure(
     let deadline = clock::monotonic() + timeout;
     let attempt = (|| -> errors::Result<()> {
         arm_write_timeout(transport, deadline, previous_timeout)?;
-        let payload = live_response::error_payload(
+        let payload = protocol::error_payload(
             "Upstream model catalog unavailable; retry discovery shortly".to_string(),
             "upstream_unavailable".to_string(),
             code.to_string(),

@@ -7,7 +7,7 @@ use super::encoded;
 use super::settings;
 use super::transport::DownstreamTransport;
 use super::{operational_log, telemetry, upstream};
-use crate::protocol::protocol as live_response;
+use crate::protocol::protocol;
 use crate::runtime::errors;
 
 const HELD_TYPES: [&str; 2] = ["response.created", "response.in_progress"];
@@ -17,16 +17,6 @@ const TERMINALS: [&str; 4] = [
     "response.incomplete",
     "error",
 ];
-
-pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
-    live_response::error_payload(
-        "Upstream stream ended before content after bounded reconnects; retry the turn".to_string(),
-        "upstream_unavailable".to_string(),
-        "stream_pre_content_exhausted".to_string(),
-        None,
-        Some(attempts),
-    )
-}
 
 pub struct StreamResult {
     pub terminal: Option<String>,
@@ -162,7 +152,7 @@ impl StreamState {
         on_first_write: FirstWrite<'_>,
         response: &Value,
     ) -> errors::Result<()> {
-        let payload = match live_response::sse_event_data(event.to_vec()) {
+        let payload = match protocol::sse_event_data(event.to_vec()) {
             Ok(payload) => payload,
             Err(error) => {
                 self.upstream_detail = "projection_failed".to_string();
@@ -177,12 +167,12 @@ impl StreamState {
             .and_then(|map| map.get("type"))
             .and_then(encoded::str_text)
             .unwrap_or_default();
-        self.last_event_type = live_response::event_type_label(Value::String(event_type.clone()))?;
+        self.last_event_type = protocol::event_type_label(Value::String(event_type.clone()))?;
         if TERMINALS.contains(&event_type.as_str()) {
             self.terminal_event = Some(event_type.clone());
         }
         if event_type == "error" {
-            self.error_code = live_response::stream_error_code(payload.clone())?;
+            self.error_code = protocol::stream_error_code(payload.clone())?;
         }
         let response_body = payload
             .as_object()
@@ -196,7 +186,7 @@ impl StreamState {
             .cloned()
             .unwrap_or(Value::Null);
         if event_type == "response.failed" {
-            let diagnostic = live_response::failure_diagnostic(error.clone())?;
+            let diagnostic = protocol::failure_diagnostic(error.clone())?;
             let parts = diagnostic.get("$tuple").and_then(Value::as_array);
             if let Some(parts) = parts {
                 self.failure_code = parts
@@ -209,7 +199,7 @@ impl StreamState {
                     .unwrap_or_else(|| "none".to_string());
             }
         }
-        let nested_code = live_response::stream_error_code(json!({"error": error}))?;
+        let nested_code = protocol::stream_error_code(json!({"error": error}))?;
         let provider_bound = (event_type == "error"
             && self.error_code == "invalid_encrypted_content")
             || (event_type == "response.failed" && nested_code == "invalid_encrypted_content");

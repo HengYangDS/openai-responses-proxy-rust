@@ -12,7 +12,7 @@ use super::operational_log::{self, Throttle};
 use super::responses_exchange::relay_catalog;
 use super::transport::DownstreamTransport;
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
-use crate::protocol::protocol as replay_response;
+use crate::protocol::protocol;
 use crate::protocol::replay::projection as replay_request;
 use crate::runtime::errors;
 
@@ -32,7 +32,7 @@ fn cooldown_active(
         let seconds = ((encoded::as_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
         telemetry::record_counter("provider_unavailable_cooldown_hits", 1);
         telemetry::record_failure("provider_unavailable_cooldown");
-        let payload = replay_response::error_payload(
+        let payload = protocol::error_payload(
             "provider is temporarily unavailable; retry the turn shortly".to_string(),
             "server_busy".to_string(),
             "provider_unavailable_cooldown".to_string(),
@@ -62,7 +62,7 @@ fn cooldown_active(
     let seconds = ((encoded::as_float(&remaining).unwrap_or(0.0) + 0.999) as i64).max(1);
     telemetry::record_counter("provider_rate_limit_cooldown_hits", 1);
     telemetry::record_failure("provider_rate_limit_cooldown");
-    let payload = replay_response::error_payload(
+    let payload = protocol::error_payload(
         "provider rate limit cooldown is active; retry the turn shortly".to_string(),
         "rate_limit_error".to_string(),
         "provider_rate_limit_cooldown".to_string(),
@@ -98,7 +98,7 @@ fn send_refusal(
     message: &str,
 ) -> errors::Result<()> {
     telemetry::record_counter(code, 1);
-    let payload = replay_response::error_payload(
+    let payload = protocol::error_payload(
         message.to_string(),
         "invalid_request_error".to_string(),
         code.to_string(),
@@ -292,7 +292,7 @@ pub fn relay(
             target.origin,
             operational_log::safe_request_path(&logged_path),
         ));
-        let payload = replay_response::error_payload(
+        let payload = protocol::error_payload(
             "Responses request body admission failed".to_string(),
             "invalid_request_error".to_string(),
             code.to_string(),
@@ -316,7 +316,7 @@ pub fn relay(
             .unwrap_or_else(|| "unknown".to_string());
         telemetry::record_counter("provider_portable_projection_rejected", 1);
         telemetry::record_failure("provider_portable_projection_rejected");
-        let payload = replay_response::error_payload(
+        let payload = protocol::error_payload(
             "Responses replay contains an unproved provider-portable structure".to_string(),
             "invalid_request_error".to_string(),
             "provider_portable_projection_rejected".to_string(),

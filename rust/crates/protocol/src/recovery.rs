@@ -17,16 +17,6 @@ pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> String {
     execution::retry_disposition(code, &err_body)
 }
 
-pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
-    crate::protocol::error_payload(
-        "Upstream rejected bounded Responses recovery; retry the turn".to_string(),
-        "upstream_unavailable".to_string(),
-        "response_failed_recovery_exhausted".to_string(),
-        None,
-        Some(attempts),
-    )
-}
-
 /// Compact old input while retaining the current turn; `None` derives `input_dependencies`
 /// and `prompt_cache_key_removed` from the request.
 pub fn compact_request(
@@ -118,16 +108,6 @@ mod tests {
         assert!(!is_exact_validation_error(401, body.to_vec()));
         let extra = br#"{"error":{"message":"invalid request body: Invalid 'input': value did not match any expected variant","type":"invalid_request_error","param":"","code":"validation_error","x":1}}"#;
         assert!(!is_exact_validation_error(400, extra.to_vec()));
-    }
-
-    #[test]
-    fn exhausted_payload_is_the_terminal_error() {
-        let out = exhausted_payload(3).unwrap();
-        let text = String::from_utf8(out).unwrap();
-        assert_eq!(
-            text,
-            r#"{"error":{"message":"Upstream rejected bounded Responses recovery; retry the turn","type":"upstream_unavailable","code":"response_failed_recovery_exhausted","attempts":3}}"#
-        );
     }
 
     #[test]

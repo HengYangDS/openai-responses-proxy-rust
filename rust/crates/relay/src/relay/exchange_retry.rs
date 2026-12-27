@@ -13,7 +13,7 @@ use super::exchange_recovery::{
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
-use crate::protocol::protocol as live_response;
+use crate::protocol::protocol;
 use crate::runtime::errors;
 
 pub fn is_exchange_deadline(error: &errors::ProductError) -> bool {
@@ -50,7 +50,7 @@ fn http_error(
                 failure.class().to_string()
             };
             telemetry::record_failure("upstream_error_body_unreadable");
-            let body = live_response::error_payload(
+            let body = protocol::error_payload(
                 "Upstream error body could not be read safely; retry the turn".to_string(),
                 "upstream_unavailable".to_string(),
                 "upstream_error_body_unreadable".to_string(),
@@ -213,7 +213,7 @@ fn transport_error(
         } else {
             input_variant_exhausted(exchange, &format!("{context} "))?;
         }
-        let body = live_response::error_payload(
+        let body = protocol::error_payload(
             format!("Upstream {kind} recovery transport failed; retry the turn"),
             "upstream_unavailable".to_string(),
             code.to_string(),
@@ -256,7 +256,7 @@ fn transport_exhausted(
     detail: &str,
 ) -> errors::Result<()> {
     telemetry::record_failure("upstream_transport_error");
-    let body = live_response::error_payload(
+    let body = protocol::error_payload(
         "Upstream transport failed after bounded retries; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
         "upstream_transport_error".to_string(),
