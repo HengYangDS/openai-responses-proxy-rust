@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Changed
 
 - ETHOS moves to 0.3.0-beta.2 (`rebind-ethos-0-3-0-beta-2`), the release with the pre-push hook fix and the transform repair; the runtime rebinds to 0.3.0-beta.2.
@@ -11,6 +13,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - Replaced `Result<T, String>` with a typed `runtime::errors::ProductError` across every crate, with `Display`, `std::error::Error`, typed accessors and `errors::Result<T>`. Wire text is unchanged.
 - Replaced the Python-style error messages and type names (`NoneType`, `dict`, `str`, `int`, `float`, `bool`, `PosixPath`, `Decimal`, `Fraction`, `UUID`, `object is not callable`, `<urlopen error ...>`, codec and `os.PathLike` wording) with product English and one shared `runtime::json_value::type_name`. `ConfigurationError` and `UnknownError` are now `runtime::errors` constants. This is a breaking change to message text.
 - Replaced the Python-style error class names in logs, HTTP error `reason` values, CLI problem text and encoded `$error.type` fields with product-native classes defined once in `runtime::errors` (for example `ValueError` becomes `InvalidValueError`, `urllib.error.HTTPError` becomes `UpstreamHttpError`, and `openai_responses_proxy_rust.errors.InstallError` becomes `InstallError`). `protocol` now depends on `runtime`. This is a breaking change to the labels only; messages and classifications are unchanged.
+- Added a typed owner for the relay's exchange state and moved the exchange construction and recovery flags into it.
+- Passed the serving connection's downstream transport directly through the relay and removed the global transport registry and its dead fallback branches; removed the unreachable pass-through facades and dead relay code left by earlier rewrites.
+- Gave the wire error payloads one protocol owner with distinct recovery and stream exhaustion builders, and replaced the relay's two module aliases with one import.
+- Extracted the retry and recovery decision into a pure function of the exchange state and attempt outcome, executed by the existing side-effecting callers, with tests for the HTTP and transport ladders.
+- Declared the workspace lint policy in `rust/Cargo.toml`, enabled `rust_2018_idioms`, `unused_qualifications` and `missing_debug_implementations`, and relied on the workspace `unsafe_code = "forbid"` lint.
+- Removed the remaining Python-oriented documentation references, corrected the `reload` and `rollback` wording in the CLI help and lifecycle guide, and removed stale migration residue.
+
+### Fixed
+
+- The relay now retries an upstream `invalid_encrypted_content` rejection once with the sanitized request body; the provider-bound degradation path existed but its prepared body could never be applied, so that recovery was dead.
 
 ## [0.2.0] - 2026-12-25
 
