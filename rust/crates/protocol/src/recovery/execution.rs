@@ -52,7 +52,7 @@ fn ok(body: Vec<u8>, input_dependencies: Value) -> Sanitized {
     }
 }
 
-/// `sanitize_responses_body(raw, degrade_encrypted_agents=False)`.
+/// Sanitize a request body into a portable envelope, returning the body and input dependencies.
 pub fn sanitize(raw: &[u8]) -> Sanitized {
     let Some(payload_value) = json::loads_finite(raw) else {
         return failed();

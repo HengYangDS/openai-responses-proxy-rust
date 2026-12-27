@@ -46,7 +46,7 @@ pub fn remember_failure(key: &str, capacity: usize, cooldown_seconds: i64, now: 
     }
 }
 
-/// `max(0, expires_at - moment)`: integer 0 when absent or expired.
+/// Remaining cooldown seconds as a JSON number, or `0` when absent or expired.
 pub fn remaining(key: &str, now: Option<f64>) -> Value {
     let moment = now.unwrap_or_else(clock::monotonic);
     let mut map = failures();

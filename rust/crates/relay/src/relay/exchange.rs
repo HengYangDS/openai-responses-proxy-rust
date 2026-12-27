@@ -168,7 +168,7 @@ pub fn exchange_upstream(
     }
 }
 
-/// Request construction order of `urllib.request.Request(url, data, method, headers)`.
+/// Validate the request target and header names in construction order.
 fn validate_request(url: &str, headers: &Value) -> errors::Result<()> {
     let base = url.split('#').next().unwrap_or(url);
     let _scheme = request_scheme_text(base, url)?;
@@ -194,7 +194,7 @@ pub fn request_scheme_text(base: &str, full: &str) -> errors::Result<String> {
     }
 }
 
-/// `urllib.parse.urlparse(url)` host extraction with its IPv6 bracket validation.
+/// Extract the host from a URL, validating bracketed IPv6 hosts.
 fn unparse_host(url: &str) -> errors::Result<Option<String>> {
     let base = url.split('#').next().unwrap_or(url);
     let Some(colon) = base.find(':') else {

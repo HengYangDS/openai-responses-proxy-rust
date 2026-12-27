@@ -14,7 +14,7 @@ use super::errors;
 const LINE_MAX_BYTES: i64 = 1024;
 const REDACTED: &str = "[redacted]";
 
-/// `redact(message, max_bytes=LINE_MAX_BYTES)`.
+/// Redact a message and cap it at `max_bytes`, defaulting to `LINE_MAX_BYTES`.
 pub fn redact(message: &str, max_bytes: Option<i64>) -> String {
     let flattened = message.replace(['\r', '\n'], " ");
     let first: Vec<char> = flattened.chars().collect();

@@ -93,7 +93,7 @@ pub fn is_loopback_client(address: &str) -> bool {
     v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
 }
 
-/// `urllib.parse.urlsplit("//" + host).hostname` (lower-cased), None when it has no hostname.
+/// Extract the lower-cased hostname from a Host value; `None` when bracketed IPv6 is malformed.
 fn url_hostname(host: &str) -> Option<String> {
     let url: String = format!("//{host}")
         .chars()
@@ -139,7 +139,7 @@ pub fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
     )
 }
 
-/// `str(value)` for the few scalar shapes an f-string can carry.
+/// Render a scalar header value as text: `None`, `True`, `False`, a number, or a string; other values use their JSON type name.
 fn display_scalar(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),

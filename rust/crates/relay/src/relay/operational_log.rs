@@ -44,7 +44,7 @@ impl Throttle {
     }
 }
 
-/// `urlsplit(value).path` for the subset the log path sanitizer reads.
+/// Extract the path from a URL for the subset the log path sanitizer reads.
 fn urlsplit_path(value: &str) -> Option<String> {
     let cleaned: String = value
         .chars()

@@ -63,7 +63,7 @@ pub fn error_payload(
     Ok(out.into_bytes())
 }
 
-/// `json.dumps(..., ensure_ascii=True)` for one string.
+/// Append a JSON string literal with non-ASCII and control characters written as `\uXXXX` escapes.
 fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
     for c in s.chars() {
@@ -107,7 +107,7 @@ pub fn sse_event_data(raw_event: Vec<u8>) -> errors::Result<Value> {
     Ok(encode_value(&parsed))
 }
 
-/// `bytes.splitlines()`: `\n`, `\r` and `\r\n` only.
+/// Split on `\n`, `\r` and `\r\n` line endings only.
 fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
     let mut lines = Vec::new();
     let (mut start, mut i) = (0, 0);

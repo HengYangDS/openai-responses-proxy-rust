@@ -76,7 +76,7 @@ impl<'a> DictRef<'a> {
         }
     }
 
-    /// `set(d) <= allowed` for a string allowlist.
+    /// Whether every key of this dict is in `allowed`.
     pub fn keys_within(&self, allowed: &[&str]) -> bool {
         match self {
             DictRef::Map(map) => map.keys().all(|k| allowed.contains(&k.as_str())),
@@ -88,7 +88,7 @@ impl<'a> DictRef<'a> {
         }
     }
 
-    /// `set(d) == set(keys)`.
+    /// Whether this dict has exactly the keys in `keys`.
     pub fn keys_equal(&self, keys: &[&str]) -> bool {
         self.len() == keys.len() && keys.iter().all(|k| self.contains(k))
     }

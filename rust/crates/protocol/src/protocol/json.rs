@@ -1,7 +1,7 @@
 //! JSON byte decoding for the two protocol readers: the encodings, constants, duplicate-key
 //! order, integer digit limit, nesting limit and string escapes of the wire contract.
 
-/// A value `json.loads` can produce; strings keep code points so lone surrogates survive.
+/// A decoded JSON value; strings keep code points so lone surrogates survive.
 #[derive(Debug)]
 pub enum JVal {
     Null,
@@ -237,7 +237,7 @@ impl Parser<'_> {
     }
 }
 
-/// `json.detect_encoding` followed by the strict codec it names.
+/// Decode JSON bytes after detecting UTF-8, UTF-16 or UTF-32 from the BOM or NUL pattern.
 pub fn decode_json_bytes(bytes: &[u8]) -> Option<Vec<char>> {
     if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {
         return utf32(&bytes[4..], true);

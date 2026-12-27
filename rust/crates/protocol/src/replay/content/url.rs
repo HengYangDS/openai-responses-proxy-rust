@@ -15,7 +15,7 @@ fn b64_value(c: u8) -> Option<u8> {
     }
 }
 
-/// `base64.b64decode(payload, validate=True)` succeeds and returns non-empty bytes.
+/// Whether strict base64 decoding succeeds and yields non-empty bytes.
 fn b64_strict_nonempty(points: &[u32]) -> bool {
     let mut bytes = Vec::with_capacity(points.len());
     for &c in points {
@@ -306,7 +306,7 @@ fn port_ok(port: &[u32]) -> bool {
     value <= 65535
 }
 
-/// `urlsplit(value)` succeeds, scheme is http/https, hostname is set and the port is valid.
+/// Whether the URL parses with an http or https scheme, a hostname, and a valid port.
 fn urlsplit_ok(points: &[u32]) -> bool {
     let mut url: Vec<u32> = points.iter().copied().skip_while(|&c| c <= 0x20).collect();
     url.retain(|&c| !matches!(c, 0x09 | 0x0d | 0x0a));

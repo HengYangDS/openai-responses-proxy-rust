@@ -14,7 +14,7 @@ const SEGMENT_SAFE: &str = "-._~";
 const NAME_OCTETS: usize = 253;
 const PORT_MAX: i64 = 65535;
 
-/// `urllib.parse.quote(segment, safe=safe) == segment`.
+/// Whether `segment` is already percent-encoded with only unreserved characters and `safe` left literal.
 fn is_quoted(segment: &str, safe: &str) -> bool {
     let mut bytes = segment.as_bytes();
     while let Some((&first, rest)) = bytes.split_first() {

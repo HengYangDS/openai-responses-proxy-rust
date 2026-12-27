@@ -219,7 +219,7 @@ fn read_responses_body(handler: &Value) -> errors::Result<(Option<Vec<u8>>, Stri
     Ok((bytes, reason))
 }
 
-/// `relay(handler, method)`: relay one data request from a native local client.
+/// Relay one data request from a native local client.
 pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
     let request_id = admission::next_request_id();
     let client_address = encoded::get_attr(handler, "client_address")?;

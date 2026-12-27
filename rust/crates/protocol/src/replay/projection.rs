@@ -125,7 +125,7 @@ fn rejected_reason(error: &errors::ProductError) -> String {
         .unwrap_or_else(|| error.to_string())
 }
 
-/// `sanitize_responses_body(raw, *, degrade_encrypted_agents=False)`.
+/// Sanitize a Responses request body; `degrade_encrypted_agents` selects whether encrypted agent messages are degraded.
 pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> ProjectionResult {
     let Some(payload_value) = finite_loads(raw) else {
         return ProjectionResult::rejected("invalid_json");

@@ -14,8 +14,7 @@ pub fn loads(raw: &[u8]) -> Option<Value> {
     parse(raw).map(|parsed| encode_value(&parsed))
 }
 
-/// `json.loads(raw, parse_float=_finite, parse_constant=_finite)`: None when any number is not
-/// finite or the bytes are not valid JSON.
+/// Decode JSON bytes; `None` when the bytes are invalid or any number is not finite.
 pub fn loads_finite(raw: &[u8]) -> Option<Value> {
     parse(raw)
         .filter(|parsed| !has_non_finite(parsed))

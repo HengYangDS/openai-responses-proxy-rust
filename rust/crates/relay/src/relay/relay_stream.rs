@@ -455,7 +455,7 @@ fn guarded(exchange: &mut Value, response: &Value) -> errors::Result<()> {
     handle_outcome(&mut context, outcome)
 }
 
-/// `relay_sse(exchange, response)`: relay one Responses SSE stream with bounded recovery.
+/// Relay one Responses SSE stream with bounded recovery.
 pub fn relay_sse(exchange: &mut Value, response: Value) -> errors::Result<()> {
     let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,

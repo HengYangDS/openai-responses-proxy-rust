@@ -201,7 +201,7 @@ pub fn value_eq(a: &Value, b: &Value) -> bool {
     a == b
 }
 
-/// `json.dumps(value, ensure_ascii=False, separators=(",", ":"))` as code points.
+/// Serialize a JSON value compactly without ASCII escaping, as code points.
 pub fn json_dumps_compact(value: &Value) -> Vec<u32> {
     let mut out = Vec::new();
     write_json(&mut out, value);

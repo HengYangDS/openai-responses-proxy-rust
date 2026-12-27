@@ -91,7 +91,7 @@ pub fn fs_path(path: &Path) -> &Path {
     }
 }
 
-/// `str(Path(value))`: collapses duplicate slashes and `.` segments, drops a trailing slash.
+/// Normalize a path string: collapse duplicate slashes and `.` segments, and drop a trailing slash.
 pub fn path_string(path: &Path) -> String {
     let text = path.to_string_lossy();
     if text.is_empty() {
@@ -121,7 +121,7 @@ pub fn path_string(path: &Path) -> String {
     }
 }
 
-/// `os.path.abspath` without resolving links.
+/// Make a path absolute and normalize `.` and `..` without resolving symlinks.
 pub fn abspath(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     let joined = if text.starts_with('/') {
@@ -149,7 +149,7 @@ pub fn abspath(path: &Path) -> PathBuf {
     PathBuf::from(format!("/{}", parts.join("/")))
 }
 
-/// `os.path.realpath(os.path.abspath(path))`.
+/// Resolve a path to its absolute canonical target, following symlinks when possible.
 pub fn realpath(path: &Path) -> PathBuf {
     let absolute = abspath(path);
     std::fs::canonicalize(&absolute).unwrap_or(absolute)
