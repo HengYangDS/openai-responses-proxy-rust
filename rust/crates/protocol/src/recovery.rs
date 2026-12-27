@@ -4,8 +4,6 @@
 //! failures, and each fallback is a strictly smaller request-local projection that preserves
 //! the latest user turn and complete tool call/output relationships.
 
-#![forbid(unsafe_code)]
-
 use openai_responses_proxy_rust_runtime::errors;
 mod deps;
 mod diagnostic;

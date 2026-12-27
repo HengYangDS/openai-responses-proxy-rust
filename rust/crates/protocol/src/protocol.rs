@@ -3,8 +3,6 @@
 //! `sse_event_data` and `validate_json_response` read JSON bytes with the same encodings,
 //! constants, duplicate keys, integer limits and string escapes as the product's JSON decoder.
 
-#![forbid(unsafe_code)]
-
 use std::fmt::Write as _;
 
 use openai_responses_proxy_rust_runtime::errors;

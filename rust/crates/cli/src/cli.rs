@@ -1,7 +1,5 @@
 //! Command-line composition boundary.
 
-#![forbid(unsafe_code)]
-
 use openai_responses_proxy_rust_runtime::errors;
 pub mod application;
 pub mod commands;

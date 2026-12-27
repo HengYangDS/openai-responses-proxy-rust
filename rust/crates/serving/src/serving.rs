@@ -1,7 +1,5 @@
 //! Local HTTP serving, routes, and runtime identity for the proxy.
 
-#![forbid(unsafe_code)]
-
 use openai_responses_proxy_rust_runtime::errors;
 pub mod control;
 pub mod digest;

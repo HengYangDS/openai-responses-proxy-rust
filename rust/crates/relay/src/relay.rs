@@ -1,7 +1,5 @@
 //! Relay engine: upstream exchange, streaming, recovery, and operational logging.
 
-#![forbid(unsafe_code)]
-
 use crate::runtime::errors;
 mod addressing;
 mod admission;

@@ -1,7 +1,5 @@
 //! Request, item, content, and projection replay for the Responses wire contract.
 
-#![forbid(unsafe_code)]
-
 use openai_responses_proxy_rust_runtime::errors;
 mod content;
 pub mod input;
