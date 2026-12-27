@@ -10,7 +10,7 @@ Single public command grammar for OpenAI Responses Proxy Rust.
 │ doctor       Diagnose the installed product without mutation.                │
 │ install      Install or upgrade the native user service.                     │
 │ recover      Resolve an interrupted installation or purge transaction.       │
-│ reload       Hand off the installed service, or start it when stopped.       │
+│ reload       Restart the supervised runtime, or start it when stopped.       │
 │ rollback     Converge on one explicit installed or retained release.         │
 │ status       Show installed state and listener health.                       │
 │ uninstall    Remove the native service and optionally its owned state.       │
@@ -57,7 +57,7 @@ Resolve an interrupted installation or purge transaction.
 ╰──────────────────────────────────────────────────────────────────────────────╯"#;
 const RELOAD: &str = r#"Usage: __COMMAND__ reload [OPTIONS]
 
-Hand off the installed service, or start it when stopped.
+Restart the supervised runtime, or start it when stopped.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --json                   Emit stable JSON for automation.                    │

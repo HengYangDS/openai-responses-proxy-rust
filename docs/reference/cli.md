@@ -18,7 +18,7 @@ public commands:
 | `doctor`    | Diagnose the installed product without mutation.                        |
 | `recover`   | Resolve an interrupted installation or purge transaction.               |
 | `reload`    | Restart the supervised runtime, or start it when stopped.               |
-| `rollback`  | Return to the verified retained predecessor release.                    |
+| `rollback`  | Converge on one explicit installed or retained release.                 |
 | `uninstall` | Remove the native service and, with `--purge`, the owned payload state. |
 
 `install` requires `--asset` and `--trust-anchor`; the archive's sibling manifest, `SHA256SUMS`,
