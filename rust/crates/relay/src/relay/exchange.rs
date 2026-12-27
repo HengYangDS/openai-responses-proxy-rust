@@ -79,7 +79,7 @@ pub(super) fn backoff(index: i64) -> f64 {
     BACKOFFS[index.clamp(0, len - 1) as usize]
 }
 
-/// `Exchange.upstream()`: open one attempt within the exchange deadline.
+/// Open one upstream attempt within the exchange deadline.
 pub fn exchange_upstream(
     exchange: &Exchange,
     body: Option<&[u8]>,
@@ -221,7 +221,7 @@ pub fn repr_text(text: &str) -> String {
     out
 }
 
-/// `Exchange.pause(delay)`: wait for recovery only when a retry still fits.
+/// Wait for recovery only when a retry still fits.
 pub fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
     let deadline = exchange.deadline;
     if clock::monotonic() + delay >= deadline {
@@ -244,7 +244,7 @@ pub fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
     Ok(())
 }
 
-/// `Exchange.log(event, detail)`.
+/// Log one exchange event with its request path and upstream origin.
 pub fn exchange_log(exchange: &Exchange, event: &str, detail: &str) -> errors::Result<()> {
     let path_value = encoded::get_attr(&exchange.handler, "path")?;
     let path = match encoded::str_text(&path_value) {

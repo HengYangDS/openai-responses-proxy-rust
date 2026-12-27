@@ -13,7 +13,7 @@ use crate::protocol::replay::projection as replay_projection;
 const RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED: &str =
     "response_failed_dialogue_recovery_accepted";
 
-/// `Exchange.accepted_recovery()`.
+/// Log the metrics of an accepted recovery.
 pub fn accepted_recovery(exchange: &Exchange) -> errors::Result<()> {
     if exchange.used_capacity_recovery {
         telemetry::record_counter("input_capacity_recovery_accepted", 1);
