@@ -3,18 +3,18 @@
 lockfile_version = 5
 
 [[tools."github:HengYangDS/ethos"]]
-version = "0.3.0-beta.1"
+version = "0.3.0-beta.2"
 backend = "github:HengYangDS/ethos"
-specifiers = ["0.3.0-beta.1"]
+specifiers = ["0.3.0-beta.2"]
 
 [tools."github:HengYangDS/ethos"."platforms.linux-x64"]
-checksum = "sha256:a8ae0f5e3979ab824d28d49c423ac5c347613515e0333641faa0127e6f2890bd"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.1/ethos-0.3.0-beta.1-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/943482949"
+checksum = "sha256:a17c0d849da9f231214799e7e7fa7e0a1058b6606d36084a98d077f49db3b55f"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.2/ethos-0.3.0-beta.2-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/950727084"
 provenance = "github-attestations"
 
 [tools."github:HengYangDS/ethos"."platforms.macos-arm64"]
-checksum = "sha256:9ac841d7303effae772744fcc26e22da00e8a6e37f27a72a6ac9eda74ae01308"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.1/ethos-0.3.0-beta.1-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/943483019"
+checksum = "sha256:a0915db443f7d65e658d0d5feaaa25c449e34f29784e970e725b2fb014b776b0"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.2/ethos-0.3.0-beta.2-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/950727223"
 provenance = "github-attestations"
