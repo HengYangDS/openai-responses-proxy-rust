@@ -23,6 +23,8 @@ The crate dependency direction makes each crate's module root a public interface
 
 **Delete test-only and diagnostic wrappers.** `format_diagnostic` is reachable inside the recovery module through its private `diagnostic` submodule; the test calls that directly. Functions that returned `Ok(...)` unconditionally lose the `Result`.
 
+**Delete what the wrappers hid.** Once the wrappers are gone, the compiler marks the resolver pool, IDNA helpers, `urlopen_direct`, `deadline_opener`, exception-context logging and cooldown test accessors as dead. They have no product caller, so they are deleted rather than kept behind an allow attribute. `resolver_status` stays on the status payload and reports the empty resolver state (no threads, pending, resolved or failed lookups).
+
 ## Risks / Trade-offs
 
 - Removing public functions is a breaking change for any out-of-workspace consumer; the product is a binary and no workspace caller exists.

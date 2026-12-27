@@ -98,9 +98,9 @@ fn runtime_identity() -> Map<String, Value> {
 }
 
 pub fn runtime_status() -> Map<String, Value> {
-    let admission = relay_api::snapshot().unwrap_or(Value::Null);
+    let admission = relay_api::snapshot();
     let runtime_identity = Value::Object(runtime_identity());
-    let resolver = relay_api::resolver_status().unwrap_or(Value::Null);
+    let resolver = relay_api::resolver_status();
     match relay_api::status(
         release_version(),
         loaded_serving_payload_sha256(),

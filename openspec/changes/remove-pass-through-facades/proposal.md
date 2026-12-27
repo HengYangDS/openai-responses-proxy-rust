@@ -10,6 +10,7 @@ The `relay`, `serving` and `protocol::recovery` module roots expose thin pass-th
 - Make the infallible relay entry points return values directly: `snapshot`, `begin_handler`, `end_handler`, `status` and `resolver_status` no longer return `Result`; update the serving callers.
 - Remove the 14 unreferenced top-level wrappers from `rust/crates/serving/src/serving.rs`; lifecycle already uses the submodules directly.
 - Remove the unreferenced `recovery::format_diagnostic` wrapper, make `retry_disposition` and `is_exact_validation_error` return values directly, and update their tests and the relay callers.
+- Delete the internal relay code that only the removed wrappers reached: the upstream resolver pool and IDNA helpers, `urlopen_direct`, `deadline_opener`, the exception-context log helpers, and the cooldown test-only accessors; the status resolver field reports its static empty state.
 - No wire, CLI, or runtime behavior changes.
 
 ## Capabilities
@@ -24,4 +25,4 @@ None.
 
 ## Impact
 
-- `rust/crates/relay/src/relay.rs`, `rust/crates/relay/src/relay/exchange_retry.rs`, `rust/crates/serving/src/serving.rs`, `rust/crates/serving/src/serving/entrypoint.rs`, `rust/crates/serving/src/serving/server.rs`, `rust/crates/protocol/src/recovery.rs`, and this OpenSpec Change.
+- `rust/crates/relay/src/relay.rs`, the relay modules it reaches (`exchange_retry`, `upstream`, `upstream_handlers`, `upstream_io`, `operational_log`, `cooldown`, `tests`), the removed `upstream_idna` module, `rust/crates/serving/src/serving.rs`, `rust/crates/serving/src/serving/entrypoint.rs`, `rust/crates/serving/src/serving/server.rs`, `rust/crates/protocol/src/recovery.rs`, and this OpenSpec Change.

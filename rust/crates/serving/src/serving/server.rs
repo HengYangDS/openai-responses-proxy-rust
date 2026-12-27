@@ -232,12 +232,12 @@ impl Handler {
             Ok(false) => return false,
             Err(_) => return false,
         }
-        let _ = openai_responses_proxy_rust_relay::relay::begin_handler();
+        openai_responses_proxy_rust_relay::relay::begin_handler();
         self.handler_counted = true;
         self.dispatch();
         if self.handler_counted {
             self.handler_counted = false;
-            let _ = openai_responses_proxy_rust_relay::relay::end_handler();
+            openai_responses_proxy_rust_relay::relay::end_handler();
         }
         !self.lock_io().close_connection
     }
@@ -312,7 +312,7 @@ impl Handler {
 impl Drop for Handler {
     fn drop(&mut self) {
         if self.handler_counted {
-            let _ = openai_responses_proxy_rust_relay::relay::end_handler();
+            openai_responses_proxy_rust_relay::relay::end_handler();
         }
     }
 }

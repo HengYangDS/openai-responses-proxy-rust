@@ -1,6 +1,6 @@
-use serde_json::{Value, json};
+use serde_json::json;
 
-use super::{addressing, clock, encoded, upstream, upstream_idna};
+use super::{addressing, encoded, upstream};
 
 #[test]
 fn resolve_accepts_loopback_http_and_remote_https() {
@@ -45,43 +45,6 @@ fn header_value_folds_names_and_keeps_value_type() {
     );
 }
 
-fn find_handler<'a>(opener: &'a Value, name: &str) -> &'a Value {
-    opener["attrs"]["handlers"]
-        .as_array()
-        .expect("handlers array")
-        .iter()
-        .find(|handler| handler["$object"] == name)
-        .expect("handler present")
-}
-
-#[test]
-fn deadline_opener_keeps_deadline_and_defaults_context() {
-    let opener = upstream::deadline_opener(&json!(12345), &Value::Null);
-    let https = find_handler(&opener, "_DeadlineHTTPSHandler");
-    assert_eq!(https["attrs"]["_deadline"], json!(12345));
-    assert_eq!(https["attrs"]["_context"]["$object"], json!("SSLContext"));
-    assert_eq!(https["attrs"]["_tls_context"], Value::Null);
-    let http = find_handler(&opener, "_DeadlineHTTPHandler");
-    assert_eq!(http["attrs"]["_deadline"], json!(12345));
-}
-
-#[test]
-fn deadline_opener_uses_supplied_context() {
-    let context = json!({"$object": "SSLContext", "attrs": {"verify_mode": 0}});
-    let opener = upstream::deadline_opener(&json!(7), &context);
-    let https = find_handler(&opener, "_DeadlineHTTPSHandler");
-    assert_eq!(https["attrs"]["_context"], context);
-    assert_eq!(https["attrs"]["_tls_context"], context);
-}
-
-#[test]
-fn remaining_until_rejects_expired_deadline() {
-    let error = upstream::remaining_until(-1.0).expect_err("expired deadline");
-    assert!(error.is_class(upstream::EXCHANGE_DEADLINE));
-    let remaining = upstream::remaining_until(clock::monotonic() + 30.0).expect("future deadline");
-    assert!(remaining > 0.0 && remaining <= 30.0);
-}
-
 #[test]
 fn encoded_conversions_follow_markers() {
     assert_eq!(
@@ -101,14 +64,4 @@ fn encoded_conversions_follow_markers() {
             .to_string()
             .contains("has no attribute 'items'")
     );
-}
-
-#[test]
-fn idna_check_reports_empty_and_long_labels() {
-    assert!(upstream_idna::idna_check("example.com").is_ok());
-    let empty = upstream_idna::idna_check("a..b").expect_err("empty label");
-    assert!(empty.to_string().contains("label empty"));
-    let long = format!("{}.com", "a".repeat(64));
-    let too_long = upstream_idna::idna_check(&long).expect_err("long label");
-    assert!(too_long.to_string().contains("label too long"));
 }

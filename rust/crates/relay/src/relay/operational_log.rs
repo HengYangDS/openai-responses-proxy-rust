@@ -5,10 +5,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde_json::Value;
-
 use super::clock;
-use super::encoded;
 use super::settings;
 use crate::runtime::errors;
 
@@ -98,45 +95,6 @@ pub fn safe_request_path(value: &str) -> String {
         })
         .collect();
     replaced.chars().take(192).collect()
-}
-
-pub fn safe_exception_label(exc: Option<&Value>) -> String {
-    match exc {
-        None | Some(Value::Null) => errors::UNKNOWN.to_string(),
-        Some(value) => encoded::type_name(value),
-    }
-}
-
-fn looks_like_exception(value: &Value) -> bool {
-    encoded::instance_name(value)
-        .is_some_and(|name| name.ends_with("Error") || name.ends_with("Exception"))
-}
-
-fn int_attribute(value: &Value, name: &str) -> Option<i128> {
-    let found = encoded::get_attr(value, name).ok()?;
-    encoded::as_int(&found)
-}
-
-pub fn safe_exception_context(exc: Option<&Value>) -> String {
-    let mut fields = vec![format!("exception={}", safe_exception_label(exc))];
-    let reason = exc.and_then(|value| encoded::get_attr(value, "reason").ok());
-    let mut target = exc;
-    let mut prefix = "";
-    if let Some(reason) = &reason
-        && looks_like_exception(reason)
-    {
-        fields.push(format!("reason_exception={}", encoded::type_name(reason)));
-        target = Some(reason);
-        prefix = "reason_";
-    }
-    if let Some(value) = target {
-        for attribute in ["errno", "verify_code"] {
-            if let Some(number) = int_attribute(value, attribute) {
-                fields.push(format!("{prefix}{attribute}={number}"));
-            }
-        }
-    }
-    fields.join(" ")
 }
 
 static LOG_LOCK: Mutex<()> = Mutex::new(());

@@ -6,7 +6,6 @@ use super::clock;
 use super::encoded;
 use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
 use super::upstream_client;
-use super::upstream_handlers::deadline_opener;
 use crate::runtime::errors;
 
 fn set_read_timeout(response: &Value, timeout: f64) -> errors::Result<()> {
@@ -158,68 +157,6 @@ pub fn open_request(
         return upstream_client::open_request(url, method, headers, body, timeout);
     }
     open_request_protocol(&scheme, host.as_deref(), timeout)
-}
-
-/// `Request(url, ...)` validation followed by `opener.open(url, timeout=timeout)`.
-pub fn open_url(url: &str, timeout: f64) -> errors::Result<Value> {
-    let base = url.split('#').next().unwrap_or(url);
-    let scheme = match base.find(':') {
-        Some(colon) if colon > 0 && !base[..colon].contains('/') => base[..colon].to_lowercase(),
-        _ => {
-            return Err(errors::labelled(
-                errors::INVALID_VALUE,
-                &format!(
-                    "unsupported URL scheme: '{}'",
-                    url.replace('\\', "\\\\").replace('\'', "\\'")
-                ),
-            ));
-        }
-    };
-    let rest = &base[base.find(':').unwrap_or(0) + 1..];
-    let host = rest.strip_prefix("//").map(|after| {
-        let end = after.find(['/', '?', '#']).unwrap_or(after.len());
-        after[..end].to_string()
-    });
-    if matches!(scheme.as_str(), "http" | "https") {
-        if host.as_deref().is_none_or(str::is_empty) {
-            return Err(url_error("no host given"));
-        }
-        return upstream_client::open_request(
-            url,
-            "GET",
-            &Value::Object(serde_json::Map::new()),
-            &[],
-            timeout,
-        );
-    }
-    open_request_protocol(&scheme, host.as_deref(), timeout)
-}
-
-pub fn urlopen_direct(
-    request: &Value,
-    timeout: f64,
-    deadline: Option<f64>,
-) -> errors::Result<Value> {
-    let _opener = deadline.map(|value| deadline_opener(&json!(value), &Value::Null));
-    if encoded::is_str(request) {
-        let url = encoded::str_text(request).unwrap_or_default();
-        return open_url(&url, timeout);
-    }
-    let mut req = request.clone();
-    encoded::set_attr(&mut req, "timeout", json!(timeout))?;
-    let protocol_value = encoded::get_attr(&req, "type")?;
-    let protocol = encoded::str_text(&protocol_value).ok_or_else(|| {
-        errors::labelled(
-            errors::MISSING_ATTRIBUTE,
-            &format!(
-                "value of type '{}' has no attribute 'lower'",
-                encoded::type_name(&protocol_value)
-            ),
-        )
-    })?;
-    let host_value = encoded::get_attr(&req, "host").ok();
-    let host = host_value.as_ref().and_then(encoded::str_text);
-    open_request_protocol(&protocol, host.as_deref(), timeout)
 }
 
 fn url_error(reason: &str) -> errors::ProductError {

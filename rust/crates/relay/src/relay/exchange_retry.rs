@@ -66,9 +66,9 @@ fn http_error(
         }
     };
     upstream::close_quietly(error);
-    let disposition = crate::protocol::recovery::retry_disposition(status_code, payload.clone())?;
+    let disposition = crate::protocol::recovery::retry_disposition(status_code, payload.clone());
     let rate_limited = status_code == 429;
-    let exact = crate::protocol::recovery::is_exact_validation_error(status_code, payload.clone())?;
+    let exact = crate::protocol::recovery::is_exact_validation_error(status_code, payload.clone());
     let classification =
         telemetry::classify_upstream_failure(status_code, &payload, &disposition, exact);
     telemetry::record_upstream_classification(&classification);

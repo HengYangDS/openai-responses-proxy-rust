@@ -202,11 +202,3 @@ pub fn rate_limit_key(origin: &str) -> String {
 pub fn unavailable_key(origin: &str) -> String {
     format!("unavailable:{origin}")
 }
-
-pub fn failure_count_for_test() -> i64 {
-    failures().len() as i64
-}
-
-pub fn has_failure_for_test(key: &str) -> bool {
-    failures().contains_key(key)
-}

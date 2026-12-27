@@ -13,8 +13,8 @@ mod json;
 
 use serde_json::Value;
 
-pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> errors::Result<String> {
-    Ok(execution::retry_disposition(code, &err_body))
+pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> String {
+    execution::retry_disposition(code, &err_body)
 }
 
 pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
@@ -49,15 +49,8 @@ pub fn recover_dialogue(
     execution::recover_dialogue(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
-pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> errors::Result<bool> {
-    Ok(execution::is_exact_validation_error(
-        status_code,
-        &error_body,
-    ))
-}
-
-pub fn format_diagnostic(diagnostic: Value) -> errors::Result<String> {
-    diagnostic::format_diagnostic(&diagnostic)
+pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> bool {
+    execution::is_exact_validation_error(status_code, &error_body)
 }
 
 pub fn diagnose(raw: Vec<u8>) -> Value {
@@ -110,27 +103,21 @@ mod tests {
 
     #[test]
     fn retry_disposition_classifies_known_failures() {
-        assert_eq!(retry_disposition(503, vec![]).unwrap(), "full");
+        assert_eq!(retry_disposition(503, vec![]), "full");
         let capacity = br#"{"error":{"type":"invalid_request_error","code":"validation_error","param":"","message":"Input is too long (request id: abc-123)"}}"#;
-        assert_eq!(
-            retry_disposition(400, capacity.to_vec()).unwrap(),
-            "capacity"
-        );
+        assert_eq!(retry_disposition(400, capacity.to_vec()), "capacity");
         let invalid_payload = br#"{"error":{"code":"invalid_payload"}}"#;
-        assert_eq!(
-            retry_disposition(400, invalid_payload.to_vec()).unwrap(),
-            ""
-        );
-        assert_eq!(retry_disposition(400, b"not json".to_vec()).unwrap(), "");
+        assert_eq!(retry_disposition(400, invalid_payload.to_vec()), "");
+        assert_eq!(retry_disposition(400, b"not json".to_vec()), "");
     }
 
     #[test]
     fn exact_validation_error_requires_every_field() {
         let body = br#"{"error":{"message":"invalid request body: Invalid 'input': value did not match any expected variant","type":"invalid_request_error","param":"","code":"validation_error"}}"#;
-        assert!(is_exact_validation_error(400, body.to_vec()).unwrap());
-        assert!(!is_exact_validation_error(401, body.to_vec()).unwrap());
+        assert!(is_exact_validation_error(400, body.to_vec()));
+        assert!(!is_exact_validation_error(401, body.to_vec()));
         let extra = br#"{"error":{"message":"invalid request body: Invalid 'input': value did not match any expected variant","type":"invalid_request_error","param":"","code":"validation_error","x":1}}"#;
-        assert!(!is_exact_validation_error(400, extra.to_vec()).unwrap());
+        assert!(!is_exact_validation_error(400, extra.to_vec()));
     }
 
     #[test]
@@ -190,8 +177,11 @@ mod tests {
             "duplicate_calls": false, "duplicate_outputs": false, "missing_call_ids": false, "mismatched_output_types": false,
             "first_incompatible_reason": "", "shape_sha256": "abc"}});
         let expected = "input_items_bucket=2-4 item_types=message:1,tool:5-16 content_types=- matched_pairs=present unmatched_calls=absent unmatched_outputs=absent outputs_before_calls=absent duplicate_calls=absent duplicate_outputs=absent missing_call_ids=absent mismatched_output_types=absent first_incompatible_reason=- shape_sha256=abc";
-        assert_eq!(format_diagnostic(diagnostic).unwrap(), expected);
-        let err = format_diagnostic(json!({})).unwrap_err();
+        assert_eq!(
+            diagnostic::format_diagnostic(&diagnostic).unwrap(),
+            expected
+        );
+        let err = diagnostic::format_diagnostic(&json!({})).unwrap_err();
         assert_eq!(
             err,
             "MissingAttributeError: value of type 'object' has no attribute 'input_items_bucket'"
