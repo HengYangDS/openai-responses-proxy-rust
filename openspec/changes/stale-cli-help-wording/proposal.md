@@ -2,7 +2,7 @@
 
 ## Why
 
-The `reload` help text still says "Hand off the installed service", wording left from the serving handoff protocol that DR-0004 removed. The command now restarts the supervised runtime or starts it when stopped, as `docs/reference/cli.md` and `docs/guides/install.md` already state. The CLI reference's `rollback` row also understates the command: `rollback --to-release X.Y.Z` converges on one explicit installed or retained release, which the help text states.
+The `reload` help text still says "Hand off the installed service", wording left from the serving handoff protocol that DR-0004 removed. The command now restarts the supervised runtime or starts it when stopped; `docs/reference/cli.md` already states both, and `docs/guides/install.md` states the restart. The CLI reference's `rollback` row also understates the command: `rollback --to-release X.Y.Z` converges on one explicit installed or retained release, which the help text states.
 
 ## What Changes
 
