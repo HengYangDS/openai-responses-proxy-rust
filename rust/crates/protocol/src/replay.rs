@@ -89,7 +89,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reject_uses_the_source_error_class() {
+    fn reject_uses_the_projection_error_class() {
         let err = reject("invalid_content".to_string()).unwrap_err();
         assert_eq!(err, "ProjectionRejectedError: invalid_content");
     }

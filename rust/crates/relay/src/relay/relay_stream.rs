@@ -1,5 +1,4 @@
-//! SSE relay with bounded pre-content recovery,.
-//! and `relay/sse.encoded::relay`.
+//! SSE relay with bounded pre-content recovery.
 
 use std::cell::Cell;
 use std::time::Duration;

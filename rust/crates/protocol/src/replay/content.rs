@@ -328,7 +328,7 @@ pub(super) fn project_assistant_text(
     })
 }
 
-/// The exported `reject`: returns the same projection error for any reason.
+/// The exported `reject`: returns a `ProjectionRejectedError` labelled with the reason.
 pub(super) fn reject_exported(reason: String) -> errors::Result<Value> {
     Err(reject_value(&reason))
 }

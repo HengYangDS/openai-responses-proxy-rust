@@ -428,7 +428,7 @@ pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> error
             return reject("invalid_item");
         };
         let Some(policy) = classify_input_item(&item) else {
-            return reject("unknown_item_type"); // verbatim from protocol/replay/input.encoded
+            return reject("unknown_item_type");
         };
         let strategy = policy.projection;
         let projection = match strategy {
