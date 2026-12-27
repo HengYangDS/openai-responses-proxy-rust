@@ -1,4 +1,4 @@
-//! Upstream header, casefold and opener helpers.
+//! Upstream header and casefold helpers.
 
 use crate::runtime::errors;
 use serde_json::Value;

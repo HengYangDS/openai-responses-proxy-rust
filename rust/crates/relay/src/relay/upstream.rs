@@ -21,7 +21,7 @@ pub use super::upstream_io::{
 pub fn resolver_status() -> Value {
     json!({
         "threads_started": 0,
-        "thread_limit": 4,
+        "thread_limit": 0,
         "pending": 0,
         "resolved": 0,
         "failed": 0,

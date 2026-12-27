@@ -16,7 +16,6 @@ pub const RUNTIME_STATE: &str = "RuntimeStateError";
 pub const TIMED_OUT: &str = "TimedOutError";
 pub const ENCODING: &str = "EncodingError";
 pub const INVALID_JSON: &str = "InvalidJsonError";
-pub const NAME_RESOLUTION: &str = "NameResolutionError";
 pub const UPSTREAM_TRANSPORT: &str = "UpstreamTransportError";
 pub const UPSTREAM_HTTP: &str = "UpstreamHttpError";
 pub const INCOMPLETE_RESPONSE: &str = "IncompleteResponseError";
@@ -31,7 +30,6 @@ pub const UPSTREAM_OUTCOME_UNKNOWN: &str = "UpstreamOutcomeUnknownError";
 pub const RESPONSE_SIZE: &str = "ResponseSizeError";
 pub const READ_TIMEOUT_UNAVAILABLE: &str = "ReadTimeoutUnavailableError";
 pub const CONFIGURATION: &str = "ConfigurationError";
-pub const UNKNOWN: &str = "UnknownError";
 
 /// A product result carrying a [`ProductError`].
 pub type Result<T> = std::result::Result<T, ProductError>;

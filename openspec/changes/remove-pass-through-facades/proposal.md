@@ -7,7 +7,7 @@ The `relay`, `serving` and `protocol::recovery` module roots expose thin pass-th
 ## What Changes
 
 - Remove the 29 unreferenced public wrappers from `rust/crates/relay/src/relay.rs`, keeping only the seven entry points serving uses.
-- Make the infallible relay entry points return values directly: `snapshot`, `begin_handler`, `end_handler`, `status` and `resolver_status` no longer return `Result`; update the serving callers.
+- Make the infallible relay entry points return values directly: `snapshot`, `begin_handler`, `end_handler` and `resolver_status` no longer return `Result`; `status` stays fallible and the serving callers are updated.
 - Remove the 14 unreferenced top-level wrappers from `rust/crates/serving/src/serving.rs`; lifecycle already uses the submodules directly.
 - Remove the unreferenced `recovery::format_diagnostic` wrapper, make `retry_disposition` and `is_exact_validation_error` return values directly, and update their tests and the relay callers.
 - Delete the internal relay code that only the removed wrappers reached: the upstream resolver pool and IDNA helpers, `urlopen_direct`, `deadline_opener`, the exception-context log helpers, and the cooldown test-only accessors; the status resolver field reports its static empty state.
