@@ -7,6 +7,7 @@ use super::exchange::{
     attr, attr_bytes, attr_truthy, bool_text, bytes_value, dict_bool, dict_int, exchange_log, set,
     tuple_pair,
 };
+use super::transport::DownstreamTransport;
 use super::{downstream, encoded, settings, telemetry};
 use crate::protocol::recovery::input as input_recovery;
 use crate::protocol::replay::projection as replay_projection;
@@ -333,16 +334,18 @@ pub(super) fn recover_provider_bound_degradation(exchange: &mut Value) -> errors
     apply_provider_bound_degradation(exchange)
 }
 
-pub(super) fn exhaust_response_failed(exchange: &mut Value) -> errors::Result<()> {
+pub(super) fn exhaust_response_failed(
+    exchange: &mut Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
     telemetry::record_counter("response_failed_recovery_exhausted", 1);
     telemetry::record_failure("response_failed_recovery_exhausted");
     let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
     let dialogue = attr_truthy(exchange, "used_response_failed_dialogue")?;
     let attempts = stages + i64::from(dialogue) + 1;
     let payload = crate::protocol::recovery::exhausted_payload(attempts)?;
-    let handler = attr(exchange, "handler")?;
     downstream::send_payload(
-        &handler,
+        transport,
         503,
         &payload,
         "application/json",

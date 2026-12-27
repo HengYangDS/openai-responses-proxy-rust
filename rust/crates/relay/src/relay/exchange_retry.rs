@@ -11,6 +11,7 @@ use super::exchange_recovery::{
     accepted_recovery, exhaust_response_failed, input_variant_exhausted, recover_capacity,
     recover_input_variant, recover_provider_bound_degradation, recover_response_failed,
 };
+use super::transport::DownstreamTransport;
 use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 use crate::runtime::errors;
@@ -25,6 +26,7 @@ pub(super) fn is_http_error(error: &errors::ProductError) -> bool {
 
 fn http_error(
     exchange: &mut Value,
+    transport: &dyn DownstreamTransport,
     error: &errors::ProductError,
     attempt: i64,
 ) -> errors::Result<String> {
@@ -48,7 +50,6 @@ fn http_error(
                 failure.class().to_string()
             };
             telemetry::record_failure("upstream_error_body_unreadable");
-            let handler = attr(exchange, "handler")?;
             let body = live_response::error_payload(
                 "Upstream error body could not be read safely; retry the turn".to_string(),
                 "upstream_unavailable".to_string(),
@@ -56,7 +57,7 @@ fn http_error(
                 Some(reason.clone()),
                 None,
             )?;
-            downstream::send_payload(&handler, 502, &body, "application/json", None, false)?;
+            downstream::send_payload(transport, 502, &body, "application/json", None, false)?;
             exchange_log(
                 exchange,
                 "upstream_error_body_unreadable",
@@ -91,7 +92,6 @@ fn http_error(
     {
         return Ok("retry".to_string());
     }
-    let handler = attr(exchange, "handler")?;
     if attr_truthy(exchange, "used_capacity_recovery")? {
         telemetry::record_counter("input_capacity_recovery_rejected", 1);
         telemetry::record_failure("input_capacity_recovery_rejected");
@@ -100,7 +100,7 @@ fn http_error(
             "input_capacity_recovery_rejected",
             &format!("upstream_status={status_code} "),
         )?;
-        downstream::relay_error(&handler, status_code, &headers, &payload)?;
+        downstream::relay_error(transport, status_code, &headers, &payload)?;
         return Ok("terminal".to_string());
     }
     if disposition == "capacity" {
@@ -108,12 +108,12 @@ fn http_error(
             return Ok("retry".to_string());
         }
         telemetry::record_failure("input_capacity_recovery_declined");
-        downstream::relay_error(&handler, status_code, &headers, &payload)?;
+        downstream::relay_error(transport, status_code, &headers, &payload)?;
         return Ok("terminal".to_string());
     }
     if attr_truthy(exchange, "used_input_variant_dialogue")? {
         input_variant_exhausted(exchange, &format!("upstream_status={status_code} "))?;
-        downstream::relay_error(&handler, status_code, &headers, &payload)?;
+        downstream::relay_error(transport, status_code, &headers, &payload)?;
         return Ok("terminal".to_string());
     }
     if exact && recover_input_variant(exchange)? {
@@ -123,7 +123,7 @@ fn http_error(
         return Ok("retry".to_string());
     }
     if status_code == 400 && disposition == "full" {
-        exhaust_response_failed(exchange)?;
+        exhaust_response_failed(exchange, transport)?;
         return Ok("terminal".to_string());
     }
     let retry_ceiling = MAX_ATTEMPTS - 1;
@@ -153,7 +153,7 @@ fn http_error(
             &format!("seconds={seconds} "),
         )?;
     }
-    downstream::relay_error(&handler, status_code, &headers, &payload)?;
+    downstream::relay_error(transport, status_code, &headers, &payload)?;
     telemetry::record_failure(&classification);
     exchange_log(
         exchange,
@@ -169,6 +169,7 @@ fn http_error(
 
 fn transport_error(
     exchange: &mut Value,
+    transport: &dyn DownstreamTransport,
     error: &errors::ProductError,
     attempt: i64,
 ) -> errors::Result<String> {
@@ -177,7 +178,13 @@ fn transport_error(
         if attr_truthy(exchange, "used_input_variant_dialogue")? {
             input_variant_exhausted(exchange, &detail)?;
         }
-        downstream::outcome_unknown(exchange, attempt + 1, "response_not_received", &detail)?;
+        downstream::outcome_unknown(
+            exchange,
+            transport,
+            attempt + 1,
+            "response_not_received",
+            &detail,
+        )?;
         return Ok("terminal".to_string());
     }
     let capacity = attr_truthy(exchange, "used_capacity_recovery")?;
@@ -198,7 +205,6 @@ fn transport_error(
         } else {
             input_variant_exhausted(exchange, &format!("{context} "))?;
         }
-        let handler = attr(exchange, "handler")?;
         let body = live_response::error_payload(
             format!("Upstream {kind} recovery transport failed; retry the turn"),
             "upstream_unavailable".to_string(),
@@ -206,7 +212,7 @@ fn transport_error(
             None,
             None,
         )?;
-        downstream::send_payload(&handler, 502, &body, "application/json", None, false)?;
+        downstream::send_payload(transport, 502, &body, "application/json", None, false)?;
         if capacity {
             exchange_log(exchange, code, &format!("{context} "))?;
         }
@@ -228,13 +234,20 @@ fn transport_error(
         exchange_pause(exchange, backoff(transient_retries_used))?;
         return Ok("retry".to_string());
     }
-    transport_exhausted(exchange, &format!("exception={} ", error.class()))?;
+    transport_exhausted(
+        exchange,
+        transport,
+        &format!("exception={} ", error.class()),
+    )?;
     Ok("terminal".to_string())
 }
 
-fn transport_exhausted(exchange: &mut Value, detail: &str) -> errors::Result<()> {
+fn transport_exhausted(
+    exchange: &mut Value,
+    transport: &dyn DownstreamTransport,
+    detail: &str,
+) -> errors::Result<()> {
     telemetry::record_failure("upstream_transport_error");
-    let handler = attr(exchange, "handler")?;
     let body = live_response::error_payload(
         "Upstream transport failed after bounded retries; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
@@ -242,12 +255,15 @@ fn transport_exhausted(exchange: &mut Value, detail: &str) -> errors::Result<()>
         None,
         None,
     )?;
-    downstream::send_payload(&handler, 502, &body, "application/json", None, false)?;
+    downstream::send_payload(transport, 502, &body, "application/json", None, false)?;
     exchange_log(exchange, "upstream_transport_exhausted", detail)
 }
 
 /// Open an upstream response or emit the bounded terminal error.
-pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
+pub fn open_upstream(
+    mut exchange: Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<Option<Value>> {
     let total = MAX_ATTEMPTS
         + settings::response_failed_max_stages()
         + RESPONSE_FAILED_DIALOGUE_SLOTS
@@ -259,7 +275,7 @@ pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
                 Ok(response) => response,
                 Err(error) => {
                     if is_http_error(&error) {
-                        if http_error(&mut exchange, &error, attempt)? == "retry" {
+                        if http_error(&mut exchange, transport, &error, attempt)? == "retry" {
                             continue;
                         }
                         return Ok(None);
@@ -267,7 +283,7 @@ pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
                     if is_exchange_deadline(&error) {
                         return Err(error);
                     }
-                    if transport_error(&mut exchange, &error, attempt)? == "retry" {
+                    if transport_error(&mut exchange, transport, &error, attempt)? == "retry" {
                         continue;
                     }
                     return Ok(None);
@@ -276,12 +292,12 @@ pub fn open_upstream(mut exchange: Value) -> errors::Result<Option<Value>> {
             accepted_recovery(&exchange)?;
             return Ok(Some(response));
         }
-        transport_exhausted(&mut exchange, "exception=none ")?;
+        transport_exhausted(&mut exchange, transport, "exception=none ")?;
         Ok(None)
     })();
     match outcome {
         Err(error) if is_exchange_deadline(&error) => {
-            downstream::deadline_exceeded(&exchange)?;
+            downstream::deadline_exceeded(&exchange, transport)?;
             Ok(None)
         }
         other => other,

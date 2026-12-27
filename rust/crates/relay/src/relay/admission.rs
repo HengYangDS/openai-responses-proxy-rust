@@ -151,44 +151,14 @@ fn display_scalar(value: &Value) -> String {
     }
 }
 
-pub fn read_bounded_body(handler: &Value, length: i64, timeout: f64) -> errors::Result<Value> {
-    if let Some(transport) = super::transport::handler_transport(handler) {
-        let want = usize::try_from(length).unwrap_or(0);
-        return match transport.read_request_body(want, timeout) {
-            Ok(body) => Ok(json!([{"$bytes": body}, ""])),
-            Err(reason) => Ok(json!([null, reason.to_string()])),
-        };
+pub fn read_bounded_body(
+    transport: &dyn super::transport::DownstreamTransport,
+    length: i64,
+    timeout: f64,
+) -> (Option<Vec<u8>>, String) {
+    let want = usize::try_from(length).unwrap_or(0);
+    match transport.read_request_body(want, timeout) {
+        Ok(body) => (Some(body), String::new()),
+        Err(reason) => (None, reason.to_string()),
     }
-    let _deadline = super::clock::monotonic() + timeout;
-    let connection = encoded::get_attr(handler, "connection")?;
-    // Methods of encoded instances are not carried in the value; a value without them
-    // fails the same attribute lookup.
-    let previous = encoded::get_attr(&connection, "gettimeout")?;
-    let mut body: Vec<u8> = Vec::new();
-    let mut remaining_length = length;
-    let reader = encoded::get_attr(handler, "rfile")?;
-    let _ = previous;
-    while (body.len() as i64) < length {
-        let remaining = _deadline - super::clock::monotonic();
-        if remaining <= 0.0 {
-            return Ok(json!([null, "request_body_timeout"]));
-        }
-        let want = remaining_length.min(64 * 1024);
-        let chunk = read1(&reader, want)?;
-        if chunk.is_empty() {
-            return Ok(json!([null, "incomplete_request_body"]));
-        }
-        remaining_length -= chunk.len() as i64;
-        body.extend_from_slice(&chunk);
-    }
-    if super::clock::monotonic() >= _deadline {
-        return Ok(json!([null, "request_body_timeout"]));
-    }
-    Ok(json!([{"$bytes": body}, ""]))
-}
-
-fn read1(reader: &Value, want: i64) -> errors::Result<Vec<u8>> {
-    // An encoded value cannot carry a live stream; the socket reader itself has no data here.
-    let _ = (reader, want);
-    Err(encoded::attr_error(reader, "read1"))
 }

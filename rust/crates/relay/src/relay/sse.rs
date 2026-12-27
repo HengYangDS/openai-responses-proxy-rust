@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::clock;
 use super::encoded;
 use super::settings;
+use super::transport::DownstreamTransport;
 use super::{operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 use crate::runtime::errors;
@@ -93,10 +94,6 @@ fn chunk_frame(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn handler_write(handler: &Value, data: &[u8]) -> errors::Result<()> {
-    super::downstream::write_handler(handler, data)
-}
-
 fn validation_reason(error: &errors::ProductError) -> String {
     if error.is_class(errors::RESPONSE_VALIDATION)
         && error.message().contains("invalid_responses_event")
@@ -127,7 +124,7 @@ type FirstWrite<'a> = &'a mut dyn FnMut(&Value, &[u8]) -> errors::Result<()>;
 impl StreamState {
     fn emit(
         &mut self,
-        handler: &Value,
+        transport: &dyn DownstreamTransport,
         data: &[u8],
         hold: bool,
         on_first_write: FirstWrite<'_>,
@@ -149,9 +146,9 @@ impl StreamState {
             self.wrote_downstream = true;
         }
         if !self.prelude.is_empty() {
-            handler_write(handler, &self.prelude)?;
+            super::downstream::write_handler(transport, &self.prelude)?;
         }
-        handler_write(handler, &chunk_frame(data))?;
+        super::downstream::write_handler(transport, &chunk_frame(data))?;
         self.prelude.clear();
         self.prelude_bytes = 0;
         Ok(())
@@ -159,7 +156,7 @@ impl StreamState {
 
     fn process_event(
         &mut self,
-        handler: &Value,
+        transport: &dyn DownstreamTransport,
         event: &[u8],
         hold_provider_bound: bool,
         on_first_write: FirstWrite<'_>,
@@ -227,12 +224,12 @@ impl StreamState {
             || HELD_TYPES.contains(&event_type.as_str())
             || retryable
             || (provider_bound && hold_provider_bound && !self.wrote_downstream);
-        self.emit(handler, event, hold, on_first_write, response)
+        self.emit(transport, event, hold, on_first_write, response)
     }
 }
 
 pub fn read_one_stream(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     response: &Value,
     on_first_write: FirstWrite<'_>,
     deadline: Option<f64>,
@@ -303,7 +300,7 @@ pub fn read_one_stream(
                 Ok(None) => break,
                 Ok(Some(event)) => {
                     state.process_event(
-                        handler,
+                        transport,
                         &event,
                         hold_provider_bound,
                         on_first_write,
@@ -330,7 +327,7 @@ pub fn read_one_stream(
             let mut event = std::mem::take(&mut buffer);
             event.extend_from_slice(terminator);
             let result = state.process_event(
-                handler,
+                transport,
                 &event,
                 hold_provider_bound,
                 on_first_write,

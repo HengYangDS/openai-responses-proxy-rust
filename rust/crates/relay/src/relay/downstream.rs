@@ -1,11 +1,9 @@
 //! Downstream HTTP framing helpers.
 
-use std::sync::Arc;
-
 use serde_json::{Value, json};
 
 use super::exchange;
-use super::transport::{self, DownstreamTransport};
+use super::transport::DownstreamTransport;
 use super::{clock, encoded, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 use crate::runtime::errors;
@@ -28,39 +26,8 @@ const BODILESS_STATUSES: [i64; 2] = [204, 304];
 pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
 pub use crate::runtime::errors::DOWNSTREAM_DEADLINE;
 
-fn transport_for(handler: &Value) -> Option<Arc<dyn DownstreamTransport>> {
-    transport::handler_transport(handler)
-}
-
-pub fn call_method_value(object: &Value, name: &str) -> errors::Result<Value> {
-    let attr = encoded::get_attr(object, name)?;
-    Err(errors::labelled(
-        errors::INVALID_TYPE,
-        &format!(
-            "value of type '{}' is not callable",
-            encoded::type_name(&attr)
-        ),
-    ))
-}
-
-pub fn call_method(object: &Value, name: &str) -> errors::Result<()> {
-    call_method_value(object, name).map(|_| ())
-}
-
-pub fn write_handler(handler: &Value, data: &[u8]) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.write(data);
-    }
-    let wfile = encoded::get_attr(handler, "wfile")?;
-    let write = encoded::get_attr(&wfile, "write")?;
-    let _ = data;
-    Err(errors::labelled(
-        errors::INVALID_TYPE,
-        &format!(
-            "value of type '{}' is not callable",
-            encoded::type_name(&write)
-        ),
-    ))
+pub fn write_handler(transport: &dyn DownstreamTransport, data: &[u8]) -> errors::Result<()> {
+    transport.write(data)
 }
 
 pub fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
@@ -90,97 +57,37 @@ pub fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
     Ok(out)
 }
 
-fn handler_send_header(handler: &Value, name: &str, value: &str) -> errors::Result<()> {
-    let _ = (name, value);
-    call_method(handler, "send_header")
-}
-
-fn send_response(handler: &Value, status: i64, response_only: bool) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.send_response(status, response_only);
-    }
-    if response_only {
-        call_method(handler, "send_response_only")
-    } else {
-        call_method(handler, "send_response")
-    }
-}
-
-fn send_header(handler: &Value, name: &str, value: &str) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.send_header(name, value);
-    }
-    handler_send_header(handler, name, value)
-}
-
-fn end_headers(handler: &Value) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.end_headers();
-    }
-    call_method(handler, "end_headers")
-}
-
-fn date_header(handler: &Value) -> errors::Result<String> {
-    if let Some(transport) = transport_for(handler) {
-        return Ok(transport.date_time_string());
-    }
-    let value = call_method_value(handler, "date_time_string")?;
-    Ok(encoded::str_text(&value).unwrap_or_default())
-}
-
-fn get_connection_timeout(handler: &Value) -> errors::Result<Option<f64>> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.get_timeout();
-    }
-    let connection = encoded::get_attr(handler, "connection")?;
-    let previous = call_method_value(&connection, "gettimeout")?;
-    Ok(encoded::as_float(&previous))
-}
-
-fn set_connection_timeout(handler: &Value, timeout: Option<f64>) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        return transport.set_timeout(timeout);
-    }
-    let connection = encoded::get_attr(handler, "connection")?;
-    let _ = timeout;
-    call_method(&connection, "settimeout")
-}
-
-fn close_handler(handler: &mut Value) -> errors::Result<()> {
-    if let Some(transport) = transport_for(handler) {
-        transport.set_close();
-        return Ok(());
-    }
-    encoded::set_attr(handler, "close_connection", Value::Bool(true))
-}
-
 pub fn send_payload(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     status: i64,
     payload: &[u8],
     content_type: &str,
     retry_after: Option<&str>,
     close: bool,
 ) -> errors::Result<()> {
-    send_response(handler, status, false)?;
-    send_header(handler, "Content-Type", content_type)?;
+    transport.send_response(status, false)?;
+    transport.send_header("Content-Type", content_type)?;
     if let Some(retry_after) = retry_after {
-        send_header(handler, "Retry-After", retry_after)?;
+        transport.send_header("Retry-After", retry_after)?;
     }
     if close {
-        send_header(handler, "Connection", "close")?;
+        transport.send_header("Connection", "close")?;
     }
-    send_header(handler, "Content-Length", &payload.len().to_string())?;
-    end_headers(handler)?;
-    write_handler(handler, payload)?;
-    if close && let Some(transport) = transport_for(handler) {
+    transport.send_header("Content-Length", &payload.len().to_string())?;
+    transport.end_headers()?;
+    transport.write(payload)?;
+    if close {
         transport.set_close();
     }
     Ok(())
 }
 
-fn send_relayed_fields(handler: &Value, status: i64, headers: &Value) -> errors::Result<()> {
-    send_response(handler, status, true)?;
+fn send_relayed_fields(
+    transport: &dyn DownstreamTransport,
+    status: i64,
+    headers: &Value,
+) -> errors::Result<()> {
+    transport.send_response(status, true)?;
     let mut dated = false;
     for field in end_to_end_fields(headers)? {
         let pair = field.get("$tuple").and_then(Value::as_array);
@@ -190,61 +97,51 @@ fn send_relayed_fields(handler: &Value, status: i64, headers: &Value) -> errors:
         let name_text = encoded::str_text(name).unwrap_or_default();
         dated = dated || name_text.to_lowercase() == "date";
         let value_text = encoded::str_text(value).unwrap_or_default();
-        send_header(handler, &name_text, &value_text)?;
+        transport.send_header(&name_text, &value_text)?;
     }
     if !dated {
-        let date = date_header(handler)?;
-        send_header(handler, "Date", &date)?;
+        transport.send_header("Date", &transport.date_time_string())?;
     }
     Ok(())
 }
 
 pub fn relay_error(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     status: i64,
     headers: &Value,
     payload: &[u8],
 ) -> errors::Result<()> {
-    send_relayed_fields(handler, status, headers)?;
-    send_header(handler, "Content-Length", &payload.len().to_string())?;
-    end_headers(handler)?;
-    write_handler(handler, payload)
+    send_relayed_fields(transport, status, headers)?;
+    transport.send_header("Content-Length", &payload.len().to_string())?;
+    transport.end_headers()?;
+    transport.write(payload)
 }
 
-pub fn send_stream_headers(handler: &Value, response: &Value) -> errors::Result<()> {
+pub fn send_stream_headers(
+    transport: &dyn DownstreamTransport,
+    response: &Value,
+) -> errors::Result<()> {
     let status = encoded::get_attr(response, "status")?;
     let status = encoded::as_int(&status).unwrap_or(0) as i64;
     let headers = encoded::get_attr(response, "headers")?;
-    send_relayed_fields(handler, status, &headers)?;
-    send_header(handler, "Transfer-Encoding", "chunked")?;
-    end_headers(handler)
+    send_relayed_fields(transport, status, &headers)?;
+    transport.send_header("Transfer-Encoding", "chunked")?;
+    transport.end_headers()
 }
 
-pub fn set_handler_close(exchange: &mut Value) -> errors::Result<()> {
-    let handler = exchange::get_attr(exchange, "handler")?;
-    if let Some(transport) = transport_for(&handler) {
-        transport.set_close();
-        return Ok(());
-    }
-    if let Value::Object(map) = exchange
-        && encoded::instance_name_of(map).is_some()
-        && let Some(Value::Object(attrs)) = map.get_mut("attrs")
-        && let Some(target) = attrs.get_mut("handler")
-    {
-        return encoded::set_attr(target, "close_connection", Value::Bool(true));
-    }
-    Err(encoded::setattr_error(exchange, "handler"))
-}
-
-pub fn client_closed(exchange: &mut Value) -> errors::Result<()> {
-    let _ = exchange::get_attr(exchange, "handler")?;
-    set_handler_close(exchange)?;
+pub fn client_closed(
+    exchange: &mut Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
+    transport.set_close();
     exchange::exchange_log(exchange, "downstream_client_closed", "")
 }
 
-pub fn deadline_exceeded(exchange: &Value) -> errors::Result<()> {
+pub fn deadline_exceeded(
+    exchange: &Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
     telemetry::record_failure("upstream_deadline_exceeded");
-    let handler = exchange::get_attr(exchange, "handler")?;
     let payload = live_response::error_payload(
         "Upstream exchange exceeded its total deadline; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
@@ -252,19 +149,19 @@ pub fn deadline_exceeded(exchange: &Value) -> errors::Result<()> {
         None,
         None,
     )?;
-    send_payload(&handler, 504, &payload, "application/json", None, false)?;
+    send_payload(transport, 504, &payload, "application/json", None, false)?;
     exchange::exchange_log(exchange, "upstream_deadline_exceeded", "")
 }
 
 pub fn outcome_unknown(
     exchange: &Value,
+    transport: &dyn DownstreamTransport,
     attempts: i64,
     reason: &str,
     detail: &str,
 ) -> errors::Result<()> {
     telemetry::record_counter("upstream_outcome_unknown", 1);
     telemetry::record_failure("upstream_outcome_unknown");
-    let handler = exchange::get_attr(exchange, "handler")?;
     let payload = live_response::error_payload(
         "Upstream connection ended after the complete request was sent; the provider may have accepted it, so the proxy did not send it again. Retry the turn if it did not complete".to_string(),
         "upstream_unavailable".to_string(),
@@ -272,7 +169,7 @@ pub fn outcome_unknown(
         Some(reason.to_string()),
         Some(attempts),
     )?;
-    send_payload(&handler, 502, &payload, "application/json", None, false)?;
+    send_payload(transport, 502, &payload, "application/json", None, false)?;
     exchange::exchange_log(
         exchange,
         "upstream_outcome_unknown",
@@ -280,10 +177,13 @@ pub fn outcome_unknown(
     )
 }
 
-fn invalid_responses_success(exchange: &Value, reason: &str) -> errors::Result<()> {
+fn invalid_responses_success(
+    exchange: &Value,
+    transport: &dyn DownstreamTransport,
+    reason: &str,
+) -> errors::Result<()> {
     telemetry::record_counter("invalid_responses_success_bodies", 1);
     telemetry::record_failure("invalid_responses_success_body");
-    let handler = exchange::get_attr(exchange, "handler")?;
     let payload = live_response::error_payload(
         "Upstream returned an invalid successful Responses body; retry the turn".to_string(),
         "upstream_unavailable".to_string(),
@@ -292,7 +192,7 @@ fn invalid_responses_success(exchange: &Value, reason: &str) -> errors::Result<(
         None,
     )?;
     send_payload(
-        &handler,
+        transport,
         503,
         &payload,
         "application/json",
@@ -326,7 +226,11 @@ fn is_invalid_json_error(error: &errors::ProductError) -> bool {
     error.is_class(errors::INVALID_VALUE) || error.is_class(errors::INVALID_TYPE)
 }
 
-pub fn relay_responses_json(exchange: &Value, response: &Value) -> errors::Result<()> {
+pub fn relay_responses_json(
+    exchange: &Value,
+    response: &Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
     let deadline = exchange::get_attr(exchange, "deadline")
         .ok()
         .and_then(|v| encoded::as_float(&v))
@@ -353,7 +257,7 @@ pub fn relay_responses_json(exchange: &Value, response: &Value) -> errors::Resul
         }
         Err(error) => {
             if exchange::is_exchange_deadline(&error) {
-                deadline_exceeded(exchange)?;
+                deadline_exceeded(exchange, transport)?;
                 return Ok(());
             }
             let reason = if error.is_class(upstream::RESPONSE_SIZE) {
@@ -365,14 +269,13 @@ pub fn relay_responses_json(exchange: &Value, response: &Value) -> errors::Resul
             } else {
                 error.class().to_string()
             };
-            invalid_responses_success(exchange, &reason)?;
+            invalid_responses_success(exchange, transport, &reason)?;
             return Ok(());
         }
     };
-    let handler = exchange::get_attr(exchange, "handler")?;
     let status_value = encoded::get_attr(response, "status")?;
     let code = encoded::as_int(&status_value).unwrap_or(0) as i64;
-    send_payload(&handler, code, &payload, "application/json", None, false)?;
+    send_payload(transport, code, &payload, "application/json", None, false)?;
     telemetry::record_counter("responses_completed", 1);
     exchange::input_variant_accepted(exchange)?;
     exchange::provider_bound_accepted(exchange)?;
@@ -380,7 +283,7 @@ pub fn relay_responses_json(exchange: &Value, response: &Value) -> errors::Resul
 }
 
 fn arm_write_timeout(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     deadline: f64,
     original_timeout: Option<f64>,
 ) -> errors::Result<()> {
@@ -390,29 +293,24 @@ fn arm_write_timeout(
             "catalog downstream deadline expired",
         ));
     }
-    if let Some(transport) = transport_for(handler) {
-        let timeout = match original_timeout {
-            Some(original) => original.min(remaining),
-            None => remaining,
-        };
-        return transport.set_timeout(Some(timeout));
-    }
-    let _ = original_timeout;
-    let connection = encoded::get_attr(handler, "connection")?;
-    call_method(&connection, "settimeout")
+    let timeout = match original_timeout {
+        Some(original) => original.min(remaining),
+        None => remaining,
+    };
+    transport.set_timeout(Some(timeout))
 }
 
 pub fn send_catalog_failure(
-    handler: &mut Value,
+    transport: &dyn DownstreamTransport,
     status: i64,
     code: &str,
     timeout: f64,
 ) -> errors::Result<()> {
-    let previous_timeout = get_connection_timeout(handler)?;
-    close_handler(handler)?;
+    let previous_timeout = transport.get_timeout()?;
+    transport.set_close();
     let deadline = clock::monotonic() + timeout;
     let attempt = (|| -> errors::Result<()> {
-        arm_write_timeout(handler, deadline, previous_timeout)?;
+        arm_write_timeout(transport, deadline, previous_timeout)?;
         let payload = live_response::error_payload(
             "Upstream model catalog unavailable; retry discovery shortly".to_string(),
             "upstream_unavailable".to_string(),
@@ -420,9 +318,9 @@ pub fn send_catalog_failure(
             None,
             None,
         )?;
-        send_payload(handler, status, &payload, "application/json", None, true)
+        send_payload(transport, status, &payload, "application/json", None, true)
     })();
-    let restored = set_connection_timeout(handler, previous_timeout);
+    let restored = transport.set_timeout(previous_timeout);
     match attempt {
         Ok(()) => restored,
         Err(error) => {
@@ -438,28 +336,28 @@ pub fn send_catalog_failure(
 type FailureLogger<'a> = &'a mut dyn FnMut(&str) -> errors::Result<()>;
 
 pub fn relay_readonly_body(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     response: &Value,
     deadline: f64,
     max_bytes: i64,
     log_failure: FailureLogger<'_>,
     mut deadline_failure: Option<FailureLogger<'_>>,
 ) -> errors::Result<()> {
-    let previous_timeout = get_connection_timeout(handler)?;
+    let previous_timeout = transport.get_timeout()?;
     let mut remaining_bytes = max_bytes;
     let mut committed = false;
     let outcome = (|| -> errors::Result<()> {
-        arm_write_timeout(handler, deadline, previous_timeout)?;
+        arm_write_timeout(transport, deadline, previous_timeout)?;
         let status = encoded::get_attr(response, "status")?;
         let status_code = encoded::as_int(&status).unwrap_or(0) as i64;
         let headers = encoded::get_attr(response, "headers")?;
         if BODILESS_STATUSES.contains(&status_code) {
-            send_relayed_fields(handler, status_code, &headers)?;
-            end_headers(handler)?;
+            send_relayed_fields(transport, status_code, &headers)?;
+            transport.end_headers()?;
             committed = true;
             return Ok(());
         }
-        send_stream_headers(handler, response)?;
+        send_stream_headers(transport, response)?;
         committed = true;
         loop {
             let want = 8192i64.min(remaining_bytes.saturating_add(1));
@@ -474,11 +372,11 @@ pub fn relay_readonly_body(
                 .take(remaining_bytes.max(0) as usize)
                 .collect();
             if !chunk.is_empty() {
-                arm_write_timeout(handler, deadline, previous_timeout)?;
+                arm_write_timeout(transport, deadline, previous_timeout)?;
                 let mut frame = format!("{:X}\r\n", chunk.len()).into_bytes();
                 frame.extend_from_slice(&chunk);
                 frame.extend_from_slice(b"\r\n");
-                write_handler(handler, &frame)?;
+                write_handler(transport, &frame)?;
                 remaining_bytes -= chunk.len() as i64;
             }
             if overflow {
@@ -493,11 +391,11 @@ pub fn relay_readonly_body(
                 break;
             }
         }
-        arm_write_timeout(handler, deadline, previous_timeout)?;
-        write_handler(handler, b"0\r\n\r\n")
+        arm_write_timeout(transport, deadline, previous_timeout)?;
+        write_handler(transport, b"0\r\n\r\n")
     })();
     upstream::close_quietly(response);
-    let _ = set_connection_timeout(handler, previous_timeout);
+    let _ = transport.set_timeout(previous_timeout);
     match outcome {
         Ok(()) => Ok(()),
         Err(error) if exchange::is_exchange_deadline(&error) => {

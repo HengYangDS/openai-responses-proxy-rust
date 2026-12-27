@@ -6,10 +6,11 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::downstream::{
-    self, DOWNSTREAM_DEADLINE, send_payload, send_stream_headers, set_handler_close, write_handler,
+    self, DOWNSTREAM_DEADLINE, send_payload, send_stream_headers, write_handler,
 };
 use super::exchange;
 use super::sse::{self, StreamResult};
+use super::transport::DownstreamTransport;
 use super::{clock, encoded, operational_log, telemetry, upstream};
 use crate::protocol::protocol as live_response;
 use crate::runtime::errors;
@@ -23,17 +24,17 @@ struct RelayOutcome {
 }
 
 fn read_stream(
-    handler: &Value,
+    transport: &dyn DownstreamTransport,
     stream: &Value,
     deadline: f64,
     hold: bool,
     headers_sent: &Cell<bool>,
 ) -> errors::Result<StreamResult> {
     let outcome = sse::read_one_stream(
-        handler,
+        transport,
         stream,
         &mut |delivered, _data| {
-            send_stream_headers(handler, delivered)?;
+            send_stream_headers(transport, delivered)?;
             headers_sent.set(true);
             Ok(())
         },
@@ -65,7 +66,7 @@ fn relay_degraded_http_error(
     error: &errors::ProductError,
 ) -> errors::Result<()> {
     let Some(response) = upstream::http_error_response(error) else {
-        let _ = set_handler_close(relay.exchange);
+        relay.transport.set_close();
         operational_log::log(&format!(
             "req={} event=sse_degraded_reopen_error_body_unreadable path={}",
             relay.request_id,
@@ -87,7 +88,7 @@ fn relay_degraded_http_error(
     let (status, headers, payload) = match parsed {
         Ok(value) => value,
         Err(_) => {
-            let _ = set_handler_close(relay.exchange);
+            relay.transport.set_close();
             upstream::close_quietly(&response);
             operational_log::log(&format!(
                 "req={} event=sse_degraded_reopen_error_body_unreadable path={}",
@@ -100,7 +101,7 @@ fn relay_degraded_http_error(
     upstream::close_quietly(&response);
     let classification = telemetry::classify_upstream_failure(status, &payload, "", false);
     telemetry::record_upstream_classification(&classification);
-    downstream::relay_error(relay.handler, status, &headers, &payload)?;
+    downstream::relay_error(relay.transport, status, &headers, &payload)?;
     operational_log::log(&format!(
         "req={} event=sse_degraded_reopen_http_error status={status} bytes={} path={}",
         relay.request_id,
@@ -112,7 +113,7 @@ fn relay_degraded_http_error(
 
 struct RelayContext<'a> {
     exchange: &'a mut Value,
-    handler: &'a Value,
+    transport: &'a dyn DownstreamTransport,
     path: &'a str,
     request_id: i64,
     deadline: f64,
@@ -129,7 +130,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
     let backoffs = [1.0, 2.0, 4.0, 6.0, 8.0];
     let hold_refusal = relay.degrade_enabled && reopen_enabled;
     let mut result = read_stream(
-        relay.handler,
+        relay.transport,
         initial,
         relay.deadline,
         hold_refusal,
@@ -208,7 +209,13 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
             && let Some(stream) = reopened
         {
             attempts_started += 1;
-            result = read_stream(relay.handler, &stream, relay.deadline, false, &headers_sent)?;
+            result = read_stream(
+                relay.transport,
+                &stream,
+                relay.deadline,
+                false,
+                &headers_sent,
+            )?;
             continue;
         }
         if action == "stop" {
@@ -257,7 +264,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
                     break;
                 }
                 result = read_stream(
-                    relay.handler,
+                    relay.transport,
                     &stream,
                     relay.deadline,
                     hold_refusal,
@@ -288,9 +295,9 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
                 )));
     if sent {
         if result.terminal.is_some() {
-            write_handler(relay.handler, b"0\r\n\r\n")?;
+            write_handler(relay.transport, b"0\r\n\r\n")?;
         } else {
-            set_handler_close(relay.exchange)?;
+            relay.transport.set_close();
         }
     }
     sse::record_stream_outcome(&result, pre_content_exhausted, outcome_unknown);
@@ -351,7 +358,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
     if outcome.pre_content_exhausted
         && (stream.detail == "deadline" || clock::monotonic() >= relay.deadline)
     {
-        downstream::deadline_exceeded(relay.exchange)?;
+        downstream::deadline_exceeded(relay.exchange, relay.transport)?;
     } else if stream.detail == "projection_failed" {
         if outcome.pre_content_exhausted {
             let payload = live_response::error_payload(
@@ -362,7 +369,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
             )?;
             send_payload(
-                relay.handler,
+                relay.transport,
                 503,
                 &payload,
                 "application/json",
@@ -381,7 +388,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
             )?;
             send_payload(
-                relay.handler,
+                relay.transport,
                 503,
                 &payload,
                 "application/json",
@@ -400,14 +407,20 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
         } else {
             "stream_ended_before_content"
         };
-        downstream::outcome_unknown(relay.exchange, outcome.attempts, reason, "")?;
+        downstream::outcome_unknown(
+            relay.exchange,
+            relay.transport,
+            outcome.attempts,
+            reason,
+            "",
+        )?;
     } else if outcome.pre_content_exhausted {
         if relay.used_input_variant {
             exchange::input_variant_exhausted(relay.exchange, "")?;
         }
         let payload = sse::exhausted_payload(outcome.attempts)?;
         send_payload(
-            relay.handler,
+            relay.transport,
             503,
             &payload,
             "application/json",
@@ -423,7 +436,11 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
     Ok(())
 }
 
-fn guarded(exchange: &mut Value, response: &Value) -> errors::Result<()> {
+fn guarded(
+    exchange: &mut Value,
+    response: &Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
     let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
@@ -442,7 +459,7 @@ fn guarded(exchange: &mut Value, response: &Value) -> errors::Result<()> {
     let path = encoded::str_text(&path_value).unwrap_or_default();
     let mut context = RelayContext {
         exchange,
-        handler: &handler,
+        transport,
         path: &path,
         request_id,
         deadline,
@@ -456,7 +473,11 @@ fn guarded(exchange: &mut Value, response: &Value) -> errors::Result<()> {
 }
 
 /// Relay one Responses SSE stream with bounded recovery.
-pub fn relay_sse(exchange: &mut Value, response: Value) -> errors::Result<()> {
+pub fn relay_sse(
+    exchange: &mut Value,
+    response: Value,
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<()> {
     let used_input_variant = encoded::truthy(&exchange::get_attr(
         exchange,
         "used_input_variant_dialogue",
@@ -464,16 +485,16 @@ pub fn relay_sse(exchange: &mut Value, response: Value) -> errors::Result<()> {
     if !used_input_variant {
         let _ = exchange::prepare_provider_bound_degradation(exchange)?;
     }
-    match guarded(exchange, &response) {
+    match guarded(exchange, &response, transport) {
         Ok(()) => Ok(()),
         Err(error) => {
             if is_client_closed(&error) {
-                downstream::client_closed(exchange)
+                downstream::client_closed(exchange, transport)
             } else if error.is_class(DOWNSTREAM_DEADLINE) {
-                set_handler_close(exchange)?;
+                transport.set_close();
                 exchange::exchange_log(exchange, "downstream_write_deadline", "")
             } else {
-                set_handler_close(exchange)?;
+                transport.set_close();
                 exchange::exchange_log(
                     exchange,
                     "stream_handler_exception",

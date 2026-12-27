@@ -8,10 +8,12 @@ use super::downstream;
 use super::exchange;
 use super::operational_log;
 use super::responses::handler_path;
+use super::transport::DownstreamTransport;
 use super::{encoded, settings, telemetry};
 
 pub(super) fn relay_catalog(
     handler: &Value,
+    transport: &dyn DownstreamTransport,
     request_id: i64,
     target: &addressing::Target,
     headers: &Value,
@@ -28,13 +30,7 @@ pub(super) fn relay_catalog(
                 ("catalog_transport_error", 502)
             };
             telemetry::record_failure(code);
-            let mut handler_copy = handler.clone();
-            downstream::send_catalog_failure(
-                &mut handler_copy,
-                status,
-                code,
-                settings::catalog_timeout(),
-            )?;
+            downstream::send_catalog_failure(transport, status, code, settings::catalog_timeout())?;
             let path = handler_path(handler)?;
             operational_log::log(&format!(
                 "req={request_id} event={code} upstream={} exception={} path={}",
@@ -69,9 +65,8 @@ pub(super) fn relay_catalog(
     };
     let mut deadline_failure = |error: &str| -> errors::Result<()> {
         telemetry::record_failure("catalog_deadline_exceeded");
-        let mut handler_copy = handler.clone();
         downstream::send_catalog_failure(
-            &mut handler_copy,
+            transport,
             504,
             "catalog_deadline_exceeded",
             settings::catalog_timeout(),
@@ -86,7 +81,7 @@ pub(super) fn relay_catalog(
         Ok(())
     };
     downstream::relay_readonly_body(
-        handler,
+        transport,
         &response,
         deadline,
         settings::catalog_max_bytes(),
@@ -163,14 +158,4 @@ pub(super) fn build_exchange(request: ExchangeRequest<'_>) -> Value {
     );
     attrs.insert("deadline".to_string(), json!(deadline));
     json!({"$object": "Exchange", "attrs": attrs})
-}
-
-pub(super) fn write_deadline_begin(handler: &Value) -> errors::Result<()> {
-    if super::transport::handler_transport(handler).is_some() {
-        return Ok(());
-    }
-    let _ = encoded::get_attr(handler, "wfile")?;
-    let connection = encoded::get_attr(handler, "connection")?;
-    let _ = encoded::get_attr(&connection, "gettimeout")?;
-    Ok(())
 }

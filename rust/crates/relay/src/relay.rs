@@ -45,8 +45,12 @@ pub fn end_handler() -> i64 {
     admission::end_handler()
 }
 
-pub fn relay(handler: &mut Value, method: String) -> errors::Result<()> {
-    responses::relay(handler, &method)
+pub fn relay(
+    handler: &mut Value,
+    transport: &dyn transport::DownstreamTransport,
+    method: String,
+) -> errors::Result<()> {
+    responses::relay(handler, transport, &method)
 }
 
 pub fn status(

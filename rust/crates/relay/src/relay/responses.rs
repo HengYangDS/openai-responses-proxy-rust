@@ -8,9 +8,8 @@ use super::addressing;
 use super::downstream;
 use super::exchange;
 use super::operational_log::{self, Throttle};
-use super::responses_exchange::{
-    ExchangeRequest, build_exchange, relay_catalog, write_deadline_begin,
-};
+use super::responses_exchange::{ExchangeRequest, build_exchange, relay_catalog};
+use super::transport::DownstreamTransport;
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as replay_response;
 use crate::protocol::replay::projection as replay_request;
@@ -23,6 +22,7 @@ fn refusal_throttle() -> &'static Throttle {
 
 fn cooldown_active(
     handler: &Value,
+    transport: &dyn DownstreamTransport,
     request_id: i64,
     target: &addressing::Target,
 ) -> errors::Result<bool> {
@@ -39,7 +39,7 @@ fn cooldown_active(
             None,
         )?;
         downstream::send_payload(
-            handler,
+            transport,
             503,
             &payload,
             "application/json",
@@ -69,7 +69,7 @@ fn cooldown_active(
         None,
     )?;
     downstream::send_payload(
-        handler,
+        transport,
         429,
         &payload,
         "application/json",
@@ -90,7 +90,12 @@ pub(super) fn handler_path(handler: &Value) -> errors::Result<String> {
     Ok(encoded::str_text(&path).unwrap_or_default())
 }
 
-fn send_refusal(handler: &Value, status: i64, code: &str, message: &str) -> errors::Result<()> {
+fn send_refusal(
+    transport: &dyn DownstreamTransport,
+    status: i64,
+    code: &str,
+    message: &str,
+) -> errors::Result<()> {
     telemetry::record_counter(code, 1);
     let payload = replay_response::error_payload(
         message.to_string(),
@@ -99,18 +104,19 @@ fn send_refusal(handler: &Value, status: i64, code: &str, message: &str) -> erro
         None,
         None,
     )?;
-    downstream::send_payload(handler, status, &payload, "application/json", None, true)
+    downstream::send_payload(transport, status, &payload, "application/json", None, true)
 }
 
 fn refuse_route(
     handler: &Value,
+    transport: &dyn DownstreamTransport,
     request_id: i64,
     code: &str,
     message: &str,
     detail: &str,
 ) -> errors::Result<()> {
     telemetry::record_failure(code);
-    send_refusal(handler, 404, code, message)?;
+    send_refusal(transport, 404, code, message)?;
     let path = handler_path(handler)?;
     operational_log::log(&format!(
         "req={request_id} event={code} {detail}path={}",
@@ -119,11 +125,15 @@ fn refuse_route(
     Ok(())
 }
 
-fn refuse_non_local(handler: &Value, request_id: i64) -> errors::Result<()> {
+fn refuse_non_local(
+    handler: &Value,
+    transport: &dyn DownstreamTransport,
+    request_id: i64,
+) -> errors::Result<()> {
     let code = "local_client_required";
     let refused = refusal_throttle().admit();
     send_refusal(
-        handler,
+        transport,
         403,
         code,
         "data requests are available only to a local native client",
@@ -154,31 +164,21 @@ fn request_headers(handler: &Value) -> errors::Result<Value> {
     Ok(Value::Object(map))
 }
 
-fn message_get_all(headers: &Value, _name: &str) -> errors::Result<Vec<Value>> {
-    Err(encoded::attr_error(headers, "get_all"))
+fn request_header_values(transport: &dyn DownstreamTransport, name: &str) -> Vec<Value> {
+    transport
+        .header_values(name)
+        .into_iter()
+        .map(Value::String)
+        .collect()
 }
 
-fn request_header_values(
-    handler: &Value,
-    headers: &Value,
-    name: &str,
-) -> errors::Result<Vec<Value>> {
-    if let Some(transport) = super::transport::handler_transport(handler) {
-        return Ok(transport
-            .header_values(name)
-            .into_iter()
-            .map(Value::String)
-            .collect());
-    }
-    message_get_all(headers, name)
-}
-
-fn read_responses_body(handler: &Value) -> errors::Result<(Option<Vec<u8>>, String)> {
-    let headers = encoded::get_attr(handler, "headers")?;
-    if !request_header_values(handler, &headers, "Transfer-Encoding")?.is_empty() {
+fn read_responses_body(
+    transport: &dyn DownstreamTransport,
+) -> errors::Result<(Option<Vec<u8>>, String)> {
+    if !request_header_values(transport, "Transfer-Encoding").is_empty() {
         return Ok((None, "unsupported_transfer_encoding".to_string()));
     }
-    let lengths = request_header_values(handler, &headers, "Content-Length")?;
+    let lengths = request_header_values(transport, "Content-Length");
     if lengths.is_empty() {
         return Ok((None, "missing_content_length".to_string()));
     }
@@ -199,28 +199,19 @@ fn read_responses_body(handler: &Value) -> errors::Result<(Option<Vec<u8>>, Stri
     if length > i128::from(settings::request_body_max_bytes()) {
         return Ok((None, "request_body_too_large".to_string()));
     }
-    let body =
-        admission::read_bounded_body(handler, length as i64, settings::request_body_timeout())?;
-    let parts = body.as_array().cloned().unwrap_or_default();
-    let bytes = parts.first().and_then(|value| {
-        let map = value.as_object()?;
-        let Value::Array(items) = map.get("$bytes")? else {
-            return None;
-        };
-        Some(
-            items
-                .iter()
-                .filter_map(Value::as_u64)
-                .map(|b| b as u8)
-                .collect::<Vec<u8>>(),
-        )
-    });
-    let reason = parts.get(1).and_then(encoded::str_text).unwrap_or_default();
-    Ok((bytes, reason))
+    Ok(admission::read_bounded_body(
+        transport,
+        length as i64,
+        settings::request_body_timeout(),
+    ))
 }
 
 /// Relay one data request from a native local client.
-pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
+pub fn relay(
+    handler: &mut Value,
+    transport: &dyn DownstreamTransport,
+    method: &str,
+) -> errors::Result<()> {
     let request_id = admission::next_request_id();
     let client_address = encoded::get_attr(handler, "client_address")?;
     let first = match &client_address {
@@ -249,13 +240,14 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
     let address = encoded::str_text(&first).unwrap_or_default();
     let request_headers_value = encoded::get_attr(handler, "headers")?;
     if !admission::is_local_client(&address, &request_headers_value)? {
-        refuse_non_local(handler, request_id)?;
+        refuse_non_local(handler, transport, request_id)?;
         return Ok(());
     }
     let path = handler_path(handler)?;
     let Some(target) = addressing::resolve(&path) else {
         refuse_route(
             handler,
+            transport,
             request_id,
             "upstream_route_invalid",
             "request path does not name an upstream Responses or model-catalog target",
@@ -268,6 +260,7 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
     if !(is_responses || is_catalog) {
         refuse_route(
             handler,
+            transport,
             request_id,
             "upstream_route_method_not_allowed",
             "request method is not supported for the named upstream resource",
@@ -277,12 +270,12 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
     }
     let headers = request_headers(handler)?;
     if is_catalog {
-        return relay_catalog(handler, request_id, &target, &headers);
+        return relay_catalog(handler, transport, request_id, &target, &headers);
     }
-    if cooldown_active(handler, request_id, &target)? {
+    if cooldown_active(handler, transport, request_id, &target)? {
         return Ok(());
     }
-    let (body, framing_reason) = read_responses_body(handler)?;
+    let (body, framing_reason) = read_responses_body(transport)?;
     let Some(body) = body else {
         let (status, code) = match framing_reason.as_str() {
             "request_body_too_large" => (413, "request_body_rejected"),
@@ -305,7 +298,7 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
             Some(framing_reason),
             None,
         )?;
-        downstream::send_payload(handler, status, &payload, "application/json", None, true)?;
+        downstream::send_payload(transport, status, &payload, "application/json", None, true)?;
         return Ok(());
     };
     let projection = replay_request::sanitize_responses_body(&body, false);
@@ -329,7 +322,7 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
             Some(reason.clone()),
             None,
         )?;
-        downstream::send_payload(handler, 400, &payload, "application/json", None, false)?;
+        downstream::send_payload(transport, 400, &payload, "application/json", None, false)?;
         let logged_path = handler_path(handler)?;
         operational_log::log(&format!(
             "req={request_id} event=provider_portable_projection_rejected upstream={} reason={reason} path={}",
@@ -369,8 +362,7 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
         &format!("active={active} "),
     )?;
     let outcome = (|| -> errors::Result<()> {
-        write_deadline_begin(handler)?;
-        let Some(response) = exchange::open_upstream(exchange_value.clone())? else {
+        let Some(response) = exchange::open_upstream(exchange_value.clone(), transport)? else {
             return Ok(());
         };
         let response_headers = encoded::get_attr(&response, "headers")?;
@@ -378,19 +370,19 @@ pub fn relay(handler: &mut Value, method: &str) -> errors::Result<()> {
         let content_type = encoded::str_text(&content_value)
             .ok_or_else(|| encoded::attr_error(&content_value, "lower"))?;
         if content_type.to_lowercase().contains("text/event-stream") {
-            super::relay_stream::relay_sse(&mut exchange_value, response)
+            super::relay_stream::relay_sse(&mut exchange_value, response, transport)
         } else {
-            downstream::relay_responses_json(&exchange_value, &response)
+            downstream::relay_responses_json(&exchange_value, &response, transport)
         }
     })();
     let result = match outcome {
         Ok(()) => Ok(()),
         Err(error) if error.is_class(downstream::DOWNSTREAM_DEADLINE) => {
-            let _ = downstream::set_handler_close(&mut exchange_value);
+            transport.set_close();
             exchange::exchange_log(&exchange_value, "downstream_write_deadline", "")
         }
         Err(error) if error.is_class(errors::CLIENT_CLOSED) => {
-            downstream::client_closed(&mut exchange_value)
+            downstream::client_closed(&mut exchange_value, transport)
         }
         Err(error) => {
             let _ = exchange::exchange_log(
