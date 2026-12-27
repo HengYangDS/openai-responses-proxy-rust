@@ -38,10 +38,7 @@ pub fn validation_reason(error: Value) -> errors::Result<String> {
     Ok("unknown".to_string())
 }
 
-///
-/// `reason` defaults to `None` in the source.
-///
-/// `attempts` defaults to `None` in the source.
+/// Build the encoded error payload; `reason` and `attempts` are omitted when `None`.
 pub fn error_payload(
     message: String,
     error_type: String,

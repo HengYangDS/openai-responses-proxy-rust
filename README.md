@@ -24,7 +24,7 @@ Start at [docs/README.md](docs/README.md). Architecture, decisions, governance, 
 
 ## Workspace
 
-The Cargo workspace lives under `rust/` and follows the source product's dependency direction:
+The Cargo workspace lives under `rust/` with one dependency direction:
 
 | Crate       | Path                    | Depends on                                                              |
 | ----------- | ----------------------- | ----------------------------------------------------------------------- |

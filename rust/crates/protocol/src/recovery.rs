@@ -29,10 +29,8 @@ pub fn exhausted_payload(attempts: i64) -> errors::Result<Vec<u8>> {
     )
 }
 
-///
-/// `input_dependencies` defaults to `None` in the source.
-///
-/// `prompt_cache_key_removed` defaults to `None` in the source.
+/// Compact old input while retaining the current turn; `None` derives `input_dependencies`
+/// and `prompt_cache_key_removed` from the request.
 pub fn compact_request(
     raw: Vec<u8>,
     budget: i64,
@@ -42,10 +40,8 @@ pub fn compact_request(
     execution::compact_request(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
-///
-/// `input_dependencies` defaults to `None` in the source.
-///
-/// `prompt_cache_key_removed` defaults to `None` in the source.
+/// Recover the current turn within the failure budget; `None` derives `input_dependencies`
+/// and `prompt_cache_key_removed` from the request.
 pub fn recover_dialogue(
     raw: Vec<u8>,
     budget: i64,

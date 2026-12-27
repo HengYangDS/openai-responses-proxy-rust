@@ -13,7 +13,7 @@ use url::is_replayable_image_url;
 
 pub(super) const OPAQUE_CONTENT_MARKER: &str =
     "[opaque provider content omitted: not portable across providers]";
-/// The error the source raises for every rejected structure.
+/// The error every rejected structure returns.
 pub(super) fn reject<T>(reason: &str) -> errors::Result<T> {
     Err(errors::labelled(errors::PROJECTION_REJECTED, reason))
 }
@@ -328,7 +328,7 @@ pub(super) fn project_assistant_text(
     })
 }
 
-/// The exported `reject`: always the source's error.
+/// The exported `reject`: returns the same projection error for any reason.
 pub(super) fn reject_exported(reason: String) -> errors::Result<Value> {
     Err(reject_value(&reason))
 }

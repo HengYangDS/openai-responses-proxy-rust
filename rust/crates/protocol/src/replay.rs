@@ -23,8 +23,8 @@ pub fn is_empty_text_content(value: Value) -> errors::Result<bool> {
     Ok(content::is_empty_text_content(&value))
 }
 
-///
-/// `root_ciphertext` defaults to `0` in the source.
+/// Project input content; `root_ciphertext` is nonzero when the enclosing item carries
+/// `encrypted_content`.
 pub fn project_input_content(
     value: Value,
     allow_images: bool,
@@ -42,8 +42,8 @@ pub fn project_input_content(
     ]))
 }
 
-///
-/// `root_ciphertext` defaults to `0` in the source.
+/// Project assistant text; `root_ciphertext` is nonzero when the enclosing item carries
+/// `encrypted_content`.
 pub fn project_assistant_text(
     value: Value,
     encrypted_marker: bool,
@@ -62,8 +62,8 @@ pub fn empty_assistant_placeholder(value: Value) -> errors::Result<bool> {
     Ok(content::empty_assistant_placeholder(&value))
 }
 
-///
-/// `degrade_encrypted_agents` defaults to `False` in the source.
+/// Project input items; `degrade_encrypted_agents` degrades encrypted agent messages to a
+/// portable assistant message.
 pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> errors::Result<Value> {
     input::project_input(items, degrade_encrypted_agents)
 }
