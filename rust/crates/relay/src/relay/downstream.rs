@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::exchange;
+use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, telemetry, upstream};
 use crate::protocol::protocol as live_response;
@@ -130,7 +131,7 @@ pub fn send_stream_headers(
 }
 
 pub fn client_closed(
-    exchange: &mut Value,
+    exchange: &Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
     transport.set_close();
@@ -138,7 +139,7 @@ pub fn client_closed(
 }
 
 pub fn deadline_exceeded(
-    exchange: &Value,
+    exchange: &Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
     telemetry::record_failure("upstream_deadline_exceeded");
@@ -154,7 +155,7 @@ pub fn deadline_exceeded(
 }
 
 pub fn outcome_unknown(
-    exchange: &Value,
+    exchange: &Exchange,
     transport: &dyn DownstreamTransport,
     attempts: i64,
     reason: &str,
@@ -178,7 +179,7 @@ pub fn outcome_unknown(
 }
 
 fn invalid_responses_success(
-    exchange: &Value,
+    exchange: &Exchange,
     transport: &dyn DownstreamTransport,
     reason: &str,
 ) -> errors::Result<()> {
@@ -227,14 +228,11 @@ fn is_invalid_json_error(error: &errors::ProductError) -> bool {
 }
 
 pub fn relay_responses_json(
-    exchange: &Value,
+    exchange: &Exchange,
     response: &Value,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
-    let deadline = exchange::get_attr(exchange, "deadline")
-        .ok()
-        .and_then(|v| encoded::as_float(&v))
-        .unwrap_or(f64::NAN);
+    let deadline = exchange.deadline;
     let read = upstream::read_body(response, deadline, MAX_RESPONSES_JSON_BYTES);
     let validated = match read {
         Ok(body) => live_response::validate_json_response(body),

@@ -10,6 +10,7 @@ mod encoded;
 mod exchange;
 mod exchange_recovery;
 mod exchange_retry;
+mod exchange_state;
 mod operational_log;
 mod relay_stream;
 mod responses;

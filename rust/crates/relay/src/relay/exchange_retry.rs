@@ -4,13 +4,13 @@ use serde_json::Value;
 
 use super::exchange::{
     INPUT_VARIANT_DIALOGUE_SLOTS, MAX_ATTEMPTS, PROVIDER_BOUND_DEGRADATION_SLOTS,
-    RESPONSE_FAILED_DIALOGUE_SLOTS, attr, attr_f64, attr_truthy, backoff, exchange_log,
-    exchange_pause, exchange_upstream,
+    RESPONSE_FAILED_DIALOGUE_SLOTS, backoff, exchange_log, exchange_pause, exchange_upstream,
 };
 use super::exchange_recovery::{
     accepted_recovery, exhaust_response_failed, input_variant_exhausted, recover_capacity,
     recover_input_variant, recover_provider_bound_degradation, recover_response_failed,
 };
+use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as live_response;
@@ -25,7 +25,7 @@ pub(super) fn is_http_error(error: &errors::ProductError) -> bool {
 }
 
 fn http_error(
-    exchange: &mut Value,
+    exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
     error: &errors::ProductError,
     attempt: i64,
@@ -33,7 +33,7 @@ fn http_error(
     let resolved =
         upstream::http_error_response(error).unwrap_or_else(|| Value::String(error.to_string()));
     let error = &resolved;
-    let deadline = attr_f64(exchange, "deadline")?;
+    let deadline = exchange.deadline;
     let code_value = encoded::get_attr(error, "code")?;
     let status_code = encoded::as_int(&code_value).unwrap_or(0) as i64;
     let headers = encoded::get_attr(error, "headers")?;
@@ -73,11 +73,14 @@ fn http_error(
     let classification =
         telemetry::classify_upstream_failure(status_code, &payload, &disposition, exact);
     telemetry::record_upstream_classification(&classification);
-    let target = attr(exchange, "target")?;
-    let origin = encoded::str_text(&encoded::get_attr(&target, "origin")?).unwrap_or_default();
     if rate_limited {
         let seconds = cooldown::retry_after_seconds(&headers, None)?;
-        cooldown::remember_failure(&cooldown::rate_limit_key(&origin), 1024, seconds, None);
+        cooldown::remember_failure(
+            &cooldown::rate_limit_key(&exchange.origin),
+            1024,
+            seconds,
+            None,
+        );
         telemetry::record_counter("provider_rate_limits", 1);
         exchange_log(
             exchange,
@@ -85,14 +88,14 @@ fn http_error(
             &format!("cooldown_seconds={seconds} "),
         )?;
     }
-    let used_variant = attr_truthy(exchange, "used_input_variant_dialogue")?;
+    let used_variant = exchange.used_input_variant_dialogue;
     if classification == "provider_bound_encrypted_content"
         && !used_variant
         && recover_provider_bound_degradation(exchange)?
     {
         return Ok("retry".to_string());
     }
-    if attr_truthy(exchange, "used_capacity_recovery")? {
+    if exchange.used_capacity_recovery {
         telemetry::record_counter("input_capacity_recovery_rejected", 1);
         telemetry::record_failure("input_capacity_recovery_rejected");
         exchange_log(
@@ -111,7 +114,7 @@ fn http_error(
         downstream::relay_error(transport, status_code, &headers, &payload)?;
         return Ok("terminal".to_string());
     }
-    if attr_truthy(exchange, "used_input_variant_dialogue")? {
+    if exchange.used_input_variant_dialogue {
         input_variant_exhausted(exchange, &format!("upstream_status={status_code} "))?;
         downstream::relay_error(transport, status_code, &headers, &payload)?;
         return Ok("terminal".to_string());
@@ -127,7 +130,7 @@ fn http_error(
         return Ok("terminal".to_string());
     }
     let retry_ceiling = MAX_ATTEMPTS - 1;
-    let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
+    let stages = exchange.response_failed_stages;
     let transient_retries_used = attempt - stages;
     let retryable = !disposition.is_empty() && status_code != 400;
     if retryable && transient_retries_used < retry_ceiling {
@@ -146,7 +149,12 @@ fn http_error(
     }
     if status_code == 503 {
         let seconds = cooldown::retry_after_seconds(&headers, None)?;
-        cooldown::remember_failure(&cooldown::unavailable_key(&origin), 1024, seconds, None);
+        cooldown::remember_failure(
+            &cooldown::unavailable_key(&exchange.origin),
+            1024,
+            seconds,
+            None,
+        );
         exchange_log(
             exchange,
             "provider_unavailable_cooldown_started",
@@ -168,14 +176,14 @@ fn http_error(
 }
 
 fn transport_error(
-    exchange: &mut Value,
+    exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
     error: &errors::ProductError,
     attempt: i64,
 ) -> errors::Result<String> {
     if error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN) {
         let detail = format!("exception={} ", error.class());
-        if attr_truthy(exchange, "used_input_variant_dialogue")? {
+        if exchange.used_input_variant_dialogue {
             input_variant_exhausted(exchange, &detail)?;
         }
         downstream::outcome_unknown(
@@ -187,8 +195,8 @@ fn transport_error(
         )?;
         return Ok("terminal".to_string());
     }
-    let capacity = attr_truthy(exchange, "used_capacity_recovery")?;
-    if capacity || attr_truthy(exchange, "used_input_variant_dialogue")? {
+    let capacity = exchange.used_capacity_recovery;
+    if capacity || exchange.used_input_variant_dialogue {
         let kind = if capacity {
             "capacity"
         } else {
@@ -218,7 +226,7 @@ fn transport_error(
         }
         return Ok("terminal".to_string());
     }
-    let stages = encoded::as_int(&attr(exchange, "response_failed_stages")?).unwrap_or(0) as i64;
+    let stages = exchange.response_failed_stages;
     let transient_retries_used = attempt - stages;
     if transient_retries_used < MAX_ATTEMPTS - 1 {
         exchange_log(
@@ -243,7 +251,7 @@ fn transport_error(
 }
 
 fn transport_exhausted(
-    exchange: &mut Value,
+    exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
     detail: &str,
 ) -> errors::Result<()> {
@@ -261,7 +269,7 @@ fn transport_exhausted(
 
 /// Open an upstream response or emit the bounded terminal error.
 pub fn open_upstream(
-    mut exchange: Value,
+    mut exchange: Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<Option<Value>> {
     let total = MAX_ATTEMPTS

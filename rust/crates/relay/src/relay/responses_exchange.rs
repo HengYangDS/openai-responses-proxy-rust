@@ -1,7 +1,7 @@
-//! Exchange construction and catalog relay helpers for the Responses relay.
+//! Catalog relay helpers for the Responses relay.
 
 use crate::runtime::errors;
-use serde_json::{Map, Value, json};
+use serde_json::Value;
 
 use super::addressing;
 use super::downstream;
@@ -88,74 +88,4 @@ pub(super) fn relay_catalog(
         &mut log_failure,
         Some(&mut deadline_failure),
     )
-}
-
-pub(super) struct ExchangeRequest<'a> {
-    pub handler: &'a Value,
-    pub method: &'a str,
-    pub request_id: i64,
-    pub body: Vec<u8>,
-    pub target: &'a addressing::Target,
-    pub headers: &'a Value,
-    pub input_dependencies: Value,
-    pub prompt_cache_key_removed: bool,
-}
-
-pub(super) fn build_exchange(request: ExchangeRequest<'_>) -> Value {
-    let ExchangeRequest {
-        handler,
-        method,
-        request_id,
-        body,
-        target,
-        headers,
-        input_dependencies,
-        prompt_cache_key_removed,
-    } = request;
-    let deadline = super::clock::monotonic() + settings::upstream_timeout();
-    let mut attrs = Map::new();
-    attrs.insert("handler".to_string(), handler.clone());
-    attrs.insert("method".to_string(), json!(method));
-    attrs.insert("request_id".to_string(), json!(request_id));
-    attrs.insert("body".to_string(), json!({"$bytes": body}));
-    attrs.insert("url".to_string(), json!(target.url));
-    attrs.insert("headers".to_string(), headers.clone());
-    attrs.insert("attempt_body".to_string(), json!({"$bytes": body}));
-    attrs.insert(
-        "target".to_string(),
-        json!({"$object": "Target", "attrs": {
-            "origin": target.origin,
-            "resource": target.resource,
-            "url": target.url,
-        }}),
-    );
-    attrs.insert("response_failed_stages".to_string(), json!(0));
-    attrs.insert(
-        "used_response_failed_compaction".to_string(),
-        Value::Bool(false),
-    );
-    attrs.insert("compact_metrics".to_string(), Value::Null);
-    attrs.insert(
-        "used_response_failed_dialogue".to_string(),
-        Value::Bool(false),
-    );
-    attrs.insert("dialogue_metrics".to_string(), Value::Null);
-    attrs.insert(
-        "used_input_variant_dialogue".to_string(),
-        Value::Bool(false),
-    );
-    attrs.insert("input_variant_metrics".to_string(), Value::Null);
-    attrs.insert("used_capacity_recovery".to_string(), Value::Bool(false));
-    attrs.insert(
-        "used_provider_bound_degradation".to_string(),
-        Value::Bool(false),
-    );
-    attrs.insert("_provider_bound_body".to_string(), Value::Null);
-    attrs.insert("input_dependencies".to_string(), input_dependencies);
-    attrs.insert(
-        "prompt_cache_key_removed".to_string(),
-        Value::Bool(prompt_cache_key_removed),
-    );
-    attrs.insert("deadline".to_string(), json!(deadline));
-    json!({"$object": "Exchange", "attrs": attrs})
 }

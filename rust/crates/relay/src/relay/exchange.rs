@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::clock;
+use super::exchange_state::Exchange;
 use super::{encoded, operational_log, settings, upstream};
 use crate::runtime::errors;
 
@@ -18,37 +19,7 @@ pub fn bool_text(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
-pub(super) fn attr(exchange: &Value, name: &str) -> errors::Result<Value> {
-    encoded::get_attr(exchange, name)
-}
-
-pub(super) fn set(exchange: &mut Value, name: &str, value: Value) -> errors::Result<()> {
-    encoded::set_attr(exchange, name, value)
-}
-
-fn attr_text(exchange: &Value, name: &str) -> errors::Result<String> {
-    let value = attr(exchange, name)?;
-    encoded::str_text(&value).ok_or_else(|| encoded::attr_error(&value, "encode"))
-}
-
-pub(super) fn attr_f64(exchange: &Value, name: &str) -> errors::Result<f64> {
-    let value = attr(exchange, name)?;
-    encoded::as_float(&value).ok_or_else(|| {
-        errors::labelled(
-            errors::INVALID_TYPE,
-            &format!(
-                "value of type '{}' is not a number",
-                encoded::type_name(&value)
-            ),
-        )
-    })
-}
-
-pub(super) fn attr_truthy(exchange: &Value, name: &str) -> errors::Result<bool> {
-    Ok(encoded::truthy(&attr(exchange, name)?))
-}
-
-pub(super) fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
+fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
     if let Value::Object(map) = value
         && map.len() == 1
         && let Some(Value::Array(items)) = map.get("$bytes")
@@ -66,14 +37,6 @@ pub(super) fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
             encoded::type_name(value)
         ),
     ))
-}
-
-pub(super) fn bytes_value(bytes: &[u8]) -> Value {
-    json!({"$bytes": bytes})
-}
-
-pub(super) fn attr_bytes(exchange: &Value, name: &str) -> errors::Result<Vec<u8>> {
-    decode_bytes(&attr(exchange, name)?)
 }
 
 pub(super) fn tuple_pair(value: &Value) -> (Option<Vec<u8>>, Option<Value>) {
@@ -116,17 +79,13 @@ pub(super) fn backoff(index: i64) -> f64 {
     BACKOFFS[index.clamp(0, len - 1) as usize]
 }
 
-pub fn get_attr(exchange: &Value, name: &str) -> errors::Result<Value> {
-    attr(exchange, name)
-}
-
 /// `Exchange.upstream()`: open one attempt within the exchange deadline.
 pub fn exchange_upstream(
-    exchange: &Value,
+    exchange: &Exchange,
     body: Option<&[u8]>,
     deadline: Option<f64>,
 ) -> errors::Result<Value> {
-    let own_deadline = attr_f64(exchange, "deadline")?;
+    let own_deadline = exchange.deadline;
     let deadline = match deadline {
         None => own_deadline,
         Some(given) if given < own_deadline => given,
@@ -138,15 +97,19 @@ pub fn exchange_upstream(
             "upstream deadline expired before header acquisition",
         ));
     }
-    let url = attr_text(exchange, "url")?;
-    let method = attr_text(exchange, "method")?;
-    let headers = attr(exchange, "headers")?;
     let payload = match body {
         Some(bytes) => bytes.to_vec(),
-        None => attr_bytes(exchange, "attempt_body")?,
+        None => exchange.attempt_body.clone(),
     };
-    let opened = validate_request(&url, &headers)
-        .and_then(|()| upstream::open_request(&url, &method, &headers, &payload, timeout));
+    let opened = validate_request(&exchange.url, &exchange.headers).and_then(|()| {
+        upstream::open_request(
+            &exchange.url,
+            &exchange.method,
+            &exchange.headers,
+            &payload,
+            timeout,
+        )
+    });
     match opened {
         Ok(response) => {
             if clock::monotonic() >= deadline {
@@ -259,8 +222,8 @@ pub fn repr_text(text: &str) -> String {
 }
 
 /// `Exchange.pause(delay)`: wait for recovery only when a retry still fits.
-pub fn exchange_pause(exchange: &Value, delay: f64) -> errors::Result<()> {
-    let deadline = attr_f64(exchange, "deadline")?;
+pub fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
+    let deadline = exchange.deadline;
     if clock::monotonic() + delay >= deadline {
         return Err(upstream::exchange_deadline(
             "upstream deadline cannot admit the retry delay",
@@ -282,22 +245,15 @@ pub fn exchange_pause(exchange: &Value, delay: f64) -> errors::Result<()> {
 }
 
 /// `Exchange.log(event, detail)`.
-pub fn exchange_log(exchange: &Value, event: &str, detail: &str) -> errors::Result<()> {
-    let handler = attr(exchange, "handler")?;
-    let path_value = encoded::get_attr(&handler, "path")?;
+pub fn exchange_log(exchange: &Exchange, event: &str, detail: &str) -> errors::Result<()> {
+    let path_value = encoded::get_attr(&exchange.handler, "path")?;
     let path = match encoded::str_text(&path_value) {
         Some(text) => operational_log::safe_request_path(&text),
         None => "/invalid-path".to_string(),
     };
-    let target = attr(exchange, "target")?;
-    let origin_value = encoded::get_attr(&target, "origin")?;
-    let origin = encoded::str_text(&origin_value).unwrap_or_default();
-    let request_id = match encoded::as_int(&attr(exchange, "request_id")?) {
-        Some(id) => id.to_string(),
-        None => "0".to_string(),
-    };
     operational_log::log(&format!(
-        "req={request_id} event={event} upstream={origin} {detail}path={path}"
+        "req={} event={event} upstream={} {detail}path={path}",
+        exchange.request_id, exchange.origin
     ));
     Ok(())
 }

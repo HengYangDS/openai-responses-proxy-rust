@@ -9,6 +9,7 @@ use super::downstream::{
     self, DOWNSTREAM_DEADLINE, send_payload, send_stream_headers, write_handler,
 };
 use super::exchange;
+use super::exchange_state::Exchange;
 use super::sse::{self, StreamResult};
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, operational_log, telemetry, upstream};
@@ -112,7 +113,7 @@ fn relay_degraded_http_error(
 }
 
 struct RelayContext<'a> {
-    exchange: &'a mut Value,
+    exchange: &'a mut Exchange,
     transport: &'a dyn DownstreamTransport,
     path: &'a str,
     request_id: i64,
@@ -437,26 +438,20 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
 }
 
 fn guarded(
-    exchange: &mut Value,
+    exchange: &mut Exchange,
     response: &Value,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
-    let used_input_variant = encoded::truthy(&exchange::get_attr(
-        exchange,
-        "used_input_variant_dialogue",
-    )?);
+    let used_input_variant = exchange.used_input_variant_dialogue;
     let will_degrade = if !used_input_variant {
         exchange::prepare_provider_bound_degradation(exchange)?
     } else {
         false
     };
-    let handler = exchange::get_attr(exchange, "handler")?;
-    let deadline =
-        encoded::as_float(&exchange::get_attr(exchange, "deadline")?).unwrap_or(f64::NAN);
-    let request_id =
-        encoded::as_int(&exchange::get_attr(exchange, "request_id")?).unwrap_or(0) as i64;
-    let path_value = encoded::get_attr(&handler, "path")?;
+    let path_value = encoded::get_attr(&exchange.handler, "path")?;
     let path = encoded::str_text(&path_value).unwrap_or_default();
+    let request_id = exchange.request_id;
+    let deadline = exchange.deadline;
     let mut context = RelayContext {
         exchange,
         transport,
@@ -474,14 +469,11 @@ fn guarded(
 
 /// Relay one Responses SSE stream with bounded recovery.
 pub fn relay_sse(
-    exchange: &mut Value,
+    exchange: &mut Exchange,
     response: Value,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
-    let used_input_variant = encoded::truthy(&exchange::get_attr(
-        exchange,
-        "used_input_variant_dialogue",
-    )?);
+    let used_input_variant = exchange.used_input_variant_dialogue;
     if !used_input_variant {
         let _ = exchange::prepare_provider_bound_degradation(exchange)?;
     }

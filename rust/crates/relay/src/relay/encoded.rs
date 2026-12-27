@@ -44,17 +44,6 @@ pub fn attr_error(value: &Value, name: &str) -> errors::ProductError {
     )
 }
 
-pub fn setattr_error(value: &Value, name: &str) -> errors::ProductError {
-    errors::labelled(
-        errors::MISSING_ATTRIBUTE,
-        &format!(
-            "value of type '{}' has no attribute '{}' and does not allow setting new attributes",
-            type_name(value),
-            name
-        ),
-    )
-}
-
 /// Attribute lookup on an encoded value: only encoded instance fields are readable.
 pub fn get_attr(value: &Value, name: &str) -> errors::Result<Value> {
     if let Value::Object(map) = value
@@ -75,18 +64,6 @@ pub fn has_attr(value: &Value, name: &str) -> bool {
         return attrs.contains_key(name);
     }
     false
-}
-
-/// Attribute assignment: an encoded instance has a dictionary; every other scalar has none.
-pub fn set_attr(value: &mut Value, name: &str, item: Value) -> errors::Result<()> {
-    if is_instance(value)
-        && let Value::Object(map) = value
-        && let Some(Value::Object(attrs)) = map.get_mut("attrs")
-    {
-        attrs.insert(name.to_string(), item);
-        return Ok(());
-    }
-    Err(setattr_error(value, name))
 }
 
 /// The entries of a dict-like encoded value, in insertion order.

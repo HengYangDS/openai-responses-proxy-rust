@@ -7,8 +7,9 @@ use serde_json::{Map, Value, json};
 use super::addressing;
 use super::downstream;
 use super::exchange;
+use super::exchange_state::{ExchangeRequest, build_exchange};
 use super::operational_log::{self, Throttle};
-use super::responses_exchange::{ExchangeRequest, build_exchange, relay_catalog};
+use super::responses_exchange::relay_catalog;
 use super::transport::DownstreamTransport;
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
 use crate::protocol::protocol as replay_response;
@@ -382,7 +383,7 @@ pub fn relay(
             exchange::exchange_log(&exchange_value, "downstream_write_deadline", "")
         }
         Err(error) if error.is_class(errors::CLIENT_CLOSED) => {
-            downstream::client_closed(&mut exchange_value, transport)
+            downstream::client_closed(&exchange_value, transport)
         }
         Err(error) => {
             let _ = exchange::exchange_log(
