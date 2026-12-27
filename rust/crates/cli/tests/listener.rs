@@ -426,7 +426,7 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let (root, _, _) = installed_fixture(&base, port);
     let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
     let raw = wait_for_health(port, &mut child.0);
-    let missing = request(port, "/rust-anything-missing");
+    let missing = request(port, "/unknown-route");
     let handoff = String::from_utf8_lossy(&request_raw(
         port,
         "POST",
