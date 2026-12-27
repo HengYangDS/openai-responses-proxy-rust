@@ -21,4 +21,4 @@ The workspace manifest sets `unsafe_code = "forbid"` in `[workspace.lints.rust]`
 
 ## Risks / Trade-offs
 
-- If a crate later stops opting into workspace lints, the ban would need a crate-level declaration again; the workspace lint and the architecture test keep that visible.
+- If a crate later stops opting into workspace lints, the ban would need a crate-level declaration again; no automated check currently guards that opt-in.
