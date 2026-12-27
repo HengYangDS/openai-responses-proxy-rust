@@ -8,6 +8,7 @@ mod cooldown;
 mod downstream;
 mod encoded;
 mod exchange;
+mod exchange_decision;
 mod exchange_recovery;
 mod exchange_retry;
 mod exchange_state;

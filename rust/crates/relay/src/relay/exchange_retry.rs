@@ -6,6 +6,9 @@ use super::exchange::{
     INPUT_VARIANT_DIALOGUE_SLOTS, MAX_ATTEMPTS, PROVIDER_BOUND_DEGRADATION_SLOTS,
     RESPONSE_FAILED_DIALOGUE_SLOTS, backoff, exchange_log, exchange_pause, exchange_upstream,
 };
+use super::exchange_decision::{
+    Action, AttemptOutcome, DecisionState, Decline, Disposition, decide,
+};
 use super::exchange_recovery::{
     accepted_recovery, exhaust_response_failed, input_variant_exhausted, recover_capacity,
     recover_input_variant, recover_provider_bound_degradation, recover_response_failed,
@@ -88,91 +91,111 @@ fn http_error(
             &format!("cooldown_seconds={seconds} "),
         )?;
     }
-    let used_variant = exchange.used_input_variant_dialogue;
-    if classification == "provider_bound_encrypted_content"
-        && !used_variant
-        && recover_provider_bound_degradation(exchange)?
-    {
-        return Ok("retry".to_string());
-    }
-    if exchange.used_capacity_recovery {
-        telemetry::record_counter("input_capacity_recovery_rejected", 1);
-        telemetry::record_failure("input_capacity_recovery_rejected");
-        exchange_log(
-            exchange,
-            "input_capacity_recovery_rejected",
-            &format!("upstream_status={status_code} "),
-        )?;
-        downstream::relay_error(transport, status_code, &headers, &payload)?;
-        return Ok("terminal".to_string());
-    }
-    if disposition == "capacity" {
-        if recover_capacity(exchange)? {
-            return Ok("retry".to_string());
+    let mut state = DecisionState::of(exchange, attempt);
+    let outcome = AttemptOutcome::Http {
+        status_code,
+        disposition: Disposition::from_code(&disposition),
+        exact,
+        provider_bound: classification == "provider_bound_encrypted_content",
+    };
+    loop {
+        match decide(&state, outcome) {
+            Action::ProviderBound => {
+                if recover_provider_bound_degradation(exchange)? {
+                    return Ok("retry".to_string());
+                }
+                state.decline(Decline::ProviderBound);
+            }
+            Action::CapacityRejected => {
+                telemetry::record_counter("input_capacity_recovery_rejected", 1);
+                telemetry::record_failure("input_capacity_recovery_rejected");
+                exchange_log(
+                    exchange,
+                    "input_capacity_recovery_rejected",
+                    &format!("upstream_status={status_code} "),
+                )?;
+                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                return Ok("terminal".to_string());
+            }
+            Action::Capacity => {
+                if recover_capacity(exchange)? {
+                    return Ok("retry".to_string());
+                }
+                telemetry::record_failure("input_capacity_recovery_declined");
+                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                return Ok("terminal".to_string());
+            }
+            Action::InputVariantExhausted => {
+                input_variant_exhausted(exchange, &format!("upstream_status={status_code} "))?;
+                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                return Ok("terminal".to_string());
+            }
+            Action::InputVariant => {
+                if recover_input_variant(exchange)? {
+                    return Ok("retry".to_string());
+                }
+                state.decline(Decline::InputVariant);
+            }
+            Action::ResponseFailed => {
+                if recover_response_failed(exchange, status_code, &disposition)? {
+                    return Ok("retry".to_string());
+                }
+                state.decline(Decline::ResponseFailed);
+            }
+            Action::ResponseFailedExhausted => {
+                exhaust_response_failed(exchange, transport)?;
+                return Ok("terminal".to_string());
+            }
+            Action::Retry { backoff_index } => {
+                let retry_ceiling = MAX_ATTEMPTS - 1;
+                let delay = backoff(backoff_index);
+                exchange_log(
+                    exchange,
+                    "upstream_retry",
+                    &format!(
+                        "status={status_code} disposition={disposition} attempt={}/{} delay_seconds={delay} ",
+                        backoff_index + 1,
+                        retry_ceiling,
+                    ),
+                )?;
+                exchange_pause(exchange, delay)?;
+                return Ok("retry".to_string());
+            }
+            Action::HttpTerminal => {
+                if status_code == 503 {
+                    let seconds = cooldown::retry_after_seconds(&headers, None)?;
+                    cooldown::remember_failure(
+                        &cooldown::unavailable_key(&exchange.origin),
+                        1024,
+                        seconds,
+                        None,
+                    );
+                    exchange_log(
+                        exchange,
+                        "provider_unavailable_cooldown_started",
+                        &format!("seconds={seconds} "),
+                    )?;
+                }
+                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                telemetry::record_failure(&classification);
+                exchange_log(
+                    exchange,
+                    "upstream_http_terminal",
+                    &format!(
+                        "status={status_code} response_bytes={} attempts={} ",
+                        payload.len(),
+                        attempt + 1,
+                    ),
+                )?;
+                return Ok("terminal".to_string());
+            }
+            Action::OutcomeUnknown
+            | Action::RecoveryTransportError
+            | Action::TransportExhausted => {
+                unreachable!("transport decision in http handling")
+            }
         }
-        telemetry::record_failure("input_capacity_recovery_declined");
-        downstream::relay_error(transport, status_code, &headers, &payload)?;
-        return Ok("terminal".to_string());
     }
-    if exchange.used_input_variant_dialogue {
-        input_variant_exhausted(exchange, &format!("upstream_status={status_code} "))?;
-        downstream::relay_error(transport, status_code, &headers, &payload)?;
-        return Ok("terminal".to_string());
-    }
-    if exact && recover_input_variant(exchange)? {
-        return Ok("retry".to_string());
-    }
-    if recover_response_failed(exchange, status_code, &disposition)? {
-        return Ok("retry".to_string());
-    }
-    if status_code == 400 && disposition == "full" {
-        exhaust_response_failed(exchange, transport)?;
-        return Ok("terminal".to_string());
-    }
-    let retry_ceiling = MAX_ATTEMPTS - 1;
-    let stages = exchange.response_failed_stages;
-    let transient_retries_used = attempt - stages;
-    let retryable = !disposition.is_empty() && status_code != 400;
-    if retryable && transient_retries_used < retry_ceiling {
-        let delay = backoff(transient_retries_used);
-        exchange_log(
-            exchange,
-            "upstream_retry",
-            &format!(
-                "status={status_code} disposition={disposition} attempt={}/{} delay_seconds={delay} ",
-                transient_retries_used + 1,
-                retry_ceiling,
-            ),
-        )?;
-        exchange_pause(exchange, delay)?;
-        return Ok("retry".to_string());
-    }
-    if status_code == 503 {
-        let seconds = cooldown::retry_after_seconds(&headers, None)?;
-        cooldown::remember_failure(
-            &cooldown::unavailable_key(&exchange.origin),
-            1024,
-            seconds,
-            None,
-        );
-        exchange_log(
-            exchange,
-            "provider_unavailable_cooldown_started",
-            &format!("seconds={seconds} "),
-        )?;
-    }
-    downstream::relay_error(transport, status_code, &headers, &payload)?;
-    telemetry::record_failure(&classification);
-    exchange_log(
-        exchange,
-        "upstream_http_terminal",
-        &format!(
-            "status={status_code} response_bytes={} attempts={} ",
-            payload.len(),
-            attempt + 1,
-        ),
-    )?;
-    Ok("terminal".to_string())
 }
 
 fn transport_error(
@@ -181,73 +204,80 @@ fn transport_error(
     error: &errors::ProductError,
     attempt: i64,
 ) -> errors::Result<String> {
-    if error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN) {
-        let detail = format!("exception={} ", error.class());
-        if exchange.used_input_variant_dialogue {
-            input_variant_exhausted(exchange, &detail)?;
+    let state = DecisionState::of(exchange, attempt);
+    let outcome = AttemptOutcome::Transport {
+        outcome_unknown: error.is_class(upstream::UPSTREAM_OUTCOME_UNKNOWN),
+    };
+    match decide(&state, outcome) {
+        Action::OutcomeUnknown => {
+            let detail = format!("exception={} ", error.class());
+            if exchange.used_input_variant_dialogue {
+                input_variant_exhausted(exchange, &detail)?;
+            }
+            downstream::outcome_unknown(
+                exchange,
+                transport,
+                attempt + 1,
+                "response_not_received",
+                &detail,
+            )?;
+            Ok("terminal".to_string())
         }
-        downstream::outcome_unknown(
-            exchange,
-            transport,
-            attempt + 1,
-            "response_not_received",
-            &detail,
-        )?;
-        return Ok("terminal".to_string());
-    }
-    let capacity = exchange.used_capacity_recovery;
-    if capacity || exchange.used_input_variant_dialogue {
-        let kind = if capacity {
-            "capacity"
-        } else {
-            "input-variant"
-        };
-        let code = if capacity {
-            "input_capacity_recovery_transport_error"
-        } else {
-            "input_variant_recovery_transport_error"
-        };
-        let context = format!("exception={}", error.class());
-        if capacity {
-            telemetry::record_failure(code);
-        } else {
-            input_variant_exhausted(exchange, &format!("{context} "))?;
+        Action::RecoveryTransportError => {
+            let capacity = exchange.used_capacity_recovery;
+            let kind = if capacity {
+                "capacity"
+            } else {
+                "input-variant"
+            };
+            let code = if capacity {
+                "input_capacity_recovery_transport_error"
+            } else {
+                "input_variant_recovery_transport_error"
+            };
+            let context = format!("exception={}", error.class());
+            if capacity {
+                telemetry::record_failure(code);
+            } else {
+                input_variant_exhausted(exchange, &format!("{context} "))?;
+            }
+            let body = protocol::error_payload(
+                format!("Upstream {kind} recovery transport failed; retry the turn"),
+                "upstream_unavailable".to_string(),
+                code.to_string(),
+                None,
+                None,
+            )?;
+            downstream::send_payload(transport, 502, &body, "application/json", None, false)?;
+            if capacity {
+                exchange_log(exchange, code, &format!("{context} "))?;
+            }
+            Ok("terminal".to_string())
         }
-        let body = protocol::error_payload(
-            format!("Upstream {kind} recovery transport failed; retry the turn"),
-            "upstream_unavailable".to_string(),
-            code.to_string(),
-            None,
-            None,
-        )?;
-        downstream::send_payload(transport, 502, &body, "application/json", None, false)?;
-        if capacity {
-            exchange_log(exchange, code, &format!("{context} "))?;
+        Action::Retry { backoff_index } => {
+            exchange_log(
+                exchange,
+                "upstream_transport_retry",
+                &format!(
+                    "attempt={}/{} exception={} ",
+                    backoff_index + 1,
+                    MAX_ATTEMPTS - 1,
+                    error.class(),
+                ),
+            )?;
+            exchange_pause(exchange, backoff(backoff_index))?;
+            Ok("retry".to_string())
         }
-        return Ok("terminal".to_string());
+        Action::TransportExhausted => {
+            transport_exhausted(
+                exchange,
+                transport,
+                &format!("exception={} ", error.class()),
+            )?;
+            Ok("terminal".to_string())
+        }
+        _ => unreachable!("http decision in transport handling"),
     }
-    let stages = exchange.response_failed_stages;
-    let transient_retries_used = attempt - stages;
-    if transient_retries_used < MAX_ATTEMPTS - 1 {
-        exchange_log(
-            exchange,
-            "upstream_transport_retry",
-            &format!(
-                "attempt={}/{} exception={} ",
-                transient_retries_used + 1,
-                MAX_ATTEMPTS - 1,
-                error.class(),
-            ),
-        )?;
-        exchange_pause(exchange, backoff(transient_retries_used))?;
-        return Ok("retry".to_string());
-    }
-    transport_exhausted(
-        exchange,
-        transport,
-        &format!("exception={} ", error.class()),
-    )?;
-    Ok("terminal".to_string())
 }
 
 fn transport_exhausted(
