@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-28
+
+### Fixed
+
+- `open_upstream` now mutates the caller's `Exchange` in place, so recovery state from a retry — the provider-bound degradation flag and sanitized body, the input-variant and capacity flags, and the recovery metrics — reaches the downstream JSON and SSE relay. `/healthz` now records `provider_bound_content_recovery_accepted` after a successful degraded retry on both paths.
+
 ## [0.3.0] - 2026-12-28
 
 ### Changed
