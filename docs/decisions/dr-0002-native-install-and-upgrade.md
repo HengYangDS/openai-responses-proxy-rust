@@ -32,4 +32,4 @@ Installation and upgrade briefly interrupt the proxy while the service is reboun
 
 ## Evidence and Revisit
 
-The native install transaction, supervision, and recovery paths live in `rust/crates/lifecycle/` and are covered by the workspace test suite and the full Proof gates. Revisit if a formal published release chain or Windows support becomes a requirement.
+The native install transaction, supervision, and recovery paths live in `rust/crates/lifecycle/` and are covered by the workspace test suite and the full Proof gates. On 2026-12-28 the formal published release chain was exercised: the published `v0.3.0` and `v0.3.1` kits installed, upgraded and rolled back the macOS host service, and the published `v0.3.0` and `v0.3.1` Linux kits ran install, upgrade, rollback, reload, stop/start and purge on a temporary Debian bookworm amd64 virtual machine (recorded in [DR-0003](dr-0003-linux-systemd-acceptance.md)). The Linux evidence is from a temporary virtual machine, not a real user host, and Windows remains unsupported and untested.
