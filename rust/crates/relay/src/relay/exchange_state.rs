@@ -9,7 +9,6 @@ use super::settings;
 /// One upstream exchange and the bounded recovery state its attempts carry.
 ///
 /// Only the relay builds and reads an exchange, so its named fields are the accessors.
-#[derive(Clone)]
 pub(super) struct Exchange {
     pub(super) handler: Value,
     pub(super) method: String,

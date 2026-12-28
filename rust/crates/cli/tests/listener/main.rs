@@ -117,6 +117,14 @@ fn provider_bound_degradation_records_accepted_recovery() {
         body,
     ));
     let health = request(port, "/healthz");
+    let streamed = parse_response(&request_raw(
+        port,
+        "POST",
+        &format!("/http/{authority}/v1/responses"),
+        &[("Content-Type", "application/json"), ("X-Test-Stream", "1")],
+        body,
+    ));
+    let health_after_stream = request(port, "/healthz");
     stop_upstream.store(true, Ordering::SeqCst);
     let seen = upstream_thread.join().unwrap();
     drop(child);
@@ -127,22 +135,36 @@ fn provider_bound_degradation_records_accepted_recovery() {
         "{}",
         String::from_utf8_lossy(&response.body)
     );
-    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert_eq!(
+        streamed.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&streamed.body)
+    );
+    assert!(
+        String::from_utf8_lossy(&streamed.body).contains("response.completed"),
+        "{}",
+        String::from_utf8_lossy(&streamed.body)
+    );
+    assert_eq!(seen.len(), 4, "{seen:?}");
     assert!(seen[0].contains("encrypted_content"), "{seen:?}");
     assert!(!seen[1].contains("\"encrypted_content\""), "{seen:?}");
     assert!(
         seen[1].contains("opaque provider content omitted"),
         "{seen:?}"
     );
-    let health: Value = serde_json::from_str(health.split_once("\r\n\r\n").unwrap().1).unwrap();
-    assert_eq!(
-        health["counters"]["provider_bound_content_recovery_attempts"],
-        1
-    );
-    assert_eq!(
-        health["counters"]["provider_bound_content_recovery_accepted"],
-        1
-    );
+    assert!(seen[2].contains("encrypted_content"), "{seen:?}");
+    assert!(!seen[3].contains("\"encrypted_content\""), "{seen:?}");
+    let counters = |raw: &str| -> Value {
+        serde_json::from_str::<Value>(raw.split_once("\r\n\r\n").unwrap().1).unwrap()["counters"]
+            .clone()
+    };
+    let after_json = counters(&health);
+    assert_eq!(after_json["provider_bound_content_recovery_attempts"], 1);
+    assert_eq!(after_json["provider_bound_content_recovery_accepted"], 1);
+    let after_stream = counters(&health_after_stream);
+    assert_eq!(after_stream["provider_bound_content_recovery_attempts"], 2);
+    assert_eq!(after_stream["provider_bound_content_recovery_accepted"], 2);
 }
 
 #[test]

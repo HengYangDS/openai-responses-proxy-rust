@@ -312,9 +312,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
             ));
     if delivered {
         exchange::input_variant_accepted(relay.exchange)?;
-        if relay.degraded_in_stream {
-            exchange::provider_bound_accepted(relay.exchange)?;
-        }
+        exchange::provider_bound_accepted(relay.exchange)?;
     }
     let safe_path = operational_log::safe_request_path(relay.path);
     if let Some(terminal) = &result.terminal {
