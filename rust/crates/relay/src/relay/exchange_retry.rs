@@ -299,7 +299,7 @@ fn transport_exhausted(
 
 /// Open an upstream response or emit the bounded terminal error.
 pub fn open_upstream(
-    mut exchange: Exchange,
+    exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<Option<Value>> {
     let total = MAX_ATTEMPTS
@@ -309,11 +309,11 @@ pub fn open_upstream(
         + PROVIDER_BOUND_DEGRADATION_SLOTS;
     let outcome = (|| -> errors::Result<Option<Value>> {
         for attempt in 0..total {
-            let response = match exchange_upstream(&exchange, None, None) {
+            let response = match exchange_upstream(exchange, None, None) {
                 Ok(response) => response,
                 Err(error) => {
                     if is_http_error(&error) {
-                        if http_error(&mut exchange, transport, &error, attempt)? == "retry" {
+                        if http_error(exchange, transport, &error, attempt)? == "retry" {
                             continue;
                         }
                         return Ok(None);
@@ -321,21 +321,21 @@ pub fn open_upstream(
                     if is_exchange_deadline(&error) {
                         return Err(error);
                     }
-                    if transport_error(&mut exchange, transport, &error, attempt)? == "retry" {
+                    if transport_error(exchange, transport, &error, attempt)? == "retry" {
                         continue;
                     }
                     return Ok(None);
                 }
             };
-            accepted_recovery(&exchange)?;
+            accepted_recovery(exchange)?;
             return Ok(Some(response));
         }
-        transport_exhausted(&mut exchange, transport, "exception=none ")?;
+        transport_exhausted(exchange, transport, "exception=none ")?;
         Ok(None)
     })();
     match outcome {
         Err(error) if is_exchange_deadline(&error) => {
-            downstream::deadline_exceeded(&exchange, transport)?;
+            downstream::deadline_exceeded(exchange, transport)?;
             Ok(None)
         }
         other => other,

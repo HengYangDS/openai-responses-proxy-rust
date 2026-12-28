@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-const VERSION: &str = include_str!("../../../../VERSION");
+pub(crate) const VERSION: &str = include_str!("../../../../../VERSION");
 
-struct ListenerGuard(Child);
+pub(crate) struct ListenerGuard(pub(crate) Child);
 
 impl Drop for ListenerGuard {
     fn drop(&mut self) {
@@ -21,7 +21,7 @@ impl Drop for ListenerGuard {
     }
 }
 
-fn spawn_listener(binary: &Path) -> ListenerGuard {
+pub(crate) fn spawn_listener(binary: &Path) -> ListenerGuard {
     ListenerGuard(
         Command::new(binary)
             .arg("--internal-listener")
@@ -35,11 +35,11 @@ fn spawn_listener(binary: &Path) -> ListenerGuard {
     )
 }
 
-fn hex_lower(bytes: &[u8]) -> String {
+pub(crate) fn hex_lower(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn write_canonical_config(root: &Path, install_dir: &Path, log_dir: &Path, port: u16) {
+pub(crate) fn write_canonical_config(root: &Path, install_dir: &Path, log_dir: &Path, port: u16) {
     let config: BTreeMap<&str, Value> = BTreeMap::from([
         ("catalog_max_bytes", json!(8388608)),
         ("catalog_timeout", json!(30.0)),
@@ -66,7 +66,7 @@ fn write_canonical_config(root: &Path, install_dir: &Path, log_dir: &Path, port:
     std::fs::write(root.join("runtime-config.json"), text).unwrap();
 }
 
-fn installed_fixture(
+pub(crate) fn installed_fixture(
     base: &Path,
     port: u16,
 ) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
@@ -106,7 +106,7 @@ fn installed_fixture(
     (root, install, log_dir)
 }
 
-fn connect_loopback(port: u16) -> TcpStream {
+pub(crate) fn connect_loopback(port: u16) -> TcpStream {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         match TcpStream::connect(("127.0.0.1", port)) {
@@ -119,11 +119,11 @@ fn connect_loopback(port: u16) -> TcpStream {
     }
 }
 
-fn request(port: u16, path: &str) -> String {
+pub(crate) fn request(port: u16, path: &str) -> String {
     String::from_utf8_lossy(&request_raw(port, "GET", path, &[], &[])).into_owned()
 }
 
-fn request_raw(
+pub(crate) fn request_raw(
     port: u16,
     method: &str,
     path: &str,
@@ -150,13 +150,13 @@ fn request_raw(
     raw
 }
 
-struct TestResponse {
-    status: u16,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
+pub(crate) struct TestResponse {
+    pub(crate) status: u16,
+    pub(crate) headers: Vec<(String, String)>,
+    pub(crate) body: Vec<u8>,
 }
 
-fn decode_chunked(mut data: &[u8]) -> Vec<u8> {
+pub(crate) fn decode_chunked(mut data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
         let line_end = data
@@ -175,7 +175,7 @@ fn decode_chunked(mut data: &[u8]) -> Vec<u8> {
     }
 }
 
-fn parse_response(raw: &[u8]) -> TestResponse {
+pub(crate) fn parse_response(raw: &[u8]) -> TestResponse {
     let split = raw
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
@@ -211,7 +211,7 @@ fn parse_response(raw: &[u8]) -> TestResponse {
     }
 }
 
-fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>>) {
+pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
     listener.set_nonblocking(true).unwrap();
@@ -295,6 +295,14 @@ fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>
                 }
                 out.extend_from_slice(b"0\r\n\r\n");
                 let _ = stream.write_all(&out);
+            } else if String::from_utf8_lossy(&body).contains("encrypted_content") {
+                let payload = br#"{"error":{"message":"invalid encrypted content","type":"invalid_request_error","code":"invalid_encrypted_content"}}"#;
+                let head = format!(
+                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
             } else {
                 let payload = br#"{"id":"resp_1","status":"completed","output":[]}"#;
                 let head = format!(
@@ -311,91 +319,7 @@ fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<Vec<String>
     (port, stop, handle)
 }
 
-#[test]
-fn relay_uses_real_upstream_for_catalog_json_and_sse() {
-    let base = std::env::temp_dir().join(format!(
-        "openai-responses-proxy-rust-relay-test-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
-    let base = base.canonicalize().unwrap();
-    let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
-    let authority = format!("127.0.0.1:{upstream_port}");
-    let catalog_path = format!("/http/{authority}/v1/models");
-    let catalog = parse_response(&request_raw(port, "GET", &catalog_path, &[], &[]));
-    assert_eq!(
-        catalog.status,
-        200,
-        "{}",
-        String::from_utf8_lossy(&catalog.body)
-    );
-    assert_eq!(catalog.body, br#"{"object":"list","data":[]}"#);
-    let failed = parse_response(&request_raw(
-        port,
-        "GET",
-        &format!("/http/{authority}/v1/models?fail=1"),
-        &[],
-        &[],
-    ));
-    assert_eq!(failed.status, 503);
-    assert_eq!(
-        failed.body,
-        br#"{"error":{"message":"overloaded","type":"server_error"}}"#
-    );
-    let responses_path = format!("/http/{authority}/v1/responses");
-    let body = br#"{"model":"gpt-5","input":"hi"}"#;
-    let json = parse_response(&request_raw(
-        port,
-        "POST",
-        &responses_path,
-        &[("Content-Type", "application/json")],
-        body,
-    ));
-    assert_eq!(json.status, 200);
-    assert_eq!(
-        json.body,
-        br#"{"id":"resp_1","status":"completed","output":[]}"#
-    );
-    let streamed = parse_response(&request_raw(
-        port,
-        "POST",
-        &responses_path,
-        &[("Content-Type", "application/json"), ("X-Test-Stream", "1")],
-        body,
-    ));
-    assert_eq!(streamed.status, 200);
-    assert!(streamed.headers.iter().any(|(name, value)| {
-        name == "content-type" && value.to_ascii_lowercase().contains("text/event-stream")
-    }));
-    let streamed_text = String::from_utf8_lossy(&streamed.body);
-    assert!(
-        streamed_text.contains("response.created"),
-        "{streamed_text}"
-    );
-    assert!(
-        streamed_text.contains("response.completed"),
-        "{streamed_text}"
-    );
-    stop_upstream.store(true, Ordering::SeqCst);
-    let seen = upstream_thread.join().unwrap();
-    drop(child);
-    let _ = std::fs::remove_dir_all(&base);
-    assert_eq!(seen.len(), 4, "{seen:?}");
-    assert_eq!(seen[0], "GET /v1/models HTTP/1.1 ");
-    assert!(seen[1].starts_with("GET /v1/models?fail=1"), "{seen:?}");
-    assert!(seen[2].starts_with("POST /v1/responses"), "{seen:?}");
-    assert!(seen[2].contains("\"store\":false"), "{seen:?}");
-    assert!(seen[3].starts_with("POST /v1/responses"), "{seen:?}");
-}
-
-fn wait_for_health(port: u16, child: &mut Child) -> String {
+pub(crate) fn wait_for_health(port: u16, child: &mut Child) -> String {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Some(status) = child.try_wait().unwrap() {
@@ -409,93 +333,4 @@ fn wait_for_health(port: u16, child: &mut Child) -> String {
             Err(error) => panic!("listener did not start: {error}"),
         }
     }
-}
-
-#[test]
-fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
-    let base = std::env::temp_dir().join(format!(
-        "openai-responses-proxy-rust-listener-test-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
-    let base = base.canonicalize().unwrap();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let raw = wait_for_health(port, &mut child.0);
-    let missing = request(port, "/unknown-route");
-    let handoff = String::from_utf8_lossy(&request_raw(
-        port,
-        "POST",
-        "/control/handoff",
-        &[("Content-Type", "application/json")],
-        b"{}",
-    ))
-    .into_owned();
-    drop(child);
-    let _ = std::fs::remove_dir_all(&base);
-    assert!(raw.starts_with("HTTP/1.1 200 OK\r\n"), "{raw}");
-    assert!(raw.contains("\"accepting\":true"), "{raw}");
-    assert!(!raw.contains("handoff_"), "{raw}");
-    assert!(!raw.contains("active_handlers"), "{raw}");
-    assert!(
-        handoff.starts_with("HTTP/1.1 404 Not Found\r\n"),
-        "{handoff}"
-    );
-    assert!(handoff.contains("upstream_route_invalid"), "{handoff}");
-    assert!(
-        raw.contains(&format!("\"release\":\"{}\"", VERSION.trim())),
-        "{raw}"
-    );
-    assert!(
-        missing.starts_with("HTTP/1.1 404 Not Found\r\n"),
-        "{missing}"
-    );
-    assert!(missing.contains("upstream_route_invalid"), "{missing}");
-}
-
-#[test]
-fn configured_request_body_limit_rejects_oversized_requests() {
-    let base = std::env::temp_dir().join(format!(
-        "openai-responses-proxy-rust-body-limit-test-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
-    let base = base.canonicalize().unwrap();
-    let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let config_path = root.join("runtime-config.json");
-    let mut config: BTreeMap<String, Value> =
-        serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
-    config.insert("request_body_max_bytes".to_string(), json!(4096));
-    let mut text = serde_json::to_string(&config).unwrap();
-    text.push('\n');
-    std::fs::write(&config_path, text).unwrap();
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
-    let authority = format!("127.0.0.1:{upstream_port}");
-    let body = vec![b' '; 5000];
-    let refused = parse_response(&request_raw(
-        port,
-        "POST",
-        &format!("/http/{authority}/v1/responses"),
-        &[("Content-Type", "application/json")],
-        &body,
-    ));
-    stop_upstream.store(true, Ordering::SeqCst);
-    let seen = upstream_thread.join().unwrap();
-    drop(child);
-    let _ = std::fs::remove_dir_all(&base);
-    assert_eq!(refused.status, 413);
-    let text = String::from_utf8_lossy(&refused.body);
-    assert!(text.contains("request_body_rejected"), "{text}");
-    assert!(text.contains("request_body_too_large"), "{text}");
-    assert!(seen.is_empty(), "{seen:?}");
 }

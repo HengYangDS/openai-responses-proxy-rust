@@ -363,7 +363,7 @@ pub fn relay(
         &format!("active={active} "),
     )?;
     let outcome = (|| -> errors::Result<()> {
-        let Some(response) = exchange::open_upstream(exchange_value.clone(), transport)? else {
+        let Some(response) = exchange::open_upstream(&mut exchange_value, transport)? else {
             return Ok(());
         };
         let response_headers = encoded::get_attr(&response, "headers")?;
