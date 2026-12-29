@@ -20,11 +20,11 @@
 
 ## Decisions
 
-**Guard at `operational_log::log`.** The side effect is owned by `log`; every logging caller (exchange logs, SSE logs, reconnect logs) goes through it. Returning at the top when `cfg!(test)` closes the whole class in one place instead of isolating each test. `cfg!(test)` is true only when the relay crate itself is compiled as a unit-test target; the cli integration tests use the built binary, where it is false.
+**Guard at `operational_log::log`.** The side effect is owned by `log`; every logging caller (exchange logs, SSE logs, reconnect logs) goes through it. Returning at the top when `cfg!(test)` closes the whole class in one place instead of isolating each test. `cfg!(test)` is true only when the relay crate itself is compiled as a unit-test target; the cli integration tests use the built binary, where it is false. When `serving`, `lifecycle` or `cli` unit tests compile the relay crate as a dependency, `cfg!(test)` is false in relay; none of those unit tests today reaches a logging path.
 
 **No new test.** The guard is one early return with no branching state; the acceptance check is the reproduction command with a temporary `HOME` before and after the change (no `Library/Logs` file after).
 
 ## Risks / Trade-offs
 
 - A future unit test that wants to assert operational log content cannot observe it through `log`; such a test would need an explicit capture seam, added when that need exists.
-- Integration tests still exercise real logging through the product binary, so log behaviour remains covered at that level.
+- Integration tests execute real logging through the product binary with an isolated `log_dir`; they do not assert log content. After this guard no test under `cfg(test)` exercises the body of `log`, so a regression inside `log` itself would only be caught by `runtime::bounded_log` tests and manual runs.
