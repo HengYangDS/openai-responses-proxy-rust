@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-29
+
+### Fixed
+
+- Catalog responses that end on overflow, an incomplete upstream read or a read error after chunked headers were sent now close the downstream connection instead of leaving a truncated chunked body on a reusable connection.
+- A held-event buffer-limit error in the SSE main loop now returns the shared `buffer_limit` result and 503 payload instead of escaping as a handler exception.
+- The provider-bound degradation hold flag is recomputed from the current degradation state on every stream read, so a later reconnect no longer holds upstream error events after degradation is disabled.
+- A degraded-retry HTTP error whose body cannot be read now returns the 504 deadline or 502 `upstream_error_body_unreadable` response instead of closing the connection with no response.
+- `upstream_client::close` releases the response value from both thread-local maps, and the unreadable error-body path closes its upstream response, so long-lived connections no longer leak one response value per request.
+- JSON responses with `status: incomplete` are no longer counted as `responses_completed`; they record a `response_incomplete` failure like the SSE path.
+
 ## [0.3.1] - 2026-12-28
 
 ### Fixed
