@@ -5,10 +5,26 @@ use openai_responses_proxy_rust_cli::PUBLIC_COMMANDS;
 const VERSION: &str = include_str!("../../../../VERSION");
 
 fn binary(arguments: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy-rust"))
+    let root = std::env::temp_dir().join(format!(
+        "orpr-cli-surface-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy-rust"))
         .args(arguments)
+        .env_clear()
+        .env("HOME", &root)
+        .env("PATH", "/usr/bin:/bin")
+        .env("OPENAI_RESPONSES_PROXY_RUST_HOME", root.join("install"))
+        .env("OPENAI_RESPONSES_PROXY_RUST_STATE_HOME", root.join("state"))
         .output()
-        .expect("binary runs")
+        .expect("binary runs");
+    let _ = std::fs::remove_dir_all(&root);
+    output
 }
 
 #[test]
