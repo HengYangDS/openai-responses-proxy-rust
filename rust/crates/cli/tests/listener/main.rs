@@ -168,6 +168,54 @@ fn provider_bound_degradation_records_accepted_recovery() {
 }
 
 #[test]
+fn json_incomplete_response_is_not_counted_completed() {
+    let base = std::env::temp_dir().join(format!(
+        "openai-responses-proxy-rust-incomplete-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let base = base.canonicalize().unwrap();
+    let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
+    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = probe.local_addr().unwrap().port();
+    drop(probe);
+    let (root, _, _) = installed_fixture(&base, port);
+    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
+    let _ = wait_for_health(port, &mut child.0);
+    let authority = format!("127.0.0.1:{upstream_port}");
+    let response = parse_response(&request_raw(
+        port,
+        "POST",
+        &format!("/http/{authority}/v1/responses"),
+        &[
+            ("Content-Type", "application/json"),
+            ("X-Test-Incomplete", "1"),
+        ],
+        br#"{"model":"gpt-5","input":"hi"}"#,
+    ));
+    let health = request(port, "/healthz");
+    stop_upstream.store(true, Ordering::SeqCst);
+    let _ = upstream_thread.join().unwrap();
+    drop(child);
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(
+        response.status,
+        200,
+        "{}",
+        String::from_utf8_lossy(&response.body)
+    );
+    assert!(String::from_utf8_lossy(&response.body).contains("\"status\":\"incomplete\""));
+    let payload: Value = serde_json::from_str(health.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(payload["counters"]["responses_received"], 1);
+    assert_eq!(payload["counters"]["responses_completed"], 0);
+    assert_eq!(
+        payload["last_failure"]["classification"],
+        "response_incomplete"
+    );
+}
+
+#[test]
 fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let base = std::env::temp_dir().join(format!(
         "openai-responses-proxy-rust-listener-test-{}",

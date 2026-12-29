@@ -268,6 +268,9 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
             let stream_requested = headers
                 .iter()
                 .any(|(name, value)| name == "x-test-stream" && value == "1");
+            let incomplete_requested = headers
+                .iter()
+                .any(|(name, value)| name == "x-test-incomplete" && value == "1");
             if line.contains("/v1/models?fail=1") {
                 let payload = br#"{"error":{"message":"overloaded","type":"server_error"}}"#;
                 let head = format!(
@@ -303,6 +306,14 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
                 }
                 out.extend_from_slice(b"0\r\n\r\n");
                 let _ = stream.write_all(&out);
+            } else if incomplete_requested {
+                let payload = br#"{"id":"resp_1","status":"incomplete","output":[]}"#;
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
             } else {
                 let payload = br#"{"id":"resp_1","status":"completed","output":[]}"#;
                 let head = format!(

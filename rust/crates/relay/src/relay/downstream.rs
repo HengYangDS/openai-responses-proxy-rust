@@ -274,7 +274,11 @@ pub fn relay_responses_json(
     let status_value = encoded::get_attr(response, "status")?;
     let code = encoded::as_int(&status_value).unwrap_or(0) as i64;
     send_payload(transport, code, &payload, "application/json", None, false)?;
-    telemetry::record_counter("responses_completed", 1);
+    if status == "completed" {
+        telemetry::record_counter("responses_completed", 1);
+    } else {
+        telemetry::record_failure("response_incomplete");
+    }
     exchange::input_variant_accepted(exchange)?;
     exchange::provider_bound_accepted(exchange)?;
     exchange::exchange_log(exchange, "json_terminal", &format!("status={status} "))
@@ -378,10 +382,12 @@ pub fn relay_readonly_body(
                 remaining_bytes -= chunk.len() as i64;
             }
             if overflow {
+                transport.set_close();
                 log_failure("reason=overflow")?;
                 return Ok(());
             }
             if terminal {
+                transport.set_close();
                 log_failure("reason=incomplete_read")?;
                 return Ok(());
             }
@@ -400,8 +406,16 @@ pub fn relay_readonly_body(
             if !committed && let Some(callback) = deadline_failure.as_mut() {
                 return callback(error.class());
             }
+            if committed {
+                transport.set_close();
+            }
             log_failure(&format!("exception={} ", error.class()))
         }
-        Err(error) => log_failure(&format!("exception={} ", error.class())),
+        Err(error) => {
+            if committed {
+                transport.set_close();
+            }
+            log_failure(&format!("exception={} ", error.class()))
+        }
     }
 }

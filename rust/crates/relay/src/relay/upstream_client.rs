@@ -446,5 +446,8 @@ pub fn close(response: &Value) {
         RESPONSES.with(|responses| {
             responses.borrow_mut().remove(&id);
         });
+        VALUES.with(|values| {
+            values.borrow_mut().remove(&id);
+        });
     }
 }

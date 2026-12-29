@@ -112,6 +112,13 @@ struct StreamState {
 type FirstWrite<'a> = &'a mut dyn FnMut(&Value, &[u8]) -> errors::Result<()>;
 
 impl StreamState {
+    fn buffer_limit(&mut self, error: errors::ProductError) {
+        self.terminal_event = None;
+        self.upstream_detail = "buffer_limit".to_string();
+        self.failure_code = "stream_buffer_limit".to_string();
+        self.upstream_error = Some(error);
+    }
+
     fn emit(
         &mut self,
         transport: &dyn DownstreamTransport,
@@ -276,10 +283,7 @@ pub fn read_one_stream(
         loop {
             match pop_event(&mut buffer, search_start) {
                 Err(LimitError) => {
-                    state.terminal_event = None;
-                    state.upstream_detail = "buffer_limit".to_string();
-                    state.failure_code = "stream_buffer_limit".to_string();
-                    state.upstream_error = Some(errors::labelled(
+                    state.buffer_limit(errors::labelled(
                         errors::STREAM_BUFFER_LIMIT,
                         "Pending SSE data exceeds its byte budget",
                     ));
@@ -289,13 +293,22 @@ pub fn read_one_stream(
                 }
                 Ok(None) => break,
                 Ok(Some(event)) => {
-                    state.process_event(
+                    let processed = state.process_event(
                         transport,
                         &event,
                         hold_provider_bound,
                         on_first_write,
                         response,
-                    )?;
+                    );
+                    if let Err(error) = processed {
+                        if error.is_class(errors::STREAM_BUFFER_LIMIT) {
+                            state.buffer_limit(error);
+                            buffer.clear();
+                            limit_hit = true;
+                            break;
+                        }
+                        return Err(error);
+                    }
                     if state.terminal_event.is_some()
                         || state.upstream_detail == "projection_failed"
                     {
@@ -325,10 +338,7 @@ pub fn read_one_stream(
             );
             if let Err(error) = result {
                 if error.is_class(errors::STREAM_BUFFER_LIMIT) {
-                    state.terminal_event = None;
-                    state.upstream_detail = "buffer_limit".to_string();
-                    state.failure_code = "stream_buffer_limit".to_string();
-                    state.upstream_error = Some(error);
+                    state.buffer_limit(error);
                     break;
                 }
                 return Err(error);
