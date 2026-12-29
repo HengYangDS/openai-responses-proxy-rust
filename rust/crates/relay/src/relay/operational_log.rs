@@ -102,6 +102,10 @@ static LINE_APPEND: AtomicU64 = AtomicU64::new(0);
 
 /// Write one bounded secret-safe operational line to disk and stderr.
 pub fn log(message: &str) {
+    // Unit tests must not write the user's operational log or pollute test output.
+    if cfg!(test) {
+        return;
+    }
     let line = crate::runtime::bounded_log::redact(message, None);
     let payload = format!("{line}\n");
     let _ = LINE_APPEND.fetch_add(payload.len() as u64, Ordering::Relaxed);
