@@ -248,6 +248,17 @@ mod tests {
     }
 
     #[test]
+    fn compact_request_returns_remapped_dependencies_within_budget() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [3]}}});
+        let out = compact_request(raw, 10000, Some(deps), None).unwrap();
+        let parts = out["$tuple"].as_array().unwrap();
+        assert_eq!(parts.len(), 3, "{out}");
+        assert_eq!(parts[2]["attrs"]["required"]["$set"], json!([1]));
+        assert!(parts[1].get("budget_met").is_none(), "{}", parts[1]);
+    }
+
+    #[test]
     fn recover_dialogue_returns_remapped_dependencies() {
         let raw = compaction_body(&"x".repeat(400));
         let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [3]}}});

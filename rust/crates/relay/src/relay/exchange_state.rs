@@ -29,7 +29,7 @@ pub(super) struct Exchange {
     pub(super) input_variant_metrics: Option<Value>,
     pub(super) used_capacity_recovery: bool,
     pub(super) used_provider_bound_degradation: bool,
-    pub(super) provider_bound_body: Option<(Vec<u8>, i64)>,
+    pub(super) provider_bound_body: Option<(Vec<u8>, i64, Value)>,
 }
 
 pub(super) struct ExchangeRequest<'a> {

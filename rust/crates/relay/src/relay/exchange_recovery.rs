@@ -123,18 +123,19 @@ pub fn prepare_provider_bound_degradation(exchange: &mut Exchange) -> errors::Re
         return Ok(false);
     }
     let markers = projection.metrics.omission_markers;
-    exchange.provider_bound_body = Some((projected, markers));
+    exchange.provider_bound_body = Some((projected, markers, projection.input_dependencies));
     Ok(true)
 }
 
 pub fn apply_provider_bound_degradation(exchange: &mut Exchange) -> errors::Result<bool> {
-    let Some((body, markers)) = exchange.provider_bound_body.take() else {
+    let Some((body, markers, dependencies)) = exchange.provider_bound_body.take() else {
         return Ok(false);
     };
     exchange.used_provider_bound_degradation = true;
     let previous = exchange.attempt_body.len();
     let recovered_bytes = body.len();
     exchange.attempt_body = body;
+    exchange.input_dependencies = dependencies;
     telemetry::record_counter("provider_bound_content_recovery_attempts", 1);
     exchange_log(
         exchange,
