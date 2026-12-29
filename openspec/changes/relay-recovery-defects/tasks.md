@@ -9,4 +9,4 @@
 - [x] 7. Add a listener regression test for the JSON incomplete counter.
 - [x] 8. Run `cargo fmt --check`, the workspace tests, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `ethos lane format --check`.
 - [x] 9. Obtain an independent review and resolve its findings.
-- [ ] 10. Run the full Proof.
+- [x] 10. Run the full Proof.
