@@ -62,30 +62,18 @@ fn log_reconnect_failed(request_id: i64, error: &errors::ProductError, path: &st
     ));
 }
 
-fn degraded_error_body_unreadable(relay: &RelayContext<'_>, reason: &str) -> errors::Result<()> {
-    telemetry::record_failure("upstream_error_body_unreadable");
-    let body = protocol::error_payload(
-        "Upstream error body could not be read safely; retry the turn".to_string(),
-        "upstream_unavailable".to_string(),
-        "upstream_error_body_unreadable".to_string(),
-        Some(reason.to_string()),
-        None,
-    )?;
-    send_payload(relay.transport, 502, &body, "application/json", None, false)?;
-    operational_log::log(&format!(
-        "req={} event=sse_degraded_reopen_error_body_unreadable reason={reason} path={}",
-        relay.request_id,
-        operational_log::safe_request_path(relay.path),
-    ));
-    Ok(())
-}
-
 fn relay_degraded_http_error(
     relay: &mut RelayContext<'_>,
     error: &errors::ProductError,
 ) -> errors::Result<()> {
     let Some(response) = upstream::http_error_response(error) else {
-        return degraded_error_body_unreadable(relay, "missing_response");
+        return downstream::send_unreadable_error_body(
+            relay.exchange,
+            relay.transport,
+            relay.request_id,
+            relay.path,
+            "missing_response",
+        );
     };
     let read = upstream::read_body(
         &response,
@@ -110,7 +98,13 @@ fn relay_degraded_http_error(
             } else {
                 failure.class().to_string()
             };
-            return degraded_error_body_unreadable(relay, &reason);
+            return downstream::send_unreadable_error_body(
+                relay.exchange,
+                relay.transport,
+                relay.request_id,
+                relay.path,
+                &reason,
+            );
         }
     };
     upstream::close_quietly(&response);

@@ -30,7 +30,7 @@ The relay owns bounded retry, degradation and streaming for Responses traffic. T
 
 **Hold flag from current state.** Compute `relay.degrade_enabled && reopen_enabled` at each `read_stream` call and at the `defer` decision instead of caching it before the loop; `relay.degrade_enabled` is already cleared after any degradation action.
 
-**Degraded HTTP error body failure.** Extract a small helper that records `upstream_error_body_unreadable`, sends the existing 502 `error_payload` and logs the event; call `downstream::deadline_exceeded` for a deadline failure and the helper for other failures or a missing response, matching `exchange_retry::http_error`.
+**Degraded HTTP error body failure.** Extract a small helper that records `upstream_error_body_unreadable`, sends the existing 502 `error_payload`, writes the exchange log event and logs the operational event; call `downstream::deadline_exceeded` for a deadline failure and the helper for other failures or a missing response. `exchange_retry::http_error` also closes the upstream error response on its unreadable-body path so the response value is released there too.
 
 **Response value map cleanup.** `upstream_client::close` removes the id from `VALUES` as well as `RESPONSES`; `http_error_response` is read before any close on the error path, so no caller loses its value.
 
@@ -39,5 +39,5 @@ The relay owns bounded retry, degradation and streaming for Responses traffic. T
 ## Risks / Trade-offs
 
 - Closing the connection after a truncated catalog body makes clients see an incomplete response instead of a silently truncated JSON body; this is the intended error signal.
-- The SSE buffer-limit change returns the existing 503 payload where previously the connection closed; tests should confirm the payload and counters.
+- The SSE buffer-limit change returns the existing 503 payload where previously the connection closed; only the JSON incomplete counter has a new regression test, and the other fixes are covered by the existing suite and review.
 - Removing `VALUES` entries relies on every response being closed; the existing close paths cover success, error and deadline branches, and the error path reads `http_error_response` before closing.

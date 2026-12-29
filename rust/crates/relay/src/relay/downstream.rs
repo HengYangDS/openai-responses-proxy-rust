@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::exchange;
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
-use super::{clock, encoded, telemetry, upstream};
+use super::{clock, encoded, operational_log, telemetry, upstream};
 use crate::protocol::protocol;
 use crate::runtime::errors;
 
@@ -103,6 +103,34 @@ fn send_relayed_fields(
     if !dated {
         transport.send_header("Date", &transport.date_time_string())?;
     }
+    Ok(())
+}
+
+pub fn send_unreadable_error_body(
+    exchange: &Exchange,
+    transport: &dyn DownstreamTransport,
+    request_id: i64,
+    path: &str,
+    reason: &str,
+) -> errors::Result<()> {
+    telemetry::record_failure("upstream_error_body_unreadable");
+    let body = protocol::error_payload(
+        "Upstream error body could not be read safely; retry the turn".to_string(),
+        "upstream_unavailable".to_string(),
+        "upstream_error_body_unreadable".to_string(),
+        Some(reason.to_string()),
+        None,
+    )?;
+    send_payload(transport, 502, &body, "application/json", None, false)?;
+    exchange::exchange_log(
+        exchange,
+        "upstream_error_body_unreadable",
+        &format!("reason={reason} "),
+    )?;
+    operational_log::log(&format!(
+        "req={request_id} event=sse_degraded_reopen_error_body_unreadable reason={reason} path={}",
+        operational_log::safe_request_path(path),
+    ));
     Ok(())
 }
 

@@ -47,6 +47,7 @@ fn http_error(
             if is_exchange_deadline(&failure) {
                 return Err(failure);
             }
+            upstream::close_quietly(error);
             let reason = if failure.is_class(upstream::RESPONSE_SIZE) {
                 "response_too_large".to_string()
             } else {
