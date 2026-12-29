@@ -218,4 +218,63 @@ mod tests {
             );
         }
     }
+
+    fn tuple_bytes(value: &Value) -> Vec<u8> {
+        value["$bytes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|byte| byte.as_u64().unwrap() as u8)
+            .collect()
+    }
+
+    fn compaction_body(old: &str) -> Vec<u8> {
+        format!(
+            r#"{{"model":"m","store":false,"input":[{{"type":"message","role":"system","content":"sys"}},{{"type":"message","role":"user","content":"{old}"}},{{"type":"message","role":"assistant","content":"{old} answer"}},{{"type":"agent_message","author":"a","recipient":"b","content":"note"}},{{"type":"message","role":"user","content":"new"}}]}}"#
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn compact_request_returns_remapped_dependencies() {
+        let raw = br#"{"model":"m","store":false,"input":[{"type":"message","role":"user","content":"old1"},{"type":"message","role":"assistant","content":"old2"},{"type":"agent_message","author":"a","recipient":"b","content":"note"},{"type":"message","role":"user","content":"new"},{"type":"function_call","call_id":"c1","name":"f","arguments":"{}"},{"type":"function_call_output","call_id":"c1","output":"ok"}]}"#.to_vec();
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [{"$tuple": [5, 4]}], "required": {"$set": [2]}}});
+        let out = compact_request(raw, 100000, Some(deps), None).unwrap();
+        let parts = out["$tuple"].as_array().unwrap();
+        assert_eq!(parts.len(), 3, "{out}");
+        assert_eq!(parts[2]["$object"], json!("InputDependencies"));
+        assert_eq!(parts[2]["attrs"]["required"]["$set"], json!([0]));
+        assert_eq!(parts[2]["attrs"]["edges"], json!([{"$tuple": [3, 2]}]));
+    }
+
+    #[test]
+    fn recover_dialogue_returns_remapped_dependencies() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [3]}}});
+        let out = recover_dialogue(raw, 10000, Some(deps), None).unwrap();
+        let parts = out["$tuple"].as_array().unwrap();
+        assert_eq!(parts.len(), 3, "{out}");
+        assert_eq!(parts[2]["$object"], json!("InputDependencies"));
+        assert_eq!(parts[2]["attrs"]["required"]["$set"], json!([1]));
+    }
+
+    #[test]
+    fn recovery_rejects_out_of_range_dependencies() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [99]}}});
+        let err = recover_dialogue(raw, 10000, Some(deps), None).unwrap_err();
+        assert_eq!(err, "IndexOutOfRangeError: index out of range");
+    }
+
+    #[test]
+    fn second_stage_recovery_uses_returned_dependencies() {
+        let raw = br#"{"model":"m","store":false,"input":[{"type":"message","role":"user","content":"old1"},{"type":"message","role":"assistant","content":"old2"},{"type":"agent_message","author":"a","recipient":"b","content":"note"},{"type":"message","role":"user","content":"new"}]}"#.to_vec();
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [2]}}});
+        let first = compact_request(raw, 100000, Some(deps), None).unwrap();
+        let compact = tuple_bytes(&first["$tuple"][0]);
+        let remapped = first["$tuple"][2].clone();
+        assert_eq!(remapped["attrs"]["required"]["$set"], json!([0]));
+        let second = recover_dialogue(compact, 100000, Some(remapped), None).unwrap();
+        assert_eq!(second, json!({"$tuple": [null, null]}));
+    }
 }

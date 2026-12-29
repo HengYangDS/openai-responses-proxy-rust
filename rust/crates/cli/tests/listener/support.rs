@@ -271,6 +271,9 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
             let incomplete_requested = headers
                 .iter()
                 .any(|(name, value)| name == "x-test-incomplete" && value == "1");
+            let response_failed_requested = headers
+                .iter()
+                .any(|(name, value)| name == "x-test-response-failed" && value == "1");
             if line.contains("/v1/models?fail=1") {
                 let payload = br#"{"error":{"message":"overloaded","type":"server_error"}}"#;
                 let head = format!(
@@ -283,6 +286,15 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
                 let payload = br#"{"object":"list","data":[]}"#;
                 let head = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    payload.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(payload);
+            } else if response_failed_requested {
+                let payload =
+                    br#"{"error":{"message":"response failed","type":"server_error","code":"response_failed"}}"#;
+                let head = format!(
+                    "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                     payload.len()
                 );
                 let _ = stream.write_all(head.as_bytes());

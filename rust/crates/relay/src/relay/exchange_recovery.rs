@@ -14,6 +14,14 @@ use crate::protocol::replay::projection as replay_projection;
 const RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED: &str =
     "response_failed_dialogue_recovery_accepted";
 
+fn tuple_dependencies(value: &Value) -> Option<Value> {
+    value
+        .get("$tuple")
+        .and_then(Value::as_array)
+        .and_then(|parts| parts.get(2))
+        .cloned()
+}
+
 /// Log the metrics of an accepted recovery.
 pub fn accepted_recovery(exchange: &Exchange) -> errors::Result<()> {
     if exchange.used_capacity_recovery {
@@ -207,7 +215,9 @@ pub(super) fn recover_response_failed(
             Some(prompt_removed(exchange)?),
         )?;
         let (compact, metrics) = tuple_pair(&result);
-        if let (Some(compact), Some(mut metrics)) = (compact, metrics) {
+        if let (Some(compact), Some(mut metrics), Some(dependencies)) =
+            (compact, metrics, tuple_dependencies(&result))
+        {
             telemetry::record_counter("response_failed_compaction_attempts", 1);
             let next_stage = stages + 1;
             exchange.response_failed_stages = next_stage;
@@ -218,6 +228,7 @@ pub(super) fn recover_response_failed(
             exchange.used_response_failed_compaction = true;
             let previous = exchange.attempt_body.len();
             exchange.attempt_body = compact;
+            exchange.input_dependencies = dependencies;
             let budget_met = dict_bool(&metrics, "budget_met", true)?;
             exchange_log(
                 exchange,
@@ -246,7 +257,9 @@ pub(super) fn recover_response_failed(
         Some(prompt_removed(exchange)?),
     )?;
     let (recovery, metrics) = tuple_pair(&result);
-    let (Some(recovery), Some(metrics)) = (recovery, metrics) else {
+    let (Some(recovery), Some(metrics), Some(dependencies)) =
+        (recovery, metrics, tuple_dependencies(&result))
+    else {
         return Ok(false);
     };
     telemetry::record_counter("response_failed_dialogue_recovery_attempts", 1);
@@ -254,6 +267,7 @@ pub(super) fn recover_response_failed(
     exchange.dialogue_metrics = Some(metrics.clone());
     let previous = exchange.attempt_body.len();
     exchange.attempt_body = recovery;
+    exchange.input_dependencies = dependencies;
     exchange_log(
         exchange,
         "response_failed_dialogue_recovery",
@@ -276,7 +290,9 @@ pub(super) fn recover_capacity(exchange: &mut Exchange) -> errors::Result<bool> 
         Some(prompt_removed(exchange)?),
     )?;
     let (compact, metrics) = tuple_pair(&result);
-    let (Some(compact), Some(metrics)) = (compact, metrics) else {
+    let (Some(compact), Some(metrics), Some(dependencies)) =
+        (compact, metrics, tuple_dependencies(&result))
+    else {
         exchange_log(
             exchange,
             "input_capacity_recovery_declined",
@@ -286,6 +302,7 @@ pub(super) fn recover_capacity(exchange: &mut Exchange) -> errors::Result<bool> 
     };
     exchange.used_capacity_recovery = true;
     exchange.attempt_body = compact;
+    exchange.input_dependencies = dependencies;
     telemetry::record_counter("input_capacity_recovery_attempts", 1);
     exchange_log(
         exchange,

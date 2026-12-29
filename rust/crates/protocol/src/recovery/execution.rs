@@ -179,8 +179,8 @@ fn none() -> errors::Result<Value> {
     Ok(none_tuple())
 }
 
-fn recovery_tuple(body: &[u8], metrics: Map<String, Value>) -> Value {
-    json!({"$tuple": [json::bytes_value(body), Value::Object(metrics)]})
+fn recovery_tuple(body: &[u8], metrics: Map<String, Value>, dependencies: &Value) -> Value {
+    json!({"$tuple": [json::bytes_value(body), Value::Object(metrics), dependencies]})
 }
 
 /// `retry_disposition`: classify an upstream failure for bounded request-local recovery.
@@ -355,7 +355,7 @@ pub fn compact_request(
         ]);
         if compact.len() as i64 <= bounded_budget {
             deps.retain(&indices);
-            return Ok(recovery_tuple(&compact, metrics));
+            return Ok(recovery_tuple(&compact, metrics, &deps.to_value()));
         }
         if (compact.len() as i64) < raw.len() as i64
             && smallest
@@ -368,7 +368,7 @@ pub fn compact_request(
     if let Some((compact, mut metrics, indices)) = smallest {
         metrics.insert("budget_met".to_string(), Value::Bool(false));
         deps.retain(&indices);
-        return Ok(recovery_tuple(&compact, metrics));
+        return Ok(recovery_tuple(&compact, metrics, &deps.to_value()));
     }
     none()
 }
@@ -379,13 +379,8 @@ pub fn build_recovery(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> errors::Result<(Option<Vec<u8>>, Option<RecoveryMetrics>)> {
-    Ok(
-        match try_build(raw, budget, input_dependencies, prompt_cache_key_removed)? {
-            Some((recovery, metrics)) => (Some(recovery), Some(metrics)),
-            None => (None, None),
-        },
-    )
+) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics, Value)>> {
+    try_build(raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
 fn try_build(
@@ -393,7 +388,7 @@ fn try_build(
     budget: i64,
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
-) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics)>> {
+) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics, Value)>> {
     if budget <= 0 {
         return Ok(None);
     }
@@ -427,10 +422,16 @@ fn try_build(
     if !deps.allows(&retained_set)? {
         return Ok(None);
     }
-    let dialogue: Vec<Value> = retained
-        .iter()
-        .map(|&index| input_items[index as usize].clone())
-        .collect();
+    let mut dialogue: Vec<Value> = Vec::with_capacity(retained.len());
+    for &index in &retained {
+        let Some(item) = input_items.get(index as usize) else {
+            return Err(errors::labelled(
+                errors::INDEX_OUT_OF_RANGE,
+                "index out of range",
+            ));
+        };
+        dialogue.push(item.clone());
+    }
     if dialogue.len() >= input_items.len() {
         return Ok(None);
     }
@@ -446,6 +447,7 @@ fn try_build(
         return Ok(None);
     }
     deps.retain(&retained);
+    let dependencies = deps.to_value();
     let mut retained_messages: i64 = 0;
     for item in &dialogue {
         let Some(entries) = entries_of(item) else {
@@ -462,7 +464,7 @@ fn try_build(
         dropped_input_items: original_items.len() as i64 - dialogue.len() as i64,
         prompt_cache_key_removed: removed_cache_key,
     };
-    Ok(Some((recovery, metrics)))
+    Ok(Some((recovery, metrics, dependencies)))
 }
 
 /// `recover_dialogue`: apply the shared current-turn recovery within the failure budget.
@@ -475,13 +477,13 @@ pub fn recover_dialogue(
     let Some(bounded_budget) = budget_of(raw, budget) else {
         return none();
     };
-    let (recovery, metrics) = build_recovery(
+    let Some((recovery, metrics, dependencies)) = build_recovery(
         raw,
         bounded_budget,
         input_dependencies,
         prompt_cache_key_removed,
-    )?;
-    let (Some(recovery), Some(metrics)) = (recovery, metrics) else {
+    )?
+    else {
         return none();
     };
     let out = map_of(vec![
@@ -495,5 +497,5 @@ pub fn recover_dialogue(
             Value::Bool(metrics.prompt_cache_key_removed),
         ),
     ]);
-    Ok(recovery_tuple(&recovery, out))
+    Ok(recovery_tuple(&recovery, out, &dependencies))
 }
