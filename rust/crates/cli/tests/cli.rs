@@ -4,27 +4,36 @@ use openai_responses_proxy_rust_cli::PUBLIC_COMMANDS;
 
 const VERSION: &str = include_str!("../../../../VERSION");
 
+struct TempRoot(std::path::PathBuf);
+
+impl Drop for TempRoot {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 fn binary(arguments: &[&str]) -> std::process::Output {
-    let root = std::env::temp_dir().join(format!(
+    let root = TempRoot(std::env::temp_dir().join(format!(
         "orpr-cli-surface-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos()
-    ));
-    std::fs::create_dir_all(&root).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy-rust"))
+    )));
+    std::fs::create_dir_all(&root.0).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_openai-responses-proxy-rust"))
         .args(arguments)
         .env_clear()
-        .env("HOME", &root)
+        .env("HOME", &root.0)
         .env("PATH", "/usr/bin:/bin")
-        .env("OPENAI_RESPONSES_PROXY_RUST_HOME", root.join("install"))
-        .env("OPENAI_RESPONSES_PROXY_RUST_STATE_HOME", root.join("state"))
+        .env("OPENAI_RESPONSES_PROXY_RUST_HOME", root.0.join("install"))
+        .env(
+            "OPENAI_RESPONSES_PROXY_RUST_STATE_HOME",
+            root.0.join("state"),
+        )
         .output()
-        .expect("binary runs");
-    let _ = std::fs::remove_dir_all(&root);
-    output
+        .expect("binary runs")
 }
 
 #[test]
