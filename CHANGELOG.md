@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-30
+
+### Fixed
+
+- Protocol compaction and dialogue recovery now return the remapped `input_dependencies`, and the relay stores them after response-failed compaction, response-failed dialogue, capacity and provider-bound recovery, so a second recovery stage evaluates dependencies against the current body and a stale required index returns `INDEX_OUT_OF_RANGE` instead of panicking.
+
+### Changed
+
+- Removed the unreachable `XDG_BIN_HOME` command-path branch and its helpers; the installed command link remains `~/.local/bin/openai-responses-proxy-rust`.
+
 ## [0.3.2] - 2026-12-29
 
 ### Fixed
