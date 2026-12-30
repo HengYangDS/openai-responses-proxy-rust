@@ -1,11 +1,11 @@
-use std::io::BufReader;
+use std::io::{BufReader, Read, Write};
 use std::net::TcpStream;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::server::{self, DRAIN_TIMEOUT_SECONDS, MAX_CONNECTIONS};
+use super::server::{self, MAX_CONNECTIONS};
 use super::transport::{LineRead, read_line_bounded};
 use super::{control, digest, identity, inventory};
 
@@ -214,23 +214,45 @@ fn connection_slots_are_bounded_and_released_on_drop() {
 }
 
 #[test]
-fn server_close_wakes_accept_and_waits_for_active_connections() {
+fn server_close_wakes_accept_and_drains_active_slots() {
     let server = test_server();
-    let address = server.local_addr().unwrap();
+    let slot = server.acquire_slot().unwrap();
     let serving = Arc::clone(&server);
     let thread = std::thread::spawn(move || serving.serve_forever());
-    let client = TcpStream::connect(address).unwrap();
-    let wait_started = std::time::Instant::now();
-    while server.active_connections() == 0 && wait_started.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(server.active_connections(), 1);
     server.server_close();
     std::thread::sleep(Duration::from_millis(100));
     assert!(!thread.is_finished());
-    drop(client);
-    let join_started = std::time::Instant::now();
+    let release = Instant::now();
+    drop(slot);
     thread.join().unwrap();
-    assert!(join_started.elapsed() < Duration::from_secs(DRAIN_TIMEOUT_SECONDS as u64));
+    assert!(release.elapsed() < Duration::from_secs(2));
     assert_eq!(server.active_connections(), 0);
+}
+
+#[test]
+fn connections_beyond_the_limit_receive_503() {
+    let server = test_server();
+    let slots: Vec<_> = (0..MAX_CONNECTIONS)
+        .filter_map(|_| server.acquire_slot())
+        .collect();
+    let address = server.local_addr().unwrap();
+    let serving = Arc::clone(&server);
+    let thread = std::thread::spawn(move || serving.serve_forever());
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(
+        response.starts_with("HTTP/1.1 503 Service Unavailable\r\n"),
+        "{response}"
+    );
+    assert!(response.contains("Connection: close\r\n"));
+    drop(slots);
+    server.server_close();
+    thread.join().unwrap();
 }

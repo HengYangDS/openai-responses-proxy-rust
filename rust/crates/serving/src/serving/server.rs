@@ -1,7 +1,7 @@
 //! Loopback HTTP server and route dispatch.
 
-use std::io::{BufReader, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
+use std::io::{BufReader, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -110,6 +110,7 @@ impl ResilientProxyServer {
 
     pub fn server_close(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        // The wake-up connect assumes a loopback or unspecified bind address.
         if let Ok(address) = self.listener.local_addr() {
             let target = match address.ip() {
                 IpAddr::V4(ip) if ip.is_unspecified() => {
@@ -196,6 +197,14 @@ fn reject_connection(mut stream: TcpStream) {
         b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
     );
     let _ = stream.flush();
+    let _ = stream.shutdown(Shutdown::Write);
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+    let mut sink = [0u8; 512];
+    while let Ok(read) = stream.read(&mut sink) {
+        if read == 0 {
+            break;
+        }
+    }
 }
 
 #[derive(Debug)]
