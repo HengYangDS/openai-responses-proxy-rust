@@ -2,7 +2,7 @@
 
 ## Why
 
-The archive-head Proof of `harden-observability-cli-contract` failed once because the two `admission` unit tests share the process-global response counter and ran concurrently: `response_guard_releases_on_drop` observed 1 instead of 2.
+The archive-head Proof of `harden-observability-cli-contract` failed once because the two `admission` unit tests share the process-global response counter and ran concurrently: `response_guard_releases_on_drop` observed 1 instead of 2 (proof log `build/evidence/harden-observability-cli-contract/proof-archive.log.out`).
 
 ## What Changes
 

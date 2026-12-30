@@ -22,4 +22,4 @@ Add `static TEST_LOCK: Mutex<()>` in the test module and lock it in both test bo
 
 ## Risks / Trade-offs
 
-- None: the lock is test-only and the tests run in milliseconds.
+- The lock only serialises the two current tests; a future test that calls `admit_response` must also take `TEST_LOCK`.
