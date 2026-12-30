@@ -20,7 +20,7 @@ The release task builds the host platform with `cargo build --release --locked` 
 
 ## Decisions
 
-**Toolchain.** Rust `1.100.1` joins the mise `[tools]` table; the lockfile pins the version for `linux-x64` and `macos-arm64` without an artifact checksum (rustup verifies its own manifest), so `mise install --locked` supplies the compiler that CI, the host build and the Linux container use. A root `rust-toolchain.toml` is refused by the ETHOS root-file paradigm (`repository_paradigm_root_catalog`). `rust-version = "1.100"` stays the MSRV floor.
+**Toolchain.** Rust `1.100.1` joins the mise `[tools]` table with `components = ["rustfmt", "clippy"]`; the lockfile pins the version and components for `linux-x64` and `macos-arm64` without an artifact checksum (rustup verifies its own manifest), so `mise install --locked` supplies the compiler and its check components to CI, the host build and the Linux container. Verified locally: after removing `rustfmt`, `mise install --locked` reinstalled it. A root `rust-toolchain.toml` is refused by the ETHOS root-file paradigm (`repository_paradigm_root_catalog`). `rust-version = "1.100"` stays the MSRV floor.
 
 **Profile and metadata.** `[profile.release]` uses thin LTO, one codegen unit and symbol stripping. Workspace package metadata carries description, repository and `publish = false`; every crate inherits them.
 
