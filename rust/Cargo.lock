@@ -448,6 +448,7 @@ dependencies = [
 name = "openai-responses-proxy-rust-lifecycle"
 version = "0.3.4"
 dependencies = [
+ "openai-responses-proxy-rust-protocol",
  "openai-responses-proxy-rust-runtime",
  "openai-responses-proxy-rust-serving",
  "serde_json",
@@ -492,6 +493,7 @@ dependencies = [
 name = "openai-responses-proxy-rust-serving"
 version = "0.3.4"
 dependencies = [
+ "openai-responses-proxy-rust-protocol",
  "openai-responses-proxy-rust-relay",
  "openai-responses-proxy-rust-runtime",
  "serde_json",

@@ -1,6 +1,6 @@
 //! Upstream header and casefold helpers.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
 use openai_responses_proxy_rust_runtime::identity;
@@ -8,11 +8,11 @@ use openai_responses_proxy_rust_runtime::identity;
 use super::encoded;
 
 /// The default upstream User-Agent: product slug and version.
-pub fn user_agent() -> String {
+pub(crate) fn user_agent() -> String {
     format!("{}/{}", identity::PRODUCT_SLUG, identity::VERSION)
 }
 
-pub fn header_value(headers: &Value, name: &str, default: &str) -> errors::Result<Value> {
+pub(crate) fn header_value(headers: &Value, name: &str, default: &str) -> errors::Result<Value> {
     let normalized = casefold(name);
     for (key, value) in encoded::dict_items(headers)? {
         let key_text =

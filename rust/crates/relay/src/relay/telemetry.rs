@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
-use crate::protocol::protocol::encode::encode_value;
-use crate::protocol::protocol::json::{decode_json_bytes, parse_json};
+use openai_responses_proxy_rust_protocol::protocol::encode::encode_value;
+use openai_responses_proxy_rust_protocol::protocol::json::{decode_json_bytes, parse_json};
 use serde_json::{Map, Value, json};
 
 use super::clock;
 use super::encoded;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
 const COUNTER_NAMES: [&str; 29] = [
     "responses_received",
@@ -72,21 +72,21 @@ fn metrics() -> MutexGuard<'static, Option<Metrics>> {
     guard
 }
 
-pub fn record_counter(name: &str, amount: i64) {
+pub(crate) fn record_counter(name: &str, amount: i64) {
     let mut guard = metrics();
     if let Some(metrics) = guard.as_mut() {
         *metrics.counters.entry(name.to_string()).or_insert(0) += amount.max(0);
     }
 }
 
-pub fn record_upstream_classification(name: &str) {
+pub(crate) fn record_upstream_classification(name: &str) {
     let mut guard = metrics();
     if let Some(metrics) = guard.as_mut() {
         *metrics.upstream.entry(name.to_string()).or_insert(0) += 1;
     }
 }
 
-pub fn record_failure(classification: &str) {
+pub(crate) fn record_failure(classification: &str) {
     let mut guard = metrics();
     if let Some(metrics) = guard.as_mut() {
         metrics.last_failure = Some((classification.to_string(), clock::wall_seconds() as i64));
@@ -94,13 +94,13 @@ pub fn record_failure(classification: &str) {
 }
 
 #[derive(Default)]
-pub struct SanitizationMetrics {
+pub(crate) struct SanitizationMetrics {
     pub reasoning_items: i64,
     pub encrypted_blocks: i64,
     pub local_image_items: i64,
 }
 
-pub fn record_sanitization(metrics: &SanitizationMetrics) {
+pub(crate) fn record_sanitization(metrics: &SanitizationMetrics) {
     record_counter(
         "encrypted_replayed_reasoning_items_stripped",
         metrics.reasoning_items,
@@ -118,7 +118,7 @@ fn json_loads(payload: &[u8]) -> Option<Value> {
     Some(encode_value(&value))
 }
 
-pub fn classify_upstream_failure(
+pub(crate) fn classify_upstream_failure(
     status_code: i64,
     payload: &[u8],
     disposition: &str,
@@ -182,7 +182,7 @@ fn map_into_value(map: BTreeMap<String, i64>) -> Value {
     Value::Object(out)
 }
 
-pub fn status(
+pub(crate) fn status(
     release: &str,
     serving_payload_sha256: Option<&str>,
     release_receipt_sha256: Option<&str>,

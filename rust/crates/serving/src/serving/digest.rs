@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-use openai_responses_proxy_rust_relay::protocol::protocol::encode::float_repr;
+use openai_responses_proxy_rust_protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value::{is_json_object, type_name};
 

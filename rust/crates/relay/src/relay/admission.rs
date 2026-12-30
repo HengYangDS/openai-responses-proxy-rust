@@ -1,6 +1,6 @@
 //! Process-local handler and request-admission counts.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::{Mutex, MutexGuard};
 
@@ -36,13 +36,13 @@ fn state() -> MutexGuard<'static, Admission> {
     }
 }
 
-pub fn next_request_id() -> i64 {
+pub(crate) fn next_request_id() -> i64 {
     let mut state = state();
     state.request_sequence += 1;
     state.request_sequence
 }
 
-pub fn snapshot() -> Value {
+pub(crate) fn snapshot() -> Value {
     let state = state();
     json!({"active_responses": state.active_responses})
 }
@@ -63,7 +63,7 @@ impl Drop for HandlerGuard {
     }
 }
 
-pub fn begin_handler() -> HandlerGuard {
+pub(crate) fn begin_handler() -> HandlerGuard {
     let mut state = state();
     state.active_handlers += 1;
     drop(state);
@@ -72,16 +72,16 @@ pub fn begin_handler() -> HandlerGuard {
 
 /// Counts one admitted response; `release` reports the remaining count and `Drop` releases it.
 #[derive(Debug)]
-pub struct ResponseGuard {
+pub(crate) struct ResponseGuard {
     active: Option<i64>,
 }
 
 impl ResponseGuard {
-    pub fn active(&self) -> i64 {
+    pub(crate) fn active(&self) -> i64 {
         self.active.unwrap_or(0)
     }
 
-    pub fn release(mut self) -> i64 {
+    pub(crate) fn release(mut self) -> i64 {
         self.release_inner()
     }
 
@@ -101,7 +101,7 @@ impl Drop for ResponseGuard {
     }
 }
 
-pub fn admit_response() -> ResponseGuard {
+pub(crate) fn admit_response() -> ResponseGuard {
     let mut state = state();
     state.active_responses += 1;
     let active = state.active_responses;
@@ -120,7 +120,7 @@ fn parse_ipv6(text: &str) -> Option<Ipv6Addr> {
     literal.parse::<Ipv6Addr>().ok()
 }
 
-pub fn is_loopback_client(address: &str) -> bool {
+pub(crate) fn is_loopback_client(address: &str) -> bool {
     if let Ok(v4) = address.parse::<Ipv4Addr>() {
         return v4.is_loopback();
     }
@@ -161,7 +161,7 @@ fn url_hostname(host: &str) -> Option<String> {
     Some(hostname.to_lowercase())
 }
 
-pub fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
+pub(crate) fn is_local_client(address: &str, headers: &Value) -> errors::Result<bool> {
     if !is_loopback_client(address) {
         return Ok(false);
     }
@@ -191,7 +191,7 @@ fn display_scalar(value: &Value) -> String {
     }
 }
 
-pub fn read_bounded_body(
+pub(crate) fn read_bounded_body(
     transport: &dyn super::transport::DownstreamTransport,
     length: i64,
     timeout: f64,

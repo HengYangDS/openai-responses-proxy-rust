@@ -1,6 +1,6 @@
 //! Catalog relay helpers for the Responses relay.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
 use super::addressing;

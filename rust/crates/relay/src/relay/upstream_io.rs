@@ -6,7 +6,7 @@ use super::clock;
 use super::encoded;
 use super::upstream::{READ_TIMEOUT_UNAVAILABLE, RESPONSE_SIZE, exchange_deadline};
 use super::upstream_client;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
 fn set_read_timeout(response: &Value, timeout: f64) -> errors::Result<()> {
     let handle = encoded::get_attr(response, "fp")?;
@@ -59,7 +59,7 @@ fn read1_from(response: &Value, max_bytes: i64) -> errors::Result<Vec<u8>> {
     ))
 }
 
-pub fn read_chunk(
+pub(crate) fn read_chunk(
     response: &Value,
     deadline: f64,
     max_bytes: i64,
@@ -94,7 +94,11 @@ pub fn read_chunk(
     Ok(chunk)
 }
 
-pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> errors::Result<Vec<u8>> {
+pub(crate) fn read_body(
+    response: &Value,
+    deadline: f64,
+    max_bytes: i64,
+) -> errors::Result<Vec<u8>> {
     let mut payload: Vec<u8> = Vec::new();
     loop {
         let remaining = max_bytes as i128 + 1 - payload.len() as i128;
@@ -113,7 +117,7 @@ pub fn read_body(response: &Value, deadline: f64, max_bytes: i64) -> errors::Res
     }
 }
 
-pub fn close_quietly(response: &Value) {
+pub(crate) fn close_quietly(response: &Value) {
     if upstream_client::is_rust_response(response) {
         upstream_client::close(response);
         return;
@@ -123,12 +127,12 @@ pub fn close_quietly(response: &Value) {
 
 /// An opened upstream response whose thread-local entry closes when the lease drops.
 #[derive(Debug)]
-pub struct ResponseLease {
+pub(crate) struct ResponseLease {
     response: Value,
 }
 
 impl ResponseLease {
-    pub fn new(response: Value) -> Self {
+    pub(crate) fn new(response: Value) -> Self {
         Self { response }
     }
 }
@@ -147,11 +151,11 @@ impl Drop for ResponseLease {
     }
 }
 
-pub fn http_error_response(error: &errors::ProductError) -> Option<ResponseLease> {
+pub(crate) fn http_error_response(error: &errors::ProductError) -> Option<ResponseLease> {
     upstream_client::http_error_response(error).map(ResponseLease::new)
 }
 
-pub fn open_request(
+pub(crate) fn open_request(
     url: &str,
     method: &str,
     headers: &Value,

@@ -1,6 +1,6 @@
 //! Rust-native transport boundary for the loopback server handler.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
 pub trait DownstreamTransport: Send + Sync {
     fn send_response(&self, status: i64, response_only: bool) -> errors::Result<()>;

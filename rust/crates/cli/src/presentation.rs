@@ -7,13 +7,13 @@
 use std::io::{self, Write};
 
 /// Writes one complete frame to standard output.
-pub fn stdout(text: &str) {
+pub(crate) fn stdout(text: &str) {
     let mut out = io::stdout().lock();
     let _ = out.write_all(text.as_bytes());
 }
 
 /// Writes one complete frame to standard error.
-pub fn stderr(text: &str) {
+pub(crate) fn stderr(text: &str) {
     let mut err = io::stderr().lock();
     let _ = err.write_all(text.as_bytes());
 }
@@ -23,6 +23,6 @@ fn log_line(line: &str) {
 }
 
 /// Install the unified diagnostic sink for background product modes.
-pub fn install_diagnostics() {
+pub(crate) fn install_diagnostics() {
     openai_responses_proxy_rust_lifecycle::lifecycle::watchdog::configure_diagnostics(log_line);
 }

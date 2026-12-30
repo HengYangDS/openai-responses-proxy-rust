@@ -6,10 +6,10 @@ use super::exchange;
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, operational_log, telemetry, upstream};
-use crate::protocol::protocol;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_runtime::errors;
 
-pub const HOP_BY_HOP: [&str; 12] = [
+pub(crate) const HOP_BY_HOP: [&str; 12] = [
     "connection",
     "proxy-connection",
     "keep-alive",
@@ -24,14 +24,17 @@ pub const HOP_BY_HOP: [&str; 12] = [
     "accept-encoding",
 ];
 const BODILESS_STATUSES: [i64; 2] = [204, 304];
-pub const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
-pub use crate::runtime::errors::DOWNSTREAM_DEADLINE;
+pub(crate) const MAX_RESPONSES_JSON_BYTES: i64 = 8 * 1024 * 1024;
+pub use openai_responses_proxy_rust_runtime::errors::DOWNSTREAM_DEADLINE;
 
-pub fn write_handler(transport: &dyn DownstreamTransport, data: &[u8]) -> errors::Result<()> {
+pub(crate) fn write_handler(
+    transport: &dyn DownstreamTransport,
+    data: &[u8],
+) -> errors::Result<()> {
     transport.write(data)
 }
 
-pub fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
+pub(crate) fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
     let items = encoded::dict_items(headers)?;
     let mut named: Vec<String> = Vec::new();
     for (name, value) in &items {
@@ -58,7 +61,7 @@ pub fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
     Ok(out)
 }
 
-pub fn send_payload(
+pub(crate) fn send_payload(
     transport: &dyn DownstreamTransport,
     status: i64,
     payload: &[u8],
@@ -126,7 +129,7 @@ fn send_relayed_fields(
     Ok(())
 }
 
-pub fn send_unreadable_error_body(
+pub(crate) fn send_unreadable_error_body(
     exchange: &Exchange,
     transport: &dyn DownstreamTransport,
     request_id: i64,
@@ -154,7 +157,7 @@ pub fn send_unreadable_error_body(
     Ok(())
 }
 
-pub fn relay_error(
+pub(crate) fn relay_error(
     transport: &dyn DownstreamTransport,
     deadline: f64,
     status: i64,
@@ -169,7 +172,7 @@ pub fn relay_error(
     })
 }
 
-pub fn send_stream_headers(
+pub(crate) fn send_stream_headers(
     transport: &dyn DownstreamTransport,
     response: &Value,
 ) -> errors::Result<()> {
@@ -181,7 +184,7 @@ pub fn send_stream_headers(
     transport.end_headers()
 }
 
-pub fn client_closed(
+pub(crate) fn client_closed(
     exchange: &Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
@@ -189,7 +192,7 @@ pub fn client_closed(
     exchange::exchange_log(exchange, "downstream_client_closed", "")
 }
 
-pub fn deadline_exceeded(
+pub(crate) fn deadline_exceeded(
     exchange: &Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
@@ -206,7 +209,7 @@ pub fn deadline_exceeded(
     exchange::exchange_log(exchange, "upstream_deadline_exceeded", "")
 }
 
-pub fn outcome_unknown(
+pub(crate) fn outcome_unknown(
     exchange: &Exchange,
     transport: &dyn DownstreamTransport,
     attempts: i64,
@@ -272,7 +275,7 @@ fn is_invalid_json_error(error: &errors::ProductError) -> bool {
     error.is_class(errors::INVALID_VALUE) || error.is_class(errors::INVALID_TYPE)
 }
 
-pub fn relay_responses_json(
+pub(crate) fn relay_responses_json(
     exchange: &Exchange,
     response: &Value,
     transport: &dyn DownstreamTransport,
@@ -348,7 +351,7 @@ fn arm_write_timeout(
 }
 
 /// Run one downstream write bounded by the remaining exchange deadline.
-pub fn with_write_deadline<T>(
+pub(crate) fn with_write_deadline<T>(
     transport: &dyn DownstreamTransport,
     deadline: f64,
     write: impl FnOnce() -> errors::Result<T>,
@@ -380,7 +383,7 @@ pub fn with_write_deadline<T>(
     }
 }
 
-pub fn send_catalog_failure(
+pub(crate) fn send_catalog_failure(
     transport: &dyn DownstreamTransport,
     status: i64,
     code: &str,
@@ -415,7 +418,7 @@ pub fn send_catalog_failure(
 
 type FailureLogger<'a> = &'a mut dyn FnMut(&str) -> errors::Result<()>;
 
-pub fn relay_readonly_body(
+pub(crate) fn relay_readonly_body(
     transport: &dyn DownstreamTransport,
     response: &Value,
     deadline: f64,

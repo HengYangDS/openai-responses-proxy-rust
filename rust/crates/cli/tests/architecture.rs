@@ -6,8 +6,8 @@ const ALLOWED_INTERNAL_DEPENDENCIES: [(&str, &[&str]); 6] = [
     ("runtime", &[]),
     ("protocol", &["runtime"]),
     ("relay", &["runtime", "protocol"]),
-    ("serving", &["runtime", "relay"]),
-    ("lifecycle", &["runtime", "serving"]),
+    ("serving", &["runtime", "protocol", "relay"]),
+    ("lifecycle", &["runtime", "protocol", "serving"]),
     ("cli", &["runtime", "lifecycle", "serving"]),
 ];
 

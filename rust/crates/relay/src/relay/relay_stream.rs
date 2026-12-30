@@ -13,8 +13,8 @@ use super::exchange_state::Exchange;
 use super::sse::{self, StreamResult};
 use super::transport::DownstreamTransport;
 use super::{clock, encoded, operational_log, telemetry, upstream};
-use crate::protocol::protocol;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_runtime::errors;
 
 struct RelayOutcome {
     pre_content_exhausted: bool,
@@ -461,7 +461,7 @@ fn guarded(
 }
 
 /// Relay one Responses SSE stream with bounded recovery.
-pub fn relay_sse(
+pub(crate) fn relay_sse(
     exchange: &mut Exchange,
     response: &Value,
     transport: &dyn DownstreamTransport,

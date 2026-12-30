@@ -4,21 +4,21 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::replay::values::{as_dict, as_list, str_equals};
 use openai_responses_proxy_rust_runtime::errors;
-pub use openai_responses_proxy_rust_runtime::json_value::type_name;
+pub(crate) use openai_responses_proxy_rust_runtime::json_value::type_name;
 use serde_json::Value;
 
 #[derive(Default)]
-pub struct InputDependencies {
+pub(crate) struct InputDependencies {
     pub edges: Vec<(i64, i64)>,
     pub required: BTreeSet<i64>,
 }
 
-pub enum Deps {
+pub(crate) enum Deps {
     Valid(InputDependencies),
     Invalid(String),
 }
 
-pub fn attr_error(type_name: &str, attr: &str) -> errors::ProductError {
+pub(crate) fn attr_error(type_name: &str, attr: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!("value of type '{type_name}' has no attribute '{attr}'"),
@@ -27,7 +27,7 @@ pub fn attr_error(type_name: &str, attr: &str) -> errors::ProductError {
 
 impl Deps {
     /// The encoded form of the dependencies instance.
-    pub fn to_value(&self) -> Value {
+    pub(crate) fn to_value(&self) -> Value {
         let Deps::Valid(d) = self else {
             return Value::Null;
         };
@@ -45,14 +45,14 @@ impl Deps {
             }
         })
     }
-    pub fn required(&self) -> errors::Result<&BTreeSet<i64>> {
+    pub(crate) fn required(&self) -> errors::Result<&BTreeSet<i64>> {
         match self {
             Deps::Valid(d) => Ok(&d.required),
             Deps::Invalid(name) => Err(attr_error(name, "required")),
         }
     }
 
-    pub fn allows(&self, retained: &BTreeSet<i64>) -> errors::Result<bool> {
+    pub(crate) fn allows(&self, retained: &BTreeSet<i64>) -> errors::Result<bool> {
         match self {
             Deps::Valid(d) => Ok(d.required.is_subset(retained)
                 && d.edges.iter().all(|(dependent, call)| {
@@ -63,7 +63,7 @@ impl Deps {
     }
 
     /// `InputDependencies.retain`: advance provenance after an accepted recovery.
-    pub fn retain(&mut self, indices: &[i64]) {
+    pub(crate) fn retain(&mut self, indices: &[i64]) {
         let Deps::Valid(d) = self else {
             return;
         };
@@ -90,14 +90,14 @@ impl Deps {
 }
 
 /// Resolve the caller's dependencies, falling back to the projection's own.
-pub fn resolve(input_dependencies: Option<Value>, portable: &Value) -> Deps {
+pub(crate) fn resolve(input_dependencies: Option<Value>, portable: &Value) -> Deps {
     match input_dependencies {
         Some(value) => parse(&value),
         None => parse(portable),
     }
 }
 
-pub fn parse(value: &Value) -> Deps {
+pub(crate) fn parse(value: &Value) -> Deps {
     let Value::Object(o) = value else {
         return Deps::Invalid(type_name(value));
     };
@@ -161,6 +161,6 @@ fn int_value(value: &Value) -> Option<i64> {
 }
 
 /// `value` is an encoded string equal to `text`.
-pub fn str_is(value: Option<&Value>, text: &str) -> bool {
+pub(crate) fn str_is(value: Option<&Value>, text: &str) -> bool {
     value.is_some_and(|v| str_equals(v, text))
 }

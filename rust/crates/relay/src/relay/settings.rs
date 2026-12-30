@@ -7,8 +7,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use openai_responses_proxy_rust_runtime::config::{self, Settings};
 
 /// Relay policy that is not part of the runtime configuration.
-pub const LARGE_REQUEST_BYTES: usize = 400_000;
-pub const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
+pub(crate) const LARGE_REQUEST_BYTES: usize = 400_000;
+pub(crate) const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
 
 struct RelaySettings {
     settings: Arc<Settings>,
@@ -23,7 +23,7 @@ fn defaults() -> Arc<Settings> {
 
 /// Apply the runtime configuration; an invalid source keeps the previous settings.
 /// Only an absolute `PROXY_LOG` entry enables the operational log file.
-pub fn configure(source: HashMap<String, String>) {
+pub(crate) fn configure(source: HashMap<String, String>) {
     let proxy_log = source
         .get(&config::proxy_log_env())
         .filter(|value| value.starts_with('/'))
@@ -46,54 +46,54 @@ fn current() -> Arc<Settings> {
         .unwrap_or_else(defaults)
 }
 
-pub fn upstream_timeout() -> f64 {
+pub(crate) fn upstream_timeout() -> f64 {
     current().upstream_timeout
 }
 
-pub fn upstream_read_timeout() -> f64 {
+pub(crate) fn upstream_read_timeout() -> f64 {
     current().upstream_read_timeout
 }
 
-pub fn request_body_max_bytes() -> i64 {
+pub(crate) fn request_body_max_bytes() -> i64 {
     current().request_body_max_bytes
 }
 
-pub fn request_body_timeout() -> f64 {
+pub(crate) fn request_body_timeout() -> f64 {
     current().request_body_timeout
 }
 
-pub fn sse_buffer_max_bytes() -> i64 {
+pub(crate) fn sse_buffer_max_bytes() -> i64 {
     current().sse_buffer_max_bytes
 }
 
-pub fn catalog_timeout() -> f64 {
+pub(crate) fn catalog_timeout() -> f64 {
     current().catalog_timeout
 }
 
-pub fn catalog_max_bytes() -> i64 {
+pub(crate) fn catalog_max_bytes() -> i64 {
     current().catalog_max_bytes
 }
 
-pub fn response_failed_compaction_budget() -> i64 {
+pub(crate) fn response_failed_compaction_budget() -> i64 {
     current().response_failed_compaction_budget
 }
 
-pub fn response_failed_max_stages() -> i64 {
+pub(crate) fn response_failed_max_stages() -> i64 {
     current().response_failed_max_stages
 }
 
-pub fn proxy_log_path() -> Option<PathBuf> {
+pub(crate) fn proxy_log_path() -> Option<PathBuf> {
     SETTINGS
         .lock()
         .ok()
         .and_then(|settings| settings.as_ref().and_then(|relay| relay.proxy_log.clone()))
 }
 
-pub fn proxy_log_max_bytes() -> i64 {
+pub(crate) fn proxy_log_max_bytes() -> i64 {
     current().proxy_log.max_bytes
 }
 
-pub fn proxy_log_backup_count() -> i64 {
+pub(crate) fn proxy_log_backup_count() -> i64 {
     current().proxy_log.backup_count
 }
 

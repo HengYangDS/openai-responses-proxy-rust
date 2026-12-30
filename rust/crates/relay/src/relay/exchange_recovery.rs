@@ -1,15 +1,15 @@
 //! Bounded recovery state transitions of one upstream exchange.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Value, json};
 
 use super::exchange::{bool_text, dict_bool, dict_int, exchange_log, tuple_pair};
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{downstream, encoded, settings, telemetry};
-use crate::protocol::protocol;
-use crate::protocol::recovery::input as input_recovery;
-use crate::protocol::replay::projection as replay_projection;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_protocol::recovery::input as input_recovery;
+use openai_responses_proxy_rust_protocol::replay::projection as replay_projection;
 
 const RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED: &str =
     "response_failed_dialogue_recovery_accepted";
@@ -23,7 +23,7 @@ fn tuple_dependencies(value: &Value) -> Option<Value> {
 }
 
 /// Log the metrics of an accepted recovery.
-pub fn accepted_recovery(exchange: &Exchange) -> errors::Result<()> {
+pub(crate) fn accepted_recovery(exchange: &Exchange) -> errors::Result<()> {
     if exchange.used_capacity_recovery {
         telemetry::record_counter("input_capacity_recovery_accepted", 1);
         exchange_log(exchange, "input_capacity_recovery_accepted", "")?;
@@ -71,7 +71,7 @@ pub fn accepted_recovery(exchange: &Exchange) -> errors::Result<()> {
     Ok(())
 }
 
-pub fn input_variant_accepted(exchange: &Exchange) -> errors::Result<()> {
+pub(crate) fn input_variant_accepted(exchange: &Exchange) -> errors::Result<()> {
     let Some(metrics) = exchange.input_variant_metrics.as_ref() else {
         return Ok(());
     };
@@ -93,7 +93,7 @@ pub fn input_variant_accepted(exchange: &Exchange) -> errors::Result<()> {
     )
 }
 
-pub fn input_variant_exhausted(exchange: &Exchange, detail: &str) -> errors::Result<()> {
+pub(crate) fn input_variant_exhausted(exchange: &Exchange, detail: &str) -> errors::Result<()> {
     telemetry::record_counter("input_variant_dialogue_recovery_exhausted", 1);
     telemetry::record_failure("input_variant_dialogue_recovery_exhausted");
     exchange_log(
@@ -103,7 +103,7 @@ pub fn input_variant_exhausted(exchange: &Exchange, detail: &str) -> errors::Res
     )
 }
 
-pub fn prepare_provider_bound_degradation(exchange: &mut Exchange) -> errors::Result<bool> {
+pub(crate) fn prepare_provider_bound_degradation(exchange: &mut Exchange) -> errors::Result<bool> {
     if exchange.used_provider_bound_degradation {
         return Ok(false);
     }
@@ -127,7 +127,7 @@ pub fn prepare_provider_bound_degradation(exchange: &mut Exchange) -> errors::Re
     Ok(true)
 }
 
-pub fn apply_provider_bound_degradation(exchange: &mut Exchange) -> errors::Result<bool> {
+pub(crate) fn apply_provider_bound_degradation(exchange: &mut Exchange) -> errors::Result<bool> {
     let Some((body, markers, dependencies)) = exchange.provider_bound_body.take() else {
         return Ok(false);
     };
@@ -145,7 +145,7 @@ pub fn apply_provider_bound_degradation(exchange: &mut Exchange) -> errors::Resu
     Ok(true)
 }
 
-pub fn provider_bound_accepted(exchange: &Exchange) -> errors::Result<()> {
+pub(crate) fn provider_bound_accepted(exchange: &Exchange) -> errors::Result<()> {
     if !exchange.used_provider_bound_degradation {
         return Ok(());
     }
@@ -209,7 +209,7 @@ pub(super) fn recover_response_failed(
     }
     let stages = exchange.response_failed_stages;
     if stages < settings::response_failed_max_stages() {
-        let result = crate::protocol::recovery::compact_request(
+        let result = openai_responses_proxy_rust_protocol::recovery::compact_request(
             exchange.attempt_body.clone(),
             settings::response_failed_compaction_budget(),
             dependencies_option(exchange)?,
@@ -251,7 +251,7 @@ pub(super) fn recover_response_failed(
     if exchange.used_response_failed_dialogue {
         return Ok(false);
     }
-    let result = crate::protocol::recovery::recover_dialogue(
+    let result = openai_responses_proxy_rust_protocol::recovery::recover_dialogue(
         exchange.attempt_body.clone(),
         settings::response_failed_compaction_budget(),
         dependencies_option(exchange)?,
@@ -284,7 +284,7 @@ pub(super) fn recover_response_failed(
 }
 
 pub(super) fn recover_capacity(exchange: &mut Exchange) -> errors::Result<bool> {
-    let result = crate::protocol::recovery::compact_request(
+    let result = openai_responses_proxy_rust_protocol::recovery::compact_request(
         exchange.attempt_body.clone(),
         settings::response_failed_compaction_budget(),
         dependencies_option(exchange)?,

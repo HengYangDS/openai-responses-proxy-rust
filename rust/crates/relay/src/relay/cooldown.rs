@@ -1,6 +1,6 @@
 //! Provider-neutral bounded cooldown for repeated upstream failures.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -26,7 +26,12 @@ fn purge_expired_locked(map: &mut HashMap<String, f64>, now: f64) {
     map.retain(|_, expires_at| *expires_at > now);
 }
 
-pub fn remember_failure(key: &str, capacity: usize, cooldown_seconds: i64, now: Option<f64>) {
+pub(crate) fn remember_failure(
+    key: &str,
+    capacity: usize,
+    cooldown_seconds: i64,
+    now: Option<f64>,
+) {
     let moment = now.unwrap_or_else(clock::monotonic);
     let mut map = failures();
     purge_expired_locked(&mut map, moment);
@@ -47,7 +52,7 @@ pub fn remember_failure(key: &str, capacity: usize, cooldown_seconds: i64, now: 
 }
 
 /// Remaining cooldown seconds as a JSON number, or `0` when absent or expired.
-pub fn remaining(key: &str, now: Option<f64>) -> Value {
+pub(crate) fn remaining(key: &str, now: Option<f64>) -> Value {
     let moment = now.unwrap_or_else(clock::monotonic);
     let mut map = failures();
     purge_expired_locked(&mut map, moment);
@@ -57,7 +62,7 @@ pub fn remaining(key: &str, now: Option<f64>) -> Value {
     }
 }
 
-pub fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> errors::Result<i64> {
+pub(crate) fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> errors::Result<i64> {
     let raw_value = encoded::dict_get_opt(headers, "Retry-After")?
         .unwrap_or_else(|| Value::String(String::new()));
     let raw =
@@ -195,10 +200,10 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-pub fn rate_limit_key(origin: &str) -> String {
+pub(crate) fn rate_limit_key(origin: &str) -> String {
     format!("rate-limit:{origin}")
 }
 
-pub fn unavailable_key(origin: &str) -> String {
+pub(crate) fn unavailable_key(origin: &str) -> String {
     format!("unavailable:{origin}")
 }

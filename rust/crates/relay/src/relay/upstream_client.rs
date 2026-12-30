@@ -20,7 +20,7 @@ use super::clock;
 use super::encoded;
 use super::upstream::{INCOMPLETE_RESPONSE, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
 use super::upstream_handlers::user_agent;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
 type UpstreamClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Full<Bytes>>;
 
@@ -214,11 +214,11 @@ fn response_id(response: &Value) -> Option<u64> {
     u64::try_from(encoded::as_int(&value)?).ok()
 }
 
-pub fn is_rust_response(response: &Value) -> bool {
+pub(crate) fn is_rust_response(response: &Value) -> bool {
     response_id(response).is_some()
 }
 
-pub fn http_error_response(error: &errors::ProductError) -> Option<Value> {
+pub(crate) fn http_error_response(error: &errors::ProductError) -> Option<Value> {
     let id = error
         .message_of(errors::UPSTREAM_HTTP)?
         .trim()
@@ -227,7 +227,7 @@ pub fn http_error_response(error: &errors::ProductError) -> Option<Value> {
     VALUES.with(|values| values.borrow().get(&id).cloned())
 }
 
-pub fn open_request(
+pub(crate) fn open_request(
     url: &str,
     method: &str,
     headers: &Value,
@@ -336,7 +336,7 @@ pub fn open_request(
     Ok(value)
 }
 
-pub fn read_chunk(
+pub(crate) fn read_chunk(
     response: &Value,
     deadline: f64,
     max_bytes: i64,
@@ -441,7 +441,7 @@ pub fn read_chunk(
     result
 }
 
-pub fn close(response: &Value) {
+pub(crate) fn close(response: &Value) {
     if let Some(id) = response_id(response) {
         RESPONSES.with(|responses| {
             responses.borrow_mut().remove(&id);

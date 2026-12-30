@@ -26,7 +26,7 @@ fn push(out: &mut Vec<u32>, text: &str) {
     out.extend(text.chars().map(u32::from));
 }
 
-pub fn format_diagnostic(diagnostic: &Value) -> errors::Result<String> {
+pub(crate) fn format_diagnostic(diagnostic: &Value) -> errors::Result<String> {
     let (class_name, attrs) = instance(diagnostic).ok_or_else(|| {
         errors::labelled(
             errors::MISSING_ATTRIBUTE,

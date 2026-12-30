@@ -1,39 +1,41 @@
 //! Encoded values: type names, dicts, attributes and errors.
 
-use crate::protocol::replay::values::string_points;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::replay::values::string_points;
+use openai_responses_proxy_rust_runtime::errors;
 use serde_json::Value;
 
-pub fn is_space(c: char) -> bool {
+pub(crate) fn is_space(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}')
 }
 
-pub fn strip_space(text: &str) -> String {
+pub(crate) fn strip_space(text: &str) -> String {
     text.trim_matches(is_space).to_string()
 }
 
 /// The text of an encoded string value, including the lone-surrogate markers.
-pub fn str_text(value: &Value) -> Option<String> {
+pub(crate) fn str_text(value: &Value) -> Option<String> {
     let points = string_points(value)?;
     points.into_iter().map(char::from_u32).collect()
 }
 
-pub fn is_str(value: &Value) -> bool {
+pub(crate) fn is_str(value: &Value) -> bool {
     string_points(value).is_some()
 }
 
-pub fn str_equals(value: &Value, text: &str) -> bool {
+pub(crate) fn str_equals(value: &Value, text: &str) -> bool {
     string_points(value)
         .is_some_and(|points| points == text.chars().map(u32::from).collect::<Vec<_>>())
 }
 
-pub use crate::runtime::json_value::{instance_name, instance_name_of, type_name};
+pub(crate) use openai_responses_proxy_rust_runtime::json_value::{
+    instance_name, instance_name_of, type_name,
+};
 
-pub fn is_instance(value: &Value) -> bool {
+pub(crate) fn is_instance(value: &Value) -> bool {
     instance_name(value).is_some()
 }
 
-pub fn attr_error(value: &Value, name: &str) -> errors::ProductError {
+pub(crate) fn attr_error(value: &Value, name: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
         &format!(
@@ -45,7 +47,7 @@ pub fn attr_error(value: &Value, name: &str) -> errors::ProductError {
 }
 
 /// Attribute lookup on an encoded value: only encoded instance fields are readable.
-pub fn get_attr(value: &Value, name: &str) -> errors::Result<Value> {
+pub(crate) fn get_attr(value: &Value, name: &str) -> errors::Result<Value> {
     if let Value::Object(map) = value
         && is_instance(value)
         && let Some(Value::Object(attrs)) = map.get("attrs")
@@ -56,7 +58,7 @@ pub fn get_attr(value: &Value, name: &str) -> errors::Result<Value> {
     Err(attr_error(value, name))
 }
 
-pub fn has_attr(value: &Value, name: &str) -> bool {
+pub(crate) fn has_attr(value: &Value, name: &str) -> bool {
     if let Value::Object(map) = value
         && is_instance(value)
         && let Some(Value::Object(attrs)) = map.get("attrs")
@@ -67,7 +69,7 @@ pub fn has_attr(value: &Value, name: &str) -> bool {
 }
 
 /// The entries of a dict-like encoded value, in insertion order.
-pub fn dict_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
+pub(crate) fn dict_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
     let Value::Object(map) = value else {
         return None;
     };
@@ -106,7 +108,7 @@ pub fn dict_entries(value: &Value) -> Option<Vec<(Value, Value)>> {
 }
 
 /// Equality for the scalar keys that dictionary lookups compare.
-pub fn value_eq(left: &Value, right: &Value) -> bool {
+pub(crate) fn value_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(a), Value::Bool(b)) => a == b,
@@ -124,7 +126,7 @@ pub fn value_eq(left: &Value, right: &Value) -> bool {
     }
 }
 
-pub fn dict_get_opt(value: &Value, key: &str) -> errors::Result<Option<Value>> {
+pub(crate) fn dict_get_opt(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     let entries = dict_entries(value).ok_or_else(|| attr_error(value, "get"))?;
     let wanted = Value::String(key.to_string());
     Ok(entries
@@ -134,7 +136,7 @@ pub fn dict_get_opt(value: &Value, key: &str) -> errors::Result<Option<Value>> {
 }
 
 /// Membership of `name` in an encoded container value.
-pub fn contains(value: &Value, name: &str) -> errors::Result<bool> {
+pub(crate) fn contains(value: &Value, name: &str) -> errors::Result<bool> {
     if let Some(entries) = dict_entries(value) {
         let wanted = Value::String(name.to_string());
         return Ok(entries.iter().any(|(k, _)| value_eq(k, &wanted)));
@@ -166,11 +168,11 @@ fn not_iterable(value: &Value) -> errors::ProductError {
     )
 }
 
-pub fn dict_items(value: &Value) -> errors::Result<Vec<(Value, Value)>> {
+pub(crate) fn dict_items(value: &Value) -> errors::Result<Vec<(Value, Value)>> {
     dict_entries(value).ok_or_else(|| attr_error(value, "items"))
 }
 
-pub fn as_int(value: &Value) -> Option<i128> {
+pub(crate) fn as_int(value: &Value) -> Option<i128> {
     match value {
         Value::Number(n) if !n.is_f64() => n.as_i64().map(i128::from),
         Value::Object(map) if map.len() == 1 => map.get("$int")?.as_str()?.parse().ok(),
@@ -178,7 +180,7 @@ pub fn as_int(value: &Value) -> Option<i128> {
     }
 }
 
-pub fn as_float(value: &Value) -> Option<f64> {
+pub(crate) fn as_float(value: &Value) -> Option<f64> {
     match value {
         Value::Number(n) => n.as_f64(),
         Value::Object(map) if map.len() == 1 => {
@@ -200,7 +202,7 @@ pub fn as_float(value: &Value) -> Option<f64> {
     }
 }
 
-pub fn truthy(value: &Value) -> bool {
+pub(crate) fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -233,6 +235,6 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
-pub fn error_json(kind: &str, message: &str, args: Option<Value>) -> errors::ProductError {
+pub(crate) fn error_json(kind: &str, message: &str, args: Option<Value>) -> errors::ProductError {
     errors::ProductError::encoded(kind, message, args)
 }

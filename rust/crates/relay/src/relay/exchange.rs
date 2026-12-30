@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::clock;
 use super::exchange_state::Exchange;
 use super::{encoded, operational_log, settings, upstream};
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
 pub(super) const MAX_ATTEMPTS: i64 = 4;
 const BACKOFFS: [f64; 3] = [0.4, 1.0, 2.0];
@@ -15,7 +15,7 @@ pub(super) const RESPONSE_FAILED_DIALOGUE_SLOTS: i64 = 1;
 pub(super) const INPUT_VARIANT_DIALOGUE_SLOTS: i64 = 1;
 pub(super) const PROVIDER_BOUND_DEGRADATION_SLOTS: i64 = 1;
 
-pub fn bool_text(value: bool) -> &'static str {
+pub(crate) fn bool_text(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
@@ -80,7 +80,7 @@ pub(super) fn backoff(index: i64) -> f64 {
 }
 
 /// Open one upstream attempt within the exchange deadline.
-pub fn exchange_upstream(
+pub(crate) fn exchange_upstream(
     exchange: &Exchange,
     body: Option<&[u8]>,
     deadline: Option<f64>,
@@ -148,7 +148,7 @@ fn validate_request(url: &str, headers: &Value) -> errors::Result<()> {
     Ok(())
 }
 
-pub fn request_scheme_text(base: &str, full: &str) -> errors::Result<String> {
+pub(crate) fn request_scheme_text(base: &str, full: &str) -> errors::Result<String> {
     match base.find(':') {
         Some(colon) if colon > 0 && !base[..colon].contains('/') => {
             Ok(base[..colon].to_lowercase())
@@ -196,7 +196,7 @@ fn unparse_host(url: &str) -> errors::Result<Option<String>> {
 }
 
 /// Single-quoted string representation for the common quoting cases.
-pub fn repr_text(text: &str) -> String {
+pub(crate) fn repr_text(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
@@ -225,7 +225,7 @@ pub fn repr_text(text: &str) -> String {
 }
 
 /// Wait for recovery only when a retry still fits.
-pub fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
+pub(crate) fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
     let deadline = exchange.deadline;
     if clock::monotonic() + delay >= deadline {
         return Err(upstream::exchange_deadline(
@@ -248,7 +248,7 @@ pub fn exchange_pause(exchange: &Exchange, delay: f64) -> errors::Result<()> {
 }
 
 /// Log one exchange event with its request path and upstream origin.
-pub fn exchange_log(exchange: &Exchange, event: &str, detail: &str) -> errors::Result<()> {
+pub(crate) fn exchange_log(exchange: &Exchange, event: &str, detail: &str) -> errors::Result<()> {
     let path_value = encoded::get_attr(&exchange.handler, "path")?;
     let path = match encoded::str_text(&path_value) {
         Some(text) => operational_log::safe_request_path(&text),
@@ -261,15 +261,15 @@ pub fn exchange_log(exchange: &Exchange, event: &str, detail: &str) -> errors::R
     Ok(())
 }
 
-pub use super::exchange_recovery::{
+pub(crate) use super::exchange_recovery::{
     apply_provider_bound_degradation, input_variant_accepted, input_variant_exhausted,
     prepare_provider_bound_degradation, provider_bound_accepted,
 };
 use super::exchange_retry::is_http_error;
-pub use super::exchange_retry::{is_exchange_deadline, open_upstream};
+pub(crate) use super::exchange_retry::{is_exchange_deadline, open_upstream};
 
 /// `open_readonly`: acquire success or HTTP-error headers once within the catalog deadline.
-pub fn open_readonly(
+pub(crate) fn open_readonly(
     url: &str,
     method: &str,
     headers: &Value,

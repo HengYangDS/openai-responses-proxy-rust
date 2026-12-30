@@ -12,9 +12,9 @@ use super::operational_log::{self, Throttle};
 use super::responses_exchange::relay_catalog;
 use super::transport::DownstreamTransport;
 use super::{admission, cooldown, encoded, settings, telemetry, upstream};
-use crate::protocol::protocol;
-use crate::protocol::replay::projection as replay_request;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_protocol::replay::projection as replay_request;
+use openai_responses_proxy_rust_runtime::errors;
 
 fn refusal_throttle() -> &'static Throttle {
     static THROTTLE: OnceLock<Throttle> = OnceLock::new();
@@ -208,7 +208,7 @@ fn read_responses_body(
 }
 
 /// Relay one data request from a native local client.
-pub fn relay(
+pub(crate) fn relay(
     handler: &mut Value,
     transport: &dyn DownstreamTransport,
     method: &str,

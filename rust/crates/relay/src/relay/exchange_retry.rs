@@ -16,10 +16,10 @@ use super::exchange_recovery::{
 use super::exchange_state::Exchange;
 use super::transport::DownstreamTransport;
 use super::{cooldown, downstream, encoded, settings, telemetry, upstream};
-use crate::protocol::protocol;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_runtime::errors;
 
-pub fn is_exchange_deadline(error: &errors::ProductError) -> bool {
+pub(crate) fn is_exchange_deadline(error: &errors::ProductError) -> bool {
     error.is_class(upstream::EXCHANGE_DEADLINE)
 }
 
@@ -71,9 +71,15 @@ fn http_error(
         }
     };
     upstream::close_quietly(error);
-    let disposition = crate::protocol::recovery::retry_disposition(status_code, payload.clone());
+    let disposition = openai_responses_proxy_rust_protocol::recovery::retry_disposition(
+        status_code,
+        payload.clone(),
+    );
     let rate_limited = status_code == 429;
-    let exact = crate::protocol::recovery::is_exact_validation_error(status_code, payload.clone());
+    let exact = openai_responses_proxy_rust_protocol::recovery::is_exact_validation_error(
+        status_code,
+        payload.clone(),
+    );
     let classification =
         telemetry::classify_upstream_failure(status_code, &payload, &disposition, exact);
     telemetry::record_upstream_classification(&classification);
@@ -323,7 +329,7 @@ fn transport_exhausted(
 }
 
 /// Open an upstream response or emit the bounded terminal error.
-pub fn open_upstream(
+pub(crate) fn open_upstream(
     exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<Option<upstream::ResponseLease>> {

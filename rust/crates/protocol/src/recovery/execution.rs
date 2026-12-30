@@ -21,12 +21,12 @@ mod dict;
 const PROVIDER_BINDINGS: [&str; 3] = ["previous_response_id", "conversation", "prompt_cache_key"];
 const ENCRYPTED_INCLUDE: &str = "reasoning.encrypted_content";
 
-pub struct Sanitized {
+pub(crate) struct Sanitized {
     pub body: Option<Vec<u8>>,
     pub input_dependencies: Value,
 }
 
-pub struct RecoveryMetrics {
+pub(crate) struct RecoveryMetrics {
     pub original_bytes: i64,
     pub recovery_bytes: i64,
     pub retained_messages: i64,
@@ -53,7 +53,7 @@ fn ok(body: Vec<u8>, input_dependencies: Value) -> Sanitized {
 }
 
 /// Sanitize a request body into a portable envelope, returning the body and input dependencies.
-pub fn sanitize(raw: &[u8]) -> Sanitized {
+pub(crate) fn sanitize(raw: &[u8]) -> Sanitized {
     let Some(payload_value) = json::loads_finite(raw) else {
         return failed();
     };
@@ -140,7 +140,7 @@ pub fn sanitize(raw: &[u8]) -> Sanitized {
 }
 
 /// `_budget`: bound a positive caller budget by the required compaction ratio.
-pub fn budget_of(raw: &[u8], budget: i64) -> Option<i64> {
+pub(crate) fn budget_of(raw: &[u8], budget: i64) -> Option<i64> {
     if budget <= 0 {
         return None;
     }
@@ -184,7 +184,7 @@ fn recovery_tuple(body: &[u8], metrics: Map<String, Value>, dependencies: &Value
 }
 
 /// `retry_disposition`: classify an upstream failure for bounded request-local recovery.
-pub fn retry_disposition(code: i64, err_body: &[u8]) -> String {
+pub(crate) fn retry_disposition(code: i64, err_body: &[u8]) -> String {
     classify(code, err_body).unwrap_or_default().to_string()
 }
 
@@ -263,7 +263,7 @@ fn capacity_message(points: &[u32]) -> bool {
 }
 
 /// `is_exact_validation_error`.
-pub fn is_exact_validation_error(status_code: i64, error_body: &[u8]) -> bool {
+pub(crate) fn is_exact_validation_error(status_code: i64, error_body: &[u8]) -> bool {
     if status_code != 400 {
         return false;
     }
@@ -287,7 +287,7 @@ pub fn is_exact_validation_error(status_code: i64, error_body: &[u8]) -> bool {
 }
 
 /// `compact_request`: remove old input while retaining current instructions and dependencies.
-pub fn compact_request(
+pub(crate) fn compact_request(
     raw: &[u8],
     budget: i64,
     input_dependencies: Option<Value>,
@@ -374,7 +374,7 @@ pub fn compact_request(
 }
 
 /// `build_recovery`: keep admitted current-turn semantics in one strictly smaller request.
-pub fn build_recovery(
+pub(crate) fn build_recovery(
     raw: &[u8],
     budget: i64,
     input_dependencies: Option<Value>,
@@ -396,7 +396,7 @@ pub fn build_recovery(
 }
 
 /// `recover_dialogue`: apply the shared current-turn recovery within the failure budget.
-pub fn recover_dialogue(
+pub(crate) fn recover_dialogue(
     raw: &[u8],
     budget: i64,
     input_dependencies: Option<Value>,

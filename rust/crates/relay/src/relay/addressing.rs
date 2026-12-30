@@ -3,7 +3,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
+pub(crate) struct Target {
     pub origin: String,
     pub resource: String,
     pub url: String,
@@ -184,7 +184,7 @@ fn urlsplit_for_route(value: &str) -> PathParts {
     }
 }
 
-pub fn resolve(path: &str) -> Option<Target> {
+pub(crate) fn resolve(path: &str) -> Option<Target> {
     let parts = urlsplit_for_route(path);
     if parts.has_scheme || parts.has_netloc || parts.has_fragment {
         return None;

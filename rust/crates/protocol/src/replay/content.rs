@@ -63,7 +63,7 @@ fn text_block_value(typed: &DictRef<'_>, block_type: Option<&Value>) -> errors::
     Ok(text)
 }
 
-pub fn is_empty_text_content(value: &Value) -> bool {
+pub(crate) fn is_empty_text_content(value: &Value) -> bool {
     let Some(items) = as_list(value) else {
         return false;
     };
@@ -86,7 +86,7 @@ pub fn is_empty_text_content(value: &Value) -> bool {
     true
 }
 
-pub fn empty_assistant_placeholder(value: &Value) -> bool {
+pub(crate) fn empty_assistant_placeholder(value: &Value) -> bool {
     let Some(items) = as_list(value) else {
         return false;
     };

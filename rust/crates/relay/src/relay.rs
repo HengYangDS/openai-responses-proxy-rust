@@ -1,6 +1,6 @@
 //! Relay engine: upstream exchange, streaming, recovery, and operational logging.
 
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 mod addressing;
 mod admission;
 mod clock;

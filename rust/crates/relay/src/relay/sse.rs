@@ -7,8 +7,8 @@ use super::encoded;
 use super::settings;
 use super::transport::DownstreamTransport;
 use super::{operational_log, telemetry, upstream};
-use crate::protocol::protocol;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_protocol::protocol;
+use openai_responses_proxy_rust_runtime::errors;
 
 const HELD_TYPES: [&str; 2] = ["response.created", "response.in_progress"];
 const TERMINALS: [&str; 4] = [
@@ -18,7 +18,7 @@ const TERMINALS: [&str; 4] = [
     "error",
 ];
 
-pub struct StreamResult {
+pub(crate) struct StreamResult {
     pub terminal: Option<String>,
     pub events: i64,
     pub wrote_downstream: bool,
@@ -244,7 +244,7 @@ impl StreamState {
     }
 }
 
-pub fn read_one_stream(
+pub(crate) fn read_one_stream(
     transport: &dyn DownstreamTransport,
     response: &Value,
     on_first_write: FirstWrite<'_>,
@@ -390,7 +390,7 @@ pub fn read_one_stream(
     })
 }
 
-pub fn record_stream_failure(
+pub(crate) fn record_stream_failure(
     result: &StreamResult,
     request_id: i64,
     path: &str,
@@ -413,7 +413,7 @@ pub fn record_stream_failure(
     Ok(())
 }
 
-pub fn record_stream_outcome(
+pub(crate) fn record_stream_outcome(
     result: &StreamResult,
     pre_content_exhausted: bool,
     outcome_unknown: bool,

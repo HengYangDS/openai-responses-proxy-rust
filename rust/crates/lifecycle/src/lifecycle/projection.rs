@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
+use openai_responses_proxy_rust_protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::errors;
-use openai_responses_proxy_rust_serving::relay::protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_serving::serving::digest;
 use openai_responses_proxy_rust_serving::serving::inventory;
 

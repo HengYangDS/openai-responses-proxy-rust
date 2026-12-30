@@ -7,22 +7,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::clock;
 use super::settings;
-use crate::runtime::errors;
+use openai_responses_proxy_rust_runtime::errors;
 
-pub struct Throttle {
+pub(crate) struct Throttle {
     seconds: f64,
     state: Mutex<(Option<f64>, i64)>,
 }
 
 impl Throttle {
-    pub fn new(seconds: f64) -> Self {
+    pub(crate) fn new(seconds: f64) -> Self {
         Self {
             seconds,
             state: Mutex::new((None, 0)),
         }
     }
 
-    pub fn admit(&self) -> i64 {
+    pub(crate) fn admit(&self) -> i64 {
         let mut state = match self.state.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
@@ -77,7 +77,7 @@ fn urlsplit_path(value: &str) -> Option<String> {
     Some(rest[..end].to_string())
 }
 
-pub fn safe_request_path(value: &str) -> String {
+pub(crate) fn safe_request_path(value: &str) -> String {
     let Some(path) = urlsplit_path(value) else {
         return "/invalid-path".to_string();
     };
@@ -102,14 +102,14 @@ static LINE_APPEND: AtomicU64 = AtomicU64::new(0);
 
 /// Write one bounded secret-safe operational line to the configured log file.
 /// Writes only when the runtime configuration supplied an explicit `PROXY_LOG` path.
-pub fn log(message: &str) {
+pub(crate) fn log(message: &str) {
     let Some(path) = settings::proxy_log_path() else {
         return;
     };
-    let line = crate::runtime::bounded_log::redact(message, None);
+    let line = openai_responses_proxy_rust_runtime::bounded_log::redact(message, None);
     let payload = format!(
         "{}\n",
-        crate::runtime::bounded_log::operational_line("INFO", &line)
+        openai_responses_proxy_rust_runtime::bounded_log::operational_line("INFO", &line)
     );
     let _ = LINE_APPEND.fetch_add(payload.len() as u64, Ordering::Relaxed);
     let _guard = match LOG_LOCK.lock() {
@@ -122,8 +122,12 @@ pub fn log(message: &str) {
 fn append_line(path: &PathBuf, payload: &str) -> errors::Result<()> {
     let max_bytes = settings::proxy_log_max_bytes();
     let backup_count = settings::proxy_log_backup_count();
-    let _ =
-        crate::runtime::bounded_log::rotate(path, payload.len() as i64, max_bytes, backup_count)?;
+    let _ = openai_responses_proxy_rust_runtime::bounded_log::rotate(
+        path,
+        payload.len() as i64,
+        max_bytes,
+        backup_count,
+    )?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| errors::labelled(errors::IO, &e.to_string()))?;
@@ -140,7 +144,7 @@ fn append_line(path: &PathBuf, payload: &str) -> errors::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::runtime::config;
+    use openai_responses_proxy_rust_runtime::config;
     use std::collections::HashMap;
 
     #[test]
