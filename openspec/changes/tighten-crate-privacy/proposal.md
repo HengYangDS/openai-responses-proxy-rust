@@ -2,7 +2,7 @@
 
 ## Why
 
-Committee P1 API hygiene: the relay, serving, lifecycle and cli crates re-export their dependency crates as `pub use ... as protocol/runtime/relay/serving/lifecycle`, so internal modules refer to dependencies through `crate::` facades and downstream crates reach other crates through a chain of re-exports (for example `serving::relay::protocol::...`). Public visibility also leaks across private modules: rustc reports 167 `unreachable_pub` items that no external consumer can reach.
+Committee P1 API hygiene: the relay, serving, lifecycle and cli crates re-export their dependency crates as `pub use ... as protocol/runtime/relay/serving/lifecycle`, so internal modules refer to dependencies through `crate::` facades and downstream crates reach other crates through a chain of re-exports (for example `serving::relay::protocol::...`). Public visibility also leaks across private modules: rustc reports more than 150 `unreachable_pub` items that no external consumer can reach.
 
 ## What Changes
 
