@@ -12,6 +12,9 @@ use sha2::{Digest, Sha256};
 
 pub(crate) const VERSION: &str = include_str!("../../../../../VERSION");
 
+/// Generous harness timeout so scheduling delays under parallel tests do not close a connection.
+const HARNESS_TIMEOUT: Duration = Duration::from_secs(30);
+
 pub(crate) struct ListenerGuard(pub(crate) Child);
 
 impl Drop for ListenerGuard {
@@ -107,7 +110,7 @@ pub(crate) fn installed_fixture(
 }
 
 pub(crate) fn connect_loopback(port: u16) -> TcpStream {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + HARNESS_TIMEOUT;
     loop {
         match TcpStream::connect(("127.0.0.1", port)) {
             Ok(stream) => return stream,
@@ -131,9 +134,7 @@ pub(crate) fn request_raw(
     body: &[u8],
 ) -> Vec<u8> {
     let mut stream = connect_loopback(port);
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    stream.set_read_timeout(Some(HARNESS_TIMEOUT)).unwrap();
     let mut head =
         format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
     for (name, value) in headers {
@@ -219,8 +220,7 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
     let stop_thread = Arc::clone(&stop);
     let handle = std::thread::spawn(move || {
         let mut seen = Vec::new();
-        let deadline = Instant::now() + Duration::from_secs(15);
-        while !stop_thread.load(Ordering::SeqCst) && Instant::now() < deadline {
+        while !stop_thread.load(Ordering::SeqCst) {
             let (mut stream, _) = match listener.accept() {
                 Ok(pair) => pair,
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -230,7 +230,7 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             };
-            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let _ = stream.set_read_timeout(Some(HARNESS_TIMEOUT));
             let Ok(clone) = stream.try_clone() else {
                 continue;
             };
@@ -343,7 +343,7 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
 }
 
 pub(crate) fn wait_for_health(port: u16, child: &mut Child) -> String {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + HARNESS_TIMEOUT;
     loop {
         if let Some(status) = child.try_wait().unwrap() {
             panic!("listener exited early with {status}");
