@@ -51,7 +51,7 @@ pub(crate) fn write_canonical_config(root: &Path, install_dir: &Path, log_dir: &
         ("port", json!(port)),
         ("proxy_log_backup_count", json!(3)),
         ("proxy_log_max_bytes", json!(4194304)),
-        ("request_body_max_bytes", json!(67108864)),
+        ("request_body_max_bytes", json!(16777216)),
         ("request_body_timeout", json!(30.0)),
         ("response_failed_compaction_budget", json!(524288)),
         ("response_failed_max_stages", json!(3)),

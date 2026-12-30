@@ -25,6 +25,40 @@ pub fn parse_json(chars: &[char]) -> Option<JVal> {
     (parser.i == chars.len()).then_some(value)
 }
 
+/// Largest estimated `Value` size a parsed request may expand to before rejection.
+pub const MAX_EXPANDED_REQUEST_BYTES: usize = 64 * 1024 * 1024;
+
+fn string_payload_bytes(points: &[u32]) -> usize {
+    let surrogate = points.iter().any(|&p| (0xD800..=0xDFFF).contains(&p));
+    if surrogate {
+        // Lone or paired surrogates encode into an array of numeric `Value`s.
+        points.len().saturating_mul(size_of::<serde_json::Value>())
+    } else {
+        points
+            .iter()
+            .map(|&p| char::from_u32(p).map_or(1, char::len_utf8))
+            .fold(0usize, usize::saturating_add)
+    }
+}
+
+/// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree.
+pub fn estimated_value_bytes(value: &JVal) -> usize {
+    const NODE_BYTES: usize = size_of::<serde_json::Value>();
+    match value {
+        JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,
+        JVal::Str(points) => NODE_BYTES.saturating_add(string_payload_bytes(points)),
+        JVal::Array(items) => items.iter().fold(NODE_BYTES, |total, item| {
+            total.saturating_add(estimated_value_bytes(item))
+        }),
+        JVal::Object(entries) => entries.iter().fold(NODE_BYTES, |total, (key, item)| {
+            total
+                .saturating_add(NODE_BYTES)
+                .saturating_add(string_payload_bytes(key))
+                .saturating_add(estimated_value_bytes(item))
+        }),
+    }
+}
+
 impl Parser<'_> {
     fn peek(&self) -> Option<char> {
         self.chars.get(self.i).copied()

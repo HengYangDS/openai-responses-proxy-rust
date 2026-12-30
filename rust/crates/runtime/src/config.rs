@@ -511,6 +511,7 @@ mod tests {
         let settings = load(&source).unwrap();
         assert_eq!(settings.port, DEFAULT_PORT);
         assert_eq!(settings.proxy_log.max_bytes, DEFAULT_PROXY_LOG_MAX_BYTES);
+        assert_eq!(settings.request_body_max_bytes, 16 * 1024 * 1024);
 
         let mut invalid = HashMap::new();
         invalid.insert(proxy_port_env(), "70000".to_string());

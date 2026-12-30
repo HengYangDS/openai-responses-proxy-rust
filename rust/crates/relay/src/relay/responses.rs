@@ -314,19 +314,32 @@ pub fn relay(
             .reason
             .clone()
             .unwrap_or_else(|| "unknown".to_string());
-        telemetry::record_counter("provider_portable_projection_rejected", 1);
-        telemetry::record_failure("provider_portable_projection_rejected");
+        let (status, code, message) = if reason == "request_expansion_limit" {
+            (
+                413,
+                "request_expansion_rejected",
+                "Responses request JSON expands beyond the accepted size limit",
+            )
+        } else {
+            (
+                400,
+                "provider_portable_projection_rejected",
+                "Responses replay contains an unproved provider-portable structure",
+            )
+        };
+        telemetry::record_counter(code, 1);
+        telemetry::record_failure(code);
         let payload = protocol::error_payload(
-            "Responses replay contains an unproved provider-portable structure".to_string(),
+            message.to_string(),
             "invalid_request_error".to_string(),
-            "provider_portable_projection_rejected".to_string(),
+            code.to_string(),
             Some(reason.clone()),
             None,
         )?;
-        downstream::send_payload(transport, 400, &payload, "application/json", None, false)?;
+        downstream::send_payload(transport, status, &payload, "application/json", None, false)?;
         let logged_path = handler_path(handler)?;
         operational_log::log(&format!(
-            "req={request_id} event=provider_portable_projection_rejected upstream={} reason={reason} path={}",
+            "req={request_id} event={code} upstream={} reason={reason} path={}",
             target.origin,
             operational_log::safe_request_path(&logged_path),
         ));
