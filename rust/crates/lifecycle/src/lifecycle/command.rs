@@ -25,56 +25,11 @@ pub struct Snapshot {
     pub inode: i64,
 }
 
-fn is_true(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => !map.is_empty(),
-    }
-}
-
-fn expand_user(text: &str) -> String {
-    if text == "~" || text.starts_with("~/") {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/".to_string());
-        if text.len() > 1 {
-            format!("{home}/{}", &text[2..])
-        } else {
-            home
-        }
-    } else {
-        text.to_string()
-    }
-}
-
-pub fn path(home: &str, environment: &Value) -> errors::Result<PathBuf> {
-    let configured = match encoded::dict_get(environment, "XDG_BIN_HOME")? {
-        Some(value) if is_true(&value) => match value {
-            Value::String(text) => text,
-            other => {
-                return Err(errors::labelled(
-                    errors::INVALID_TYPE,
-                    &format!(
-                        "expected a string or path-like value, got a value of type '{}'",
-                        encoded::type_name(&other)
-                    ),
-                ));
-            }
-        },
-        _ => String::new(),
-    };
-    let directory = if !configured.is_empty() {
-        let expanded = expand_user(&configured);
-        if !expanded.starts_with('/') {
-            return Err(encoded::install_error("XDG_BIN_HOME must be absolute"));
-        }
-        PathBuf::from(expanded)
-    } else {
-        PathBuf::from(home).join(".local").join("bin")
-    };
-    Ok(directory.join(identity::COMMAND_NAME))
+pub fn path(home: &str) -> PathBuf {
+    PathBuf::from(home)
+        .join(".local")
+        .join("bin")
+        .join(identity::COMMAND_NAME)
 }
 
 pub fn status_without_payload(command_path: &Path) -> errors::Result<Value> {
@@ -481,18 +436,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn path_uses_xdg_bin_home_only_when_absolute() {
+    fn path_uses_the_home_local_bin_directory() {
         assert_eq!(
-            path("/home/alice", &json!({})).unwrap(),
+            path("/home/alice"),
             PathBuf::from("/home/alice/.local/bin/openai-responses-proxy-rust")
         );
         assert_eq!(
-            path("/home/alice", &json!({"XDG_BIN_HOME": "/opt/bin"})).unwrap(),
-            PathBuf::from("/opt/bin/openai-responses-proxy-rust")
-        );
-        assert_eq!(
-            path("/home/alice", &json!({"XDG_BIN_HOME": "relative"})).unwrap_err(),
-            "InstallError: XDG_BIN_HOME must be absolute"
+            path("/home/alice/"),
+            PathBuf::from("/home/alice/.local/bin/openai-responses-proxy-rust")
         );
     }
 

@@ -139,9 +139,7 @@ impl InstallationContext {
         let mut context = Self {
             user_home: home.clone(),
             install_dir: config::data_dir(&environment),
-            command: super::command::path(&home, &serde_json::json!({}))?
-                .to_string_lossy()
-                .into_owned(),
+            command: super::command::path(&home).to_string_lossy().into_owned(),
             log_dir: config::state_dir(&environment),
             port: validate_port(port)?,
             proxy_log_max_bytes: validate_log_retention(
