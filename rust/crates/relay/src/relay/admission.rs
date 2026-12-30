@@ -207,12 +207,15 @@ pub fn read_bounded_body(
 mod tests {
     use super::*;
 
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
     fn active_responses() -> i64 {
         snapshot()["active_responses"].as_i64().unwrap()
     }
 
     #[test]
     fn response_guard_releases_once() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let start = active_responses();
         let guard = admit_response();
         assert_eq!(guard.active(), start + 1);
@@ -223,6 +226,7 @@ mod tests {
 
     #[test]
     fn response_guard_releases_on_drop() {
+        let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let start = active_responses();
         {
             let guard = admit_response();
