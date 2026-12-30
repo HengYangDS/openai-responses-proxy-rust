@@ -37,6 +37,7 @@ pub fn read_line_bounded<R: BufRead>(
         let next = available.iter().position(|&byte| byte == b'\n');
         let take = next.map_or(available.len(), |position| position + 1);
         if line.len() + take > limit {
+            line.clear();
             return Ok(LineRead::TooLong);
         }
         line.extend_from_slice(&available[..take]);

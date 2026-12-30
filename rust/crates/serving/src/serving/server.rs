@@ -139,11 +139,12 @@ impl Handler {
         self.headers.clear();
         self.raw_requestline.clear();
         self.lock_io().header_entries.clear();
-        let deadline = Instant::now() + Duration::from_secs_f64(IDLE_KEEPALIVE_TIMEOUT_SECONDS);
+        let idle_deadline =
+            Instant::now() + Duration::from_secs_f64(IDLE_KEEPALIVE_TIMEOUT_SECONDS);
         let mut line = Vec::new();
         let read = self
             .lock_io()
-            .read_line(&mut line, MAX_REQUEST_LINE_BYTES, deadline);
+            .read_line(&mut line, MAX_REQUEST_LINE_BYTES, idle_deadline);
         match read {
             LineRead::Line => {}
             LineRead::Eof | LineRead::Closed => return Ok(false),
@@ -151,11 +152,13 @@ impl Handler {
                 self.send_error(414, "Request line too long");
                 return Ok(false);
             }
+            LineRead::Timeout if line.is_empty() => return Ok(false),
             LineRead::Timeout => {
                 self.send_error(408, "Request timeout");
                 return Ok(false);
             }
         }
+        let deadline = Instant::now() + Duration::from_secs_f64(IDLE_KEEPALIVE_TIMEOUT_SECONDS);
         self.raw_requestline = line.clone();
         let text = String::from_utf8_lossy(&line);
         let trimmed = text.trim_end_matches(['\r', '\n']);

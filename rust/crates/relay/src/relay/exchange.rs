@@ -122,6 +122,9 @@ pub fn exchange_upstream(
         }
         Err(error) => {
             if clock::monotonic() >= deadline {
+                if is_http_error(&error) {
+                    drop(upstream::http_error_response(&error));
+                }
                 return Err(upstream::exchange_deadline(
                     "upstream header deadline expired",
                 ));

@@ -161,3 +161,20 @@ fn bounded_line_reader_reports_partial_final_line_and_eof() {
     );
     assert_eq!(line, b"tail");
 }
+
+#[test]
+fn bounded_line_reader_counts_bytes_across_buffer_refills() {
+    let mut reader = BufReader::with_capacity(2, &b"abcd\ne\n"[..]);
+    let mut line = Vec::new();
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 4).unwrap(),
+        LineRead::TooLong
+    );
+    assert!(line.is_empty());
+    let mut reader = BufReader::with_capacity(2, &b"abcd"[..]);
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 4).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(line, b"abcd");
+}

@@ -281,6 +281,9 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
                 )?;
             }
             Err(error) => {
+                if is_http_error(&error) {
+                    drop(upstream::http_error_response(&error));
+                }
                 log_reconnect_failed(relay.request_id, &error, relay.path);
                 let deadline_hit =
                     exchange::is_exchange_deadline(&error) || clock::monotonic() >= relay.deadline;
