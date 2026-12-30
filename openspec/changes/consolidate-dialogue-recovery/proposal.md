@@ -22,4 +22,4 @@ None.
 ## Impact
 
 - `rust/crates/protocol/src/recovery/execution.rs`, `rust/crates/protocol/src/recovery/input.rs` (no signature change), `rust/crates/protocol/src/recovery.rs` (tests).
-- `recover_dialogue` now shares `input::build_recovery`'s sanitizer and keeps the caller's original dependencies value when it is malformed, instead of returning `null`.
+- `recover_dialogue` now shares `input::build_recovery`'s sanitizer and refusal path; malformed `InputDependencies` still return `MissingAttributeError`. `input::build_recovery` also keeps the envelope of a literal `$dict`-encoded body instead of dropping every field except `input`, which old `try_build` preserved but `input::build_recovery` previously dropped.

@@ -22,10 +22,12 @@
 
 **Delegation.** `execution::build_recovery` calls `super::input::build_recovery` with the same arguments and maps `InputRecovery` to `(Vec<u8>, RecoveryMetrics, Value)`: both metrics structs carry the same five fields, so the mapping is a field-by-field conversion. Refusal returns `Ok(None)`. `try_build` is removed.
 
-**Malformed dependencies.** Both implementations call `deps.required()` before producing a body, so malformed `InputDependencies` return the same `MissingAttributeError` from both entry points; the test asserts that shared error.
+**Refusal and malformed dependencies.** Both implementations call `deps.required()` before producing a body, so malformed `InputDependencies` return the same `MissingAttributeError` from both entry points. `execution::build_recovery` returns `Ok(None)` when `input::build_recovery` has no recovery, so both public wrappers keep their `[null, null]` refusal tuples.
+
+**Literal `$dict` bodies.** `input::build_recovery` previously replaced a `DictRef::Pairs` projected body with an empty map, keeping only `input`; old `try_build` cloned the pairs. The shared implementation now converts the pairs to a map with the same key conversion as `replay::projection::sanitize_responses_body`, so a `$dict` body keeps its envelope. The unreachable `Deps::Invalid` arm in the dependencies update is removed.
 
 **Tests.** In `recovery.rs`, add a test that calls `recover_dialogue` and `build_recovery` (the public wrapper over `input::build_recovery`, plus `input::build_recovery` directly for the returned dependencies) with the same request and compares the recovery bytes, metrics and dependencies, and a second test with malformed `InputDependencies` that asserts both return the same error.
 
 ## Risks / Trade-offs
 
-- `recover_dialogue` now uses `replay::sanitize_responses_body` and `deps::parse` through `input` instead of `execution::sanitize` and `deps::resolve`; a body that only one sanitizer accepted would behave differently. Both call `project_input` and encode identically; the shared tests cover normal and recovered bodies.
+- `recover_dialogue` now uses `replay::sanitize_responses_body` and `deps::parse` through `input` instead of `execution::sanitize` and `deps::resolve`. Both handle ordinary JSON bodies identically; they differ only for a body carrying a literal `$dict` marker with a lone-surrogate key, where `sanitize_responses_body` drops the surrogate and `execution::sanitize` preserved the pairs. That input is pathological and the shared behaviour is the one the relay already used for `recover_input_variant`.

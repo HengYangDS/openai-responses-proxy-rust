@@ -297,8 +297,7 @@ mod tests {
                 "metric {key} differs"
             );
         }
-        let recovered_again =
-            input::build_recovery(&raw, bounded, Some(deps), None).unwrap();
+        let recovered_again = input::build_recovery(&raw, bounded, Some(deps), None).unwrap();
         assert_eq!(recovered_again.dependencies, refused["$tuple"][2]);
     }
 
@@ -313,6 +312,31 @@ mod tests {
             dialogue,
             "MissingAttributeError: value of type 'Other' has no attribute 'required'"
         );
+    }
+
+    #[test]
+    fn recovery_wrappers_refuse_with_null_tuples_when_budget_is_zero() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "Other", "attrs": {}});
+        let dialogue = recover_dialogue(raw.clone(), 0, Some(deps.clone()), None).unwrap();
+        assert_eq!(dialogue, json!({"$tuple": [null, null]}));
+        let built = build_recovery(raw.clone(), 0, Some(deps.clone()), None).unwrap();
+        assert_eq!(built, json!({"$tuple": [null, null]}));
+        let direct = input::build_recovery(&raw, 0, Some(deps.clone()), None).unwrap();
+        assert_eq!(direct.dependencies, deps);
+    }
+
+    #[test]
+    fn recover_dialogue_keeps_literal_dict_envelope() {
+        let old = "x".repeat(400);
+        let raw = format!(
+            r#"{{"\ud800x":1,"model":"gpt-5","store":false,"input":[{{"type":"message","role":"system","content":"sys"}},{{"type":"message","role":"user","content":"{old}"}},{{"type":"message","role":"assistant","content":"{old} answer"}},{{"type":"message","role":"user","content":"new"}}]}}"#
+        )
+        .into_bytes();
+        let out = recover_dialogue(raw, 100000, None, None).unwrap();
+        let body = String::from_utf8(tuple_bytes(&out["$tuple"][0])).unwrap();
+        assert!(body.contains("gpt-5"), "{body}");
+        assert!(body.contains("new"), "{body}");
     }
 
     #[test]

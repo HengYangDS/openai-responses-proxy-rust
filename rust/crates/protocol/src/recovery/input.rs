@@ -11,9 +11,9 @@ use serde_json::{Map, Value, json};
 
 use crate::replay::items::{self, ToolRelationships};
 use crate::replay::projection::sanitize_responses_body;
-use crate::replay::values::{as_dict, as_list, is_str_value, str_equals};
+use crate::replay::values::{as_dict, as_list, is_str_value, str_equals, string_points};
 
-use super::deps::{self, Deps};
+use super::deps;
 use super::json;
 
 mod shape;
@@ -352,7 +352,19 @@ pub fn build_recovery(
     }
     let mut candidate: Map<String, Value> = match &payload_dict {
         crate::replay::values::DictRef::Map(map) => (*map).clone(),
-        crate::replay::values::DictRef::Pairs(_) => Map::new(),
+        crate::replay::values::DictRef::Pairs(pairs) => pairs
+            .iter()
+            .filter_map(|pair| {
+                let [k, v] = pair.as_array()?.as_slice() else {
+                    return None;
+                };
+                let key: String = string_points(k)?
+                    .into_iter()
+                    .filter_map(char::from_u32)
+                    .collect();
+                Some((key, v.clone()))
+            })
+            .collect(),
     };
     candidate.insert("input".to_string(), Value::Array(dialogue.clone()));
     let Ok(encoded) = json::dumps(&Value::Object(candidate), false, true) else {
@@ -378,10 +390,6 @@ pub fn build_recovery(
             retained_messages += 1;
         }
     }
-    let updated_dependencies = match &deps {
-        Deps::Valid(_) => deps.to_value(),
-        Deps::Invalid(_) => dependencies_value,
-    };
     Ok(InputRecovery {
         recovery: Some(recovery.clone()),
         metrics: Some(InputRecoveryMetrics {
@@ -391,7 +399,7 @@ pub fn build_recovery(
             dropped_input_items: original_items.len() as i64 - dialogue.len() as i64,
             prompt_cache_key_removed: removed_cache_key,
         }),
-        dependencies: updated_dependencies,
+        dependencies: deps.to_value(),
     })
 }
 
