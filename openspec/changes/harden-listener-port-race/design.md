@@ -20,7 +20,7 @@
 
 ## Decisions
 
-`try_wait_for_health(port, child) -> Result<String, String>` returns the health response on success and an error string when the child exits early or the deadline passes. `start_listener_configured(base, configure)` loops five times: bind an ephemeral port, drop the probe, build the fixture, call `configure(&root)`, spawn, and return `(port, root, guard)` on the first healthy start; otherwise it drops the child and retries. `start_listener(base)` passes a no-op closure. The body-limit test keeps its config edit through `configure`. The relay test holds `settings::CONFIGURE_LOCK` for its duration, the same lock the settings test uses.
+`try_wait_for_health(port, child) -> Result<String, String>` returns the health response on success and an error string when the child exits early or the connect deadline passes. `start_listener_configured(base, configure)` loops five times: bind an ephemeral port, drop the probe, build the fixture, call `configure(&root)`, spawn, and return `(port, root, guard)` on the first healthy start; otherwise it drops the child and retries. `start_listener(base)` passes a no-op closure. The body-limit test keeps its config edit through `configure`. The relay test holds `settings::CONFIGURE_LOCK` for its duration, the same lock the settings test uses.
 
 ## Risks / Trade-offs
 

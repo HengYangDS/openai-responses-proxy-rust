@@ -349,7 +349,12 @@ pub(crate) fn try_wait_for_health(port: u16, child: &mut Child) -> Result<String
             return Err(format!("listener exited early with {status}"));
         }
         match TcpStream::connect(("127.0.0.1", port)) {
-            Ok(_) => return Ok(request(port, "/healthz")),
+            Ok(_) => {
+                if let Some(status) = child.try_wait().unwrap() {
+                    return Err(format!("listener exited early with {status}"));
+                }
+                return Ok(request(port, "/healthz"));
+            }
             Err(_) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(50));
             }
