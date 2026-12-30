@@ -53,4 +53,4 @@ not pause traffic to another. Recovery values are listed in
 ## Platform requirements
 
 The `linux-x86_64` release package is built on Debian bookworm and requires glibc 2.34 or newer.
-The `macos-arm64` release package requires macOS 14 or newer.
+The `macos-arm64` release package is built with a macOS 11 minimum deployment target.

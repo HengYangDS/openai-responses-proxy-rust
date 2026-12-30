@@ -11,7 +11,7 @@ The committee found the build and release chain unpinned and partly non-reproduc
 - Add workspace `description`, `repository` and `publish = false`, inherited by every crate.
 - Remove `serde_json` `unbounded_depth`; declare `rustls` with `default-features = false` and its current feature set explicitly.
 - Release script: refuse a dirty tree or a HEAD that is not `v$VERSION`; refuse `NO_SIGN=1` unless `ALLOW_UNSIGNED=1`; build with `--remap-path-prefix`; write fixed tar uid/gid/uname/gname on bsdtar and `--owner/--group/--numeric-owner` on GNU tar.
-- Document the GLIBC 2.34 floor for the Linux package and point the README toolchain line at `rust-toolchain.toml`.
+- Document the GLIBC 2.34 floor for the Linux package and the macOS 11 deployment target, and point the README toolchain line at the mise tool supply.
 
 ## Capabilities
 
@@ -25,5 +25,5 @@ None.
 
 ## Impact
 
-- `.config/mise/config.toml`, `.config/mise/mise.lock`, `rust/Cargo.toml`, the six crate manifests, `.config/mise/config.toml`, `README.md`, `docs/reference/compatibility.md`.
+- `.config/mise/config.toml`, `.config/mise/mise.lock`, `rust/Cargo.toml`, the six crate manifests, `README.md`, `docs/reference/compatibility.md`.
 - Release binaries will be stripped and path-remapped; the next package build must run on the `v$VERSION` tag with a clean tree.

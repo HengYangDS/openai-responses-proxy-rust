@@ -110,7 +110,7 @@ build_binary() {
     docker run --rm --platform linux/amd64 \
       -v "$ROOT:/source:ro" -v "$stage:/out" -w /source \
       rust:1.100.1-bookworm \
-      sh -eu -c "RUSTFLAGS='--remap-path-prefix=/source=/source --remap-path-prefix=/root=/build' CARGO_TARGET_DIR=/tmp/target cargo build --manifest-path rust/Cargo.toml --release --locked -p openai-responses-proxy-rust-cli --bin $PRODUCT && cp /tmp/target/release/$PRODUCT /out/$PRODUCT"
+      sh -eu -c "RUSTFLAGS='--remap-path-prefix=/source=/source --remap-path-prefix=/root=/build --remap-path-prefix=/usr/local/cargo=/build/cargo --remap-path-prefix=/usr/local/rustup=/build/rustup' CARGO_TARGET_DIR=/tmp/target cargo build --manifest-path rust/Cargo.toml --release --locked -p openai-responses-proxy-rust-cli --bin $PRODUCT && cp /tmp/target/release/$PRODUCT /out/$PRODUCT"
     cp "$stage/$PRODUCT" "$destination"
     rm -rf "$stage"
     return
