@@ -83,6 +83,26 @@ pub fn send_payload(
     Ok(())
 }
 
+/// Send one JSON payload bounded by the remaining exchange deadline.
+pub(super) fn send_json_with_deadline(
+    transport: &dyn DownstreamTransport,
+    deadline: f64,
+    status: i64,
+    payload: &[u8],
+    retry_after: Option<&str>,
+) -> errors::Result<()> {
+    with_write_deadline(transport, deadline, || {
+        send_payload(
+            transport,
+            status,
+            payload,
+            "application/json",
+            retry_after,
+            false,
+        )
+    })
+}
+
 fn send_relayed_fields(
     transport: &dyn DownstreamTransport,
     status: i64,
@@ -121,7 +141,7 @@ pub fn send_unreadable_error_body(
         Some(reason.to_string()),
         None,
     )?;
-    send_payload(transport, 502, &body, "application/json", None, false)?;
+    send_json_with_deadline(transport, exchange.deadline, 502, &body, None)?;
     exchange::exchange_log(
         exchange,
         "upstream_error_body_unreadable",
@@ -136,14 +156,17 @@ pub fn send_unreadable_error_body(
 
 pub fn relay_error(
     transport: &dyn DownstreamTransport,
+    deadline: f64,
     status: i64,
     headers: &Value,
     payload: &[u8],
 ) -> errors::Result<()> {
-    send_relayed_fields(transport, status, headers)?;
-    transport.send_header("Content-Length", &payload.len().to_string())?;
-    transport.end_headers()?;
-    transport.write(payload)
+    with_write_deadline(transport, deadline, || {
+        send_relayed_fields(transport, status, headers)?;
+        transport.send_header("Content-Length", &payload.len().to_string())?;
+        transport.end_headers()?;
+        transport.write(payload)
+    })
 }
 
 pub fn send_stream_headers(
@@ -178,7 +201,8 @@ pub fn deadline_exceeded(
         None,
         None,
     )?;
-    send_payload(transport, 504, &payload, "application/json", None, false)?;
+    let write_deadline = clock::monotonic() + super::settings::catalog_timeout();
+    send_json_with_deadline(transport, write_deadline, 504, &payload, None)?;
     exchange::exchange_log(exchange, "upstream_deadline_exceeded", "")
 }
 
@@ -198,7 +222,7 @@ pub fn outcome_unknown(
         Some(reason.to_string()),
         Some(attempts),
     )?;
-    send_payload(transport, 502, &payload, "application/json", None, false)?;
+    send_json_with_deadline(transport, exchange.deadline, 502, &payload, None)?;
     exchange::exchange_log(
         exchange,
         "upstream_outcome_unknown",
@@ -220,14 +244,7 @@ fn invalid_responses_success(
         Some(reason.to_string()),
         None,
     )?;
-    send_payload(
-        transport,
-        503,
-        &payload,
-        "application/json",
-        Some("3"),
-        false,
-    )?;
+    send_json_with_deadline(transport, exchange.deadline, 503, &payload, Some("3"))?;
     exchange::exchange_log(
         exchange,
         "invalid_responses_success_body",
@@ -301,7 +318,7 @@ pub fn relay_responses_json(
     };
     let status_value = encoded::get_attr(response, "status")?;
     let code = encoded::as_int(&status_value).unwrap_or(0) as i64;
-    send_payload(transport, code, &payload, "application/json", None, false)?;
+    send_json_with_deadline(transport, deadline, code, &payload, None)?;
     if status == "completed" {
         telemetry::record_counter("responses_completed", 1);
     } else {
@@ -337,7 +354,18 @@ pub fn with_write_deadline<T>(
     write: impl FnOnce() -> errors::Result<T>,
 ) -> errors::Result<T> {
     let previous_timeout = transport.get_timeout()?;
-    arm_write_timeout(transport, deadline, previous_timeout)?;
+    let remaining = deadline - clock::monotonic();
+    if remaining <= 0.0 {
+        return Err(errors::labelled(
+            DOWNSTREAM_DEADLINE,
+            "downstream write deadline expired",
+        ));
+    }
+    let timeout = match previous_timeout {
+        Some(original) => original.min(remaining),
+        None => remaining,
+    };
+    transport.set_timeout(Some(timeout))?;
     let result = write();
     let restored = transport.set_timeout(previous_timeout);
     match result {
@@ -469,3 +497,6 @@ pub fn relay_readonly_body(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -202,3 +202,32 @@ pub fn read_bounded_body(
         Err(reason) => (None, reason.to_string()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn active_responses() -> i64 {
+        snapshot()["active_responses"].as_i64().unwrap()
+    }
+
+    #[test]
+    fn response_guard_releases_once() {
+        let start = active_responses();
+        let guard = admit_response();
+        assert_eq!(guard.active(), start + 1);
+        assert_eq!(active_responses(), start + 1);
+        assert_eq!(guard.release(), start);
+        assert_eq!(active_responses(), start);
+    }
+
+    #[test]
+    fn response_guard_releases_on_drop() {
+        let start = active_responses();
+        {
+            let guard = admit_response();
+            assert_eq!(guard.active(), start + 1);
+        }
+        assert_eq!(active_responses(), start);
+    }
+}

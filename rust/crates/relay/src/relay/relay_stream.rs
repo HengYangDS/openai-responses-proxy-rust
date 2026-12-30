@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::downstream::{
-    self, DOWNSTREAM_DEADLINE, send_payload, send_stream_headers, write_handler,
+    self, DOWNSTREAM_DEADLINE, send_payload_with_deadline, send_stream_headers, write_handler,
 };
 use super::exchange;
 use super::exchange_state::Exchange;
@@ -110,7 +110,7 @@ fn relay_degraded_http_error(
     upstream::close_quietly(&response);
     let classification = telemetry::classify_upstream_failure(status, &payload, "", false);
     telemetry::record_upstream_classification(&classification);
-    downstream::relay_error(relay.transport, status, &headers, &payload)?;
+    downstream::relay_error(relay.transport, relay.deadline, status, &headers, &payload)?;
     operational_log::log(&format!(
         "req={} event=sse_degraded_reopen_http_error status={status} bytes={} path={}",
         relay.request_id,
@@ -304,7 +304,9 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
                 )));
     if sent {
         if result.terminal.is_some() {
-            write_handler(relay.transport, b"0\r\n\r\n")?;
+            downstream::with_write_deadline(relay.transport, relay.deadline, || {
+                write_handler(relay.transport, b"0\r\n\r\n")
+            })?;
         } else {
             relay.transport.set_close();
         }
@@ -375,8 +377,9 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
                 None,
             )?;
-            send_payload(
+            send_payload_with_deadline(
                 relay.transport,
+                relay.deadline,
                 503,
                 &payload,
                 "application/json",
@@ -394,8 +397,9 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
                 None,
             )?;
-            send_payload(
+            send_payload_with_deadline(
                 relay.transport,
+                relay.deadline,
                 503,
                 &payload,
                 "application/json",
@@ -426,8 +430,9 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
             exchange::input_variant_exhausted(relay.exchange, "")?;
         }
         let payload = protocol::stream_pre_content_exhausted_payload(outcome.attempts)?;
-        send_payload(
+        send_payload_with_deadline(
             relay.transport,
+            relay.deadline,
             503,
             &payload,
             "application/json",

@@ -8,6 +8,7 @@ Two findings from the Rust excellence committee. First, downstream SSE writes ne
 
 - Add `downstream::with_write_deadline`, which arms the transport timeout from the remaining exchange deadline (bounded by the previous timeout), runs the write, and restores the previous timeout.
 - Carry the stream deadline in `sse::StreamState` and wrap the first-write callback, prelude and event chunk writes in `with_write_deadline`.
+- Bound the terminal `0\r\n\r\n` chunk, relayed error responses (`relay_error`) and deadline-bearing JSON payloads (`send_payload_with_deadline`) by the exchange deadline; the post-deadline 504 uses a fresh catalog-timeout write budget so the error can still be delivered.
 - Make admission counts RAII: `begin_handler` returns a `HandlerGuard` whose `Drop` decrements, and `admit_response` returns a `ResponseGuard` with `active()` and `release()`, releasing on drop if not released. Update `server.rs` and `responses.rs`.
 
 ## Capabilities

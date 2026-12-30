@@ -115,7 +115,13 @@ fn http_error(
                     "input_capacity_recovery_rejected",
                     &format!("upstream_status={status_code} "),
                 )?;
-                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                downstream::relay_error(
+                    transport,
+                    exchange.deadline,
+                    status_code,
+                    &headers,
+                    &payload,
+                )?;
                 return Ok("terminal".to_string());
             }
             Action::Capacity => {
@@ -123,12 +129,24 @@ fn http_error(
                     return Ok("retry".to_string());
                 }
                 telemetry::record_failure("input_capacity_recovery_declined");
-                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                downstream::relay_error(
+                    transport,
+                    exchange.deadline,
+                    status_code,
+                    &headers,
+                    &payload,
+                )?;
                 return Ok("terminal".to_string());
             }
             Action::InputVariantExhausted => {
                 input_variant_exhausted(exchange, &format!("upstream_status={status_code} "))?;
-                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                downstream::relay_error(
+                    transport,
+                    exchange.deadline,
+                    status_code,
+                    &headers,
+                    &payload,
+                )?;
                 return Ok("terminal".to_string());
             }
             Action::InputVariant => {
@@ -177,7 +195,13 @@ fn http_error(
                         &format!("seconds={seconds} "),
                     )?;
                 }
-                downstream::relay_error(transport, status_code, &headers, &payload)?;
+                downstream::relay_error(
+                    transport,
+                    exchange.deadline,
+                    status_code,
+                    &headers,
+                    &payload,
+                )?;
                 telemetry::record_failure(&classification);
                 exchange_log(
                     exchange,
