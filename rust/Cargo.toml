@@ -14,6 +14,14 @@ version = "0.3.4"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
+description = "Pure-Rust standalone proxy for the OpenAI Responses API"
+repository = "https://github.com/HengYangDS/openai-responses-proxy-rust"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -25,7 +33,7 @@ missing_debug_implementations = "deny"
 all = { level = "deny", priority = -1 }
 
 [workspace.dependencies]
-serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 unicode-normalization = "0.1"
 sha2 = "0.10"
 tokio = { version = "1.54.2", features = ["net", "time", "rt-multi-thread", "io-util"] }
@@ -33,6 +41,6 @@ hyper = { version = "1.13.1", features = ["client", "http1"] }
 hyper-util = { version = "0.1.22", features = ["client-legacy", "http1", "tokio"] }
 hyper-rustls = { version = "0.27.11", features = ["rustls-platform-verifier"] }
 http-body-util = "0.1"
-rustls = "0.23.49"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "logging", "prefer-post-quantum", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
 webpki-root-certs = "1.0.12"

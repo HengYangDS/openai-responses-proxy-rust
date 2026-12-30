@@ -35,7 +35,7 @@ The Cargo workspace lives under `rust/` with one dependency direction:
 | `lifecycle` | `rust/crates/lifecycle` | `runtime`, `serving`                                                    |
 | `cli`       | `rust/crates/cli`       | `runtime`, `serving`, `lifecycle`; builds `openai-responses-proxy-rust` |
 
-The workspace targets Rust edition 2024 with a floor of `rust-version = "1.100"`; the host's Homebrew Cargo 1.100.1 runs the checks.
+The workspace targets Rust edition 2024 with a floor of `rust-version = "1.100"`; the mise tool supply pins Rust 1.100.1 in `.config/mise/config.toml` and `.config/mise/mise.lock`.
 
 ## Checks
 

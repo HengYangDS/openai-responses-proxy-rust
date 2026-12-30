@@ -49,3 +49,8 @@ Cooldown and retry decisions are scoped to the named upstream origin, so one fai
 not pause traffic to another. Recovery values are listed in
 [Configuration](configuration.md). Client routing is described in
 [Connect a client](../guides/client-route.md).
+
+## Platform requirements
+
+The `linux-x86_64` release package is built on Debian bookworm and requires glibc 2.34 or newer.
+The `macos-arm64` release package requires macOS 14 or newer.

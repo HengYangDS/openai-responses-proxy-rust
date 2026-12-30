@@ -1,5 +1,6 @@
 [tools]
 "github:HengYangDS/ethos" = "0.3.0-beta.3"
+rust = "1.100.1"
 
 [settings]
 locked = true
@@ -32,6 +33,25 @@ OUTPUT=${RELEASE_OUTPUT:-}
 SIGNING_KEY=${OPENAI_RESPONSES_PROXY_RUST_RELEASE_KEY:-}
 PUBLIC_KEY=${OPENAI_RESPONSES_PROXY_RUST_PUBLIC_KEY:-}
 NO_SIGN=${NO_SIGN:-0}
+ALLOW_UNSIGNED=${ALLOW_UNSIGNED:-0}
+
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
+  echo "release packaging requires a clean working tree" >&2
+  exit 2
+fi
+if [ "$(git -C "$ROOT" rev-parse "v$VERSION^{commit}" 2>/dev/null || true)" != "$(git -C "$ROOT" rev-parse HEAD)" ]; then
+  echo "release packaging requires HEAD to be tag v$VERSION" >&2
+  exit 2
+fi
+if [ "$NO_SIGN" = "1" ] && [ "$ALLOW_UNSIGNED" != "1" ]; then
+  echo "unsigned packaging is refused unless ALLOW_UNSIGNED=1" >&2
+  exit 2
+fi
+if tar --version 2>/dev/null | grep -q bsdtar; then
+  TAR_OWNER="--uid 0 --gid 0 --uname root --gname wheel"
+else
+  TAR_OWNER="--owner=0 --group=0 --numeric-owner"
+fi
 
 case "$PLATFORM" in
   all) PLATFORMS="macos-arm64 linux-x86_64" ;;
@@ -79,7 +99,7 @@ build_binary() {
   local host
   host=$(host_platform)
   if [ "$platform" = "$host" ]; then
-    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" cargo build --manifest-path "$ROOT/rust/Cargo.toml" \
+    CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$ROOT=/source --remap-path-prefix=${HOME:-/root}=/build" cargo build --manifest-path "$ROOT/rust/Cargo.toml" \
       --release --locked -p openai-responses-proxy-rust-cli --bin "$PRODUCT"
     cp "$ROOT/rust/target/release/$PRODUCT" "$destination"
     return
@@ -90,7 +110,7 @@ build_binary() {
     docker run --rm --platform linux/amd64 \
       -v "$ROOT:/source:ro" -v "$stage:/out" -w /source \
       rust:1.100.1-bookworm \
-      sh -eu -c "CARGO_TARGET_DIR=/tmp/target cargo build --manifest-path rust/Cargo.toml --release --locked -p openai-responses-proxy-rust-cli --bin $PRODUCT && cp /tmp/target/release/$PRODUCT /out/$PRODUCT"
+      sh -eu -c "RUSTFLAGS='--remap-path-prefix=/source=/source --remap-path-prefix=/root=/build' CARGO_TARGET_DIR=/tmp/target cargo build --manifest-path rust/Cargo.toml --release --locked -p openai-responses-proxy-rust-cli --bin $PRODUCT && cp /tmp/target/release/$PRODUCT /out/$PRODUCT"
     cp "$stage/$PRODUCT" "$destination"
     rm -rf "$stage"
     return
@@ -116,7 +136,7 @@ package_platform() {
   archive="$OUTPUT/$archive_name"
   (
     cd "$work"
-    find "$top" -print | LC_ALL=C sort | COPYFILE_DISABLE=1 tar --no-recursion --format ustar -cf - -T - | gzip -n > "$archive"
+    find "$top" -print | LC_ALL=C sort | COPYFILE_DISABLE=1 tar --no-recursion --format ustar $TAR_OWNER -cf - -T - | gzip -n > "$archive"
   )
   manifest="$OUTPUT/$PRODUCT-$platform.manifest.json"
   archive_sha=$(sha256_file "$archive")

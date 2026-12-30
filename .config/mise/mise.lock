@@ -18,3 +18,8 @@ checksum = "sha256:1f5bf194a150e62ec1ba06221ecc0f1043a98e15424b47e6308b206d4a3a0
 url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.3/ethos-0.3.0-beta.3-macos-arm64.tar.gz"
 url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/956150221"
 provenance = "github-attestations"
+
+[[tools.rust]]
+version = "1.100.1"
+backend = "core:rust"
+specifiers = ["1.100.1"]
