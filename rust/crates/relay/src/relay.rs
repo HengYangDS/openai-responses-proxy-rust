@@ -39,12 +39,10 @@ pub fn snapshot() -> Value {
     admission::snapshot()
 }
 
-pub fn begin_handler() -> i64 {
-    admission::begin_handler()
-}
+pub use admission::HandlerGuard;
 
-pub fn end_handler() -> i64 {
-    admission::end_handler()
+pub fn begin_handler() -> HandlerGuard {
+    admission::begin_handler()
 }
 
 pub fn relay(

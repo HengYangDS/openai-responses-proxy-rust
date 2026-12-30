@@ -356,11 +356,11 @@ pub fn relay(
         input_dependencies: projection.input_dependencies.clone(),
         prompt_cache_key_removed: projection.prompt_cache_key_removed,
     });
-    let active = admission::admit_response();
+    let admission = admission::admit_response();
     exchange::exchange_log(
         &exchange_value,
         "responses_admitted",
-        &format!("active={active} "),
+        &format!("active={} ", admission.active()),
     )?;
     let outcome = (|| -> errors::Result<()> {
         let Some(response) = exchange::open_upstream(&mut exchange_value, transport)? else {
@@ -394,7 +394,7 @@ pub fn relay(
             Err(error)
         }
     };
-    let active_now = admission::release_response();
+    let active_now = admission.release();
     let _ = exchange::exchange_log(
         &exchange_value,
         "responses_released",

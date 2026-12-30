@@ -99,7 +99,6 @@ pub struct Handler {
     pub path: String,
     pub command: String,
     raw_requestline: Vec<u8>,
-    handler_counted: bool,
 }
 
 impl Handler {
@@ -124,7 +123,6 @@ impl Handler {
             path: String::new(),
             command: String::new(),
             raw_requestline: Vec::new(),
-            handler_counted: false,
         })
     }
 
@@ -232,13 +230,8 @@ impl Handler {
             Ok(false) => return false,
             Err(_) => return false,
         }
-        openai_responses_proxy_rust_relay::relay::begin_handler();
-        self.handler_counted = true;
+        let _handler = openai_responses_proxy_rust_relay::relay::begin_handler();
         self.dispatch();
-        if self.handler_counted {
-            self.handler_counted = false;
-            openai_responses_proxy_rust_relay::relay::end_handler();
-        }
         !self.lock_io().close_connection
     }
 
@@ -303,13 +296,5 @@ impl Handler {
 
     pub fn send_error(&mut self, status: i64, message: &str) {
         self.lock_io().send_error(status, message);
-    }
-}
-
-impl Drop for Handler {
-    fn drop(&mut self) {
-        if self.handler_counted {
-            openai_responses_proxy_rust_relay::relay::end_handler();
-        }
     }
 }

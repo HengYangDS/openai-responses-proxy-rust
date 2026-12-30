@@ -107,6 +107,7 @@ struct StreamState {
     wrote_downstream: bool,
     prelude: Vec<u8>,
     prelude_bytes: i64,
+    deadline: f64,
 }
 
 type FirstWrite<'a> = &'a mut dyn FnMut(&Value, &[u8]) -> errors::Result<()>;
@@ -138,14 +139,17 @@ impl StreamState {
             self.prelude_bytes += data.len() as i64;
             return Ok(());
         }
-        if !self.wrote_downstream {
-            on_first_write(response, data)?;
-            self.wrote_downstream = true;
-        }
-        if !self.prelude.is_empty() {
-            super::downstream::write_handler(transport, &self.prelude)?;
-        }
-        super::downstream::write_handler(transport, &chunk_frame(data))?;
+        let deadline = self.deadline;
+        super::downstream::with_write_deadline(transport, deadline, || {
+            if !self.wrote_downstream {
+                on_first_write(response, data)?;
+                self.wrote_downstream = true;
+            }
+            if !self.prelude.is_empty() {
+                super::downstream::write_handler(transport, &self.prelude)?;
+            }
+            super::downstream::write_handler(transport, &chunk_frame(data))
+        })?;
         self.prelude.clear();
         self.prelude_bytes = 0;
         Ok(())
@@ -246,6 +250,7 @@ pub fn read_one_stream(
         wrote_downstream: false,
         prelude: Vec::new(),
         prelude_bytes: 0,
+        deadline,
     };
     let mut buffer: Vec<u8> = Vec::new();
     loop {

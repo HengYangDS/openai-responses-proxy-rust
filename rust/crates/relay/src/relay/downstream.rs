@@ -330,6 +330,28 @@ fn arm_write_timeout(
     transport.set_timeout(Some(timeout))
 }
 
+/// Run one downstream write bounded by the remaining exchange deadline.
+pub fn with_write_deadline<T>(
+    transport: &dyn DownstreamTransport,
+    deadline: f64,
+    write: impl FnOnce() -> errors::Result<T>,
+) -> errors::Result<T> {
+    let previous_timeout = transport.get_timeout()?;
+    arm_write_timeout(transport, deadline, previous_timeout)?;
+    let result = write();
+    let restored = transport.set_timeout(previous_timeout);
+    match result {
+        Ok(value) => {
+            restored?;
+            Ok(value)
+        }
+        Err(error) => {
+            let _ = restored;
+            Err(error)
+        }
+    }
+}
+
 pub fn send_catalog_failure(
     transport: &dyn DownstreamTransport,
     status: i64,

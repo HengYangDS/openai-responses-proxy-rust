@@ -47,28 +47,68 @@ pub fn snapshot() -> Value {
     json!({"active_responses": state.active_responses})
 }
 
-pub fn begin_handler() -> i64 {
+/// Counts one in-flight handler and releases it on drop.
+#[derive(Debug)]
+pub struct HandlerGuard {
+    active: bool,
+}
+
+impl Drop for HandlerGuard {
+    fn drop(&mut self) {
+        if self.active {
+            self.active = false;
+            let mut state = state();
+            state.active_handlers = (state.active_handlers - 1).max(0);
+        }
+    }
+}
+
+pub fn begin_handler() -> HandlerGuard {
     let mut state = state();
     state.active_handlers += 1;
-    state.active_handlers
+    drop(state);
+    HandlerGuard { active: true }
 }
 
-pub fn end_handler() -> i64 {
-    let mut state = state();
-    state.active_handlers = (state.active_handlers - 1).max(0);
-    state.active_handlers
+/// Counts one admitted response; `release` reports the remaining count and `Drop` releases it.
+#[derive(Debug)]
+pub struct ResponseGuard {
+    active: Option<i64>,
 }
 
-pub fn admit_response() -> i64 {
+impl ResponseGuard {
+    pub fn active(&self) -> i64 {
+        self.active.unwrap_or(0)
+    }
+
+    pub fn release(mut self) -> i64 {
+        self.release_inner()
+    }
+
+    fn release_inner(&mut self) -> i64 {
+        if self.active.take().is_some() {
+            let mut state = state();
+            state.active_responses = (state.active_responses - 1).max(0);
+            return state.active_responses;
+        }
+        state().active_responses
+    }
+}
+
+impl Drop for ResponseGuard {
+    fn drop(&mut self) {
+        let _ = self.release_inner();
+    }
+}
+
+pub fn admit_response() -> ResponseGuard {
     let mut state = state();
     state.active_responses += 1;
-    state.active_responses
-}
-
-pub fn release_response() -> i64 {
-    let mut state = state();
-    state.active_responses = (state.active_responses - 1).max(0);
-    state.active_responses
+    let active = state.active_responses;
+    drop(state);
+    ResponseGuard {
+        active: Some(active),
+    }
 }
 
 fn parse_ipv6(text: &str) -> Option<Ipv6Addr> {
