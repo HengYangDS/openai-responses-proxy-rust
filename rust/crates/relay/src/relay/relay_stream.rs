@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::downstream::{
-    self, DOWNSTREAM_DEADLINE, send_payload_with_deadline, send_stream_headers, write_handler,
+    self, DOWNSTREAM_DEADLINE, send_json_with_deadline, send_stream_headers, write_handler,
 };
 use super::exchange;
 use super::exchange_state::Exchange;
@@ -377,15 +377,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
                 None,
             )?;
-            send_payload_with_deadline(
-                relay.transport,
-                relay.deadline,
-                503,
-                &payload,
-                "application/json",
-                Some("3"),
-                false,
-            )?;
+            send_json_with_deadline(relay.transport, relay.deadline, 503, &payload, Some("3"))?;
         }
         exchange::exchange_log(relay.exchange, "sse_projection_failed", "")?;
     } else if stream.detail == "buffer_limit" {
@@ -397,15 +389,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
                 None,
                 None,
             )?;
-            send_payload_with_deadline(
-                relay.transport,
-                relay.deadline,
-                503,
-                &payload,
-                "application/json",
-                None,
-                false,
-            )?;
+            send_json_with_deadline(relay.transport, relay.deadline, 503, &payload, None)?;
         }
         exchange::exchange_log(relay.exchange, "sse_buffer_limit", "")?;
     } else if outcome.outcome_unknown {
@@ -430,15 +414,7 @@ fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors
             exchange::input_variant_exhausted(relay.exchange, "")?;
         }
         let payload = protocol::stream_pre_content_exhausted_payload(outcome.attempts)?;
-        send_payload_with_deadline(
-            relay.transport,
-            relay.deadline,
-            503,
-            &payload,
-            "application/json",
-            Some("3"),
-            false,
-        )?;
+        send_json_with_deadline(relay.transport, relay.deadline, 503, &payload, Some("3"))?;
         exchange::exchange_log(
             relay.exchange,
             "sse_pre_content_exhausted",
