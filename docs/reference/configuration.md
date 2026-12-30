@@ -42,7 +42,7 @@ with `<VARIABLE> must be an integer in <min>..<max>` or `<VARIABLE> must be a fi
 | --------------------------------------------------------------- | ------------------- | ---------------------------------- | ------------------------------------------------- |
 | `OPENAI_RESPONSES_PROXY_RUST_UPSTREAM_TIMEOUT`                  | `900` seconds       | `0.001`–`3600`                     | Total upstream request timeout.                   |
 | `OPENAI_RESPONSES_PROXY_RUST_UPSTREAM_READ_TIMEOUT`             | `240` seconds       | `0.001`–`3600`                     | Upstream read timeout.                            |
-| `OPENAI_RESPONSES_PROXY_RUST_REQUEST_BODY_MAX_BYTES`            | `67108864` (64 MiB) | `4096`–`268435456` (4 KiB–256 MiB) | Accepted client request body size.                |
+| `OPENAI_RESPONSES_PROXY_RUST_REQUEST_BODY_MAX_BYTES`            | `16777216` (16 MiB) | `4096`–`268435456` (4 KiB–256 MiB) | Accepted client request body size.                |
 | `OPENAI_RESPONSES_PROXY_RUST_REQUEST_BODY_TIMEOUT`              | `30` seconds        | `0.001`–`300`                      | Client request body read timeout.                 |
 | `OPENAI_RESPONSES_PROXY_RUST_SSE_BUFFER_MAX_BYTES`              | `67108864` (64 MiB) | `4096`–`268435456` (4 KiB–256 MiB) | Buffered server-sent event data.                  |
 | `OPENAI_RESPONSES_PROXY_RUST_CATALOG_TIMEOUT`                   | `30` seconds        | `0.001`–`300`                      | Upstream `/models` catalog timeout.               |

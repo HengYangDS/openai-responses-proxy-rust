@@ -358,7 +358,7 @@ mod tests {
             "watchdog_max_backoff": 120.0,
             "response_failed_compaction_budget": 524288,
             "response_failed_max_stages": 3,
-            "request_body_max_bytes": 67108864,
+            "request_body_max_bytes": 16777216,
             "request_body_timeout": 30.0,
             "sse_buffer_max_bytes": 67108864,
             "catalog_timeout": 30.0,

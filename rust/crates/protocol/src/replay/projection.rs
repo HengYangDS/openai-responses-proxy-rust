@@ -88,13 +88,39 @@ fn empty_dependencies() -> Value {
     json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": []}}})
 }
 
-fn finite_loads(raw: &[u8]) -> Option<Value> {
-    let chars = crate::protocol::json::decode_json_bytes(raw)?;
-    let parsed = crate::protocol::json::parse_json(&chars)?;
-    if !is_finite(&parsed) {
-        return None;
+/// Largest estimated `Value` size a parsed request may expand to before rejection.
+pub const MAX_EXPANDED_REQUEST_BYTES: usize = 64 * 1024 * 1024;
+
+fn estimated_value_bytes(value: &crate::protocol::json::JVal) -> usize {
+    use crate::protocol::json::JVal;
+    const NODE_BYTES: usize = 32;
+    const CODE_POINT_BYTES: usize = 3;
+    let text_bytes = |points: &[u32]| points.len().saturating_mul(CODE_POINT_BYTES);
+    match value {
+        JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,
+        JVal::Str(points) => NODE_BYTES.saturating_add(text_bytes(points)),
+        JVal::Array(items) => items.iter().fold(NODE_BYTES, |total, item| {
+            total.saturating_add(estimated_value_bytes(item))
+        }),
+        JVal::Object(entries) => entries.iter().fold(NODE_BYTES, |total, (key, item)| {
+            total
+                .saturating_add(NODE_BYTES)
+                .saturating_add(text_bytes(key))
+                .saturating_add(estimated_value_bytes(item))
+        }),
     }
-    Some(crate::protocol::encode::encode_value(&parsed))
+}
+
+fn finite_loads(raw: &[u8], max_expanded_bytes: usize) -> Result<Value, &'static str> {
+    let chars = crate::protocol::json::decode_json_bytes(raw).ok_or("invalid_json")?;
+    let parsed = crate::protocol::json::parse_json(&chars).ok_or("invalid_json")?;
+    if !is_finite(&parsed) {
+        return Err("invalid_json");
+    }
+    if estimated_value_bytes(&parsed) > max_expanded_bytes {
+        return Err("request_expansion_limit");
+    }
+    Ok(crate::protocol::encode::encode_value(&parsed))
 }
 
 fn is_finite(value: &crate::protocol::json::JVal) -> bool {
@@ -127,8 +153,9 @@ fn rejected_reason(error: &errors::ProductError) -> String {
 
 /// Sanitize a Responses request body; `degrade_encrypted_agents` selects whether encrypted agent messages are degraded.
 pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> ProjectionResult {
-    let Some(payload_value) = finite_loads(raw) else {
-        return ProjectionResult::rejected("invalid_json");
+    let payload_value = match finite_loads(raw, MAX_EXPANDED_REQUEST_BYTES) {
+        Ok(value) => value,
+        Err(reason) => return ProjectionResult::rejected(reason),
     };
     let Some(payload) = as_dict(&payload_value) else {
         return ProjectionResult::rejected("request_not_object");
@@ -340,5 +367,24 @@ mod tests {
             text,
             r#"{"store":false,"include":["message"],"input":"hi"}"#
         );
+    }
+
+    #[test]
+    fn expanded_request_size_limit_rejects_wide_arrays() {
+        let wide = br#"{"input":[1,2,3,4,5,6,7,8]}"#;
+        assert_eq!(
+            finite_loads(wide, 300).unwrap_err(),
+            "request_expansion_limit"
+        );
+        assert!(finite_loads(wide, 367).is_ok());
+        assert_eq!(
+            finite_loads(br#"{"input":NaN}"#, 4096).unwrap_err(),
+            "invalid_json"
+        );
+        let nested = crate::protocol::json::parse_json(
+            &crate::protocol::json::decode_json_bytes(br#"{"a":["bb",true]}"#).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(estimated_value_bytes(&nested), 169);
     }
 }
