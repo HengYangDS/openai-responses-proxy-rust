@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-30
+
+### Changed
+
+- Dialogue recovery now has one implementation in `protocol::recovery::input::build_recovery`; `recover_dialogue` delegates to it, and a literal `$dict`-encoded request body keeps its full envelope when recovered.
+- The relay writes its operational log file only when the runtime configuration supplies an absolute `PROXY_LOG` path; a process that never configures relay settings no longer writes the default user log.
+
 ## [0.3.3] - 2026-12-30
 
 ### Fixed
