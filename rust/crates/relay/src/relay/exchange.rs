@@ -84,7 +84,7 @@ pub fn exchange_upstream(
     exchange: &Exchange,
     body: Option<&[u8]>,
     deadline: Option<f64>,
-) -> errors::Result<Value> {
+) -> errors::Result<upstream::ResponseLease> {
     let own_deadline = exchange.deadline;
     let deadline = match deadline {
         None => own_deadline,
@@ -112,8 +112,8 @@ pub fn exchange_upstream(
     });
     match opened {
         Ok(response) => {
+            let response = upstream::ResponseLease::new(response);
             if clock::monotonic() >= deadline {
-                upstream::close_quietly(&response);
                 return Err(upstream::exchange_deadline(
                     "upstream header deadline expired",
                 ));
@@ -271,7 +271,7 @@ pub fn open_readonly(
     method: &str,
     headers: &Value,
     deadline: f64,
-) -> errors::Result<Value> {
+) -> errors::Result<upstream::ResponseLease> {
     let timeout = deadline - clock::monotonic();
     if timeout <= 0.0 {
         return Err(upstream::exchange_deadline(
@@ -281,14 +281,12 @@ pub fn open_readonly(
     let opened = validate_request(url, headers)
         .and_then(|()| upstream::open_request(url, method, headers, &[], timeout));
     let response = match opened {
-        Ok(response) => response,
-        Err(error) if is_http_error(&error) => {
-            upstream::http_error_response(&error).unwrap_or(Value::String(error.to_string()))
-        }
+        Ok(response) => upstream::ResponseLease::new(response),
+        Err(error) if is_http_error(&error) => upstream::http_error_response(&error)
+            .unwrap_or_else(|| upstream::ResponseLease::new(Value::String(error.to_string()))),
         Err(error) => return Err(error),
     };
     if clock::monotonic() >= deadline {
-        upstream::close_quietly(&response);
         return Err(upstream::exchange_deadline(
             "catalog header deadline expired",
         ));

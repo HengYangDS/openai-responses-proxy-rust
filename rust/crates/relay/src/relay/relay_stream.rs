@@ -153,7 +153,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
         let defer = result.provider_bound_refusal && !result.wrote_downstream && hold_refusal;
         sse::record_stream_failure(&result, relay.request_id, relay.path, attempt + 1, defer)?;
         let mut action = "skip";
-        let mut reopened: Option<Value> = None;
+        let mut reopened: Option<upstream::ResponseLease> = None;
         let mut outcome_unknown = false;
         if result.provider_bound_refusal
             && !result.wrote_downstream
@@ -460,14 +460,14 @@ fn guarded(
 /// Relay one Responses SSE stream with bounded recovery.
 pub fn relay_sse(
     exchange: &mut Exchange,
-    response: Value,
+    response: &Value,
     transport: &dyn DownstreamTransport,
 ) -> errors::Result<()> {
     let used_input_variant = exchange.used_input_variant_dialogue;
     if !used_input_variant {
         let _ = exchange::prepare_provider_bound_degradation(exchange)?;
     }
-    match guarded(exchange, &response, transport) {
+    match guarded(exchange, response, transport) {
         Ok(()) => Ok(()),
         Err(error) => {
             if is_client_closed(&error) {

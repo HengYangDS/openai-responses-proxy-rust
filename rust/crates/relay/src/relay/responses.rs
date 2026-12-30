@@ -371,7 +371,7 @@ pub fn relay(
         let content_type = encoded::str_text(&content_value)
             .ok_or_else(|| encoded::attr_error(&content_value, "lower"))?;
         if content_type.to_lowercase().contains("text/event-stream") {
-            super::relay_stream::relay_sse(&mut exchange_value, response, transport)
+            super::relay_stream::relay_sse(&mut exchange_value, &response, transport)
         } else {
             downstream::relay_responses_json(&exchange_value, &response, transport)
         }

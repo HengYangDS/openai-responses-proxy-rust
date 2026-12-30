@@ -121,8 +121,34 @@ pub fn close_quietly(response: &Value) {
     let _ = encoded::get_attr(response, "close");
 }
 
-pub fn http_error_response(error: &errors::ProductError) -> Option<Value> {
-    upstream_client::http_error_response(error)
+/// An opened upstream response whose thread-local entry closes when the lease drops.
+#[derive(Debug)]
+pub struct ResponseLease {
+    response: Value,
+}
+
+impl ResponseLease {
+    pub fn new(response: Value) -> Self {
+        Self { response }
+    }
+}
+
+impl std::ops::Deref for ResponseLease {
+    type Target = Value;
+
+    fn deref(&self) -> &Value {
+        &self.response
+    }
+}
+
+impl Drop for ResponseLease {
+    fn drop(&mut self) {
+        close_quietly(&self.response);
+    }
+}
+
+pub fn http_error_response(error: &errors::ProductError) -> Option<ResponseLease> {
+    upstream_client::http_error_response(error).map(ResponseLease::new)
 }
 
 pub fn open_request(

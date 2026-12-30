@@ -15,7 +15,7 @@ pub fn exchange_deadline(message: &str) -> errors::ProductError {
 
 pub use super::upstream_handlers::header_value;
 pub use super::upstream_io::{
-    close_quietly, http_error_response, open_request, read_body, read_chunk,
+    ResponseLease, close_quietly, http_error_response, open_request, read_body, read_chunk,
 };
 
 pub fn resolver_status() -> Value {

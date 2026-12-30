@@ -3,10 +3,49 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 use openai_responses_proxy_rust_runtime::errors;
+
+/// Outcome of reading one line under a byte limit.
+#[derive(Debug, PartialEq, Eq)]
+pub enum LineRead {
+    Line,
+    Eof,
+    TooLong,
+    Timeout,
+    Closed,
+}
+
+/// Read one `\n`-terminated line, failing with `TooLong` instead of growing past `limit` bytes.
+pub fn read_line_bounded<R: BufRead>(
+    reader: &mut R,
+    line: &mut Vec<u8>,
+    limit: usize,
+) -> std::io::Result<LineRead> {
+    line.clear();
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            return Ok(if line.is_empty() {
+                LineRead::Eof
+            } else {
+                LineRead::Line
+            });
+        }
+        let next = available.iter().position(|&byte| byte == b'\n');
+        let take = next.map_or(available.len(), |position| position + 1);
+        if line.len() + take > limit {
+            return Ok(LineRead::TooLong);
+        }
+        line.extend_from_slice(&available[..take]);
+        reader.consume(take);
+        if next.is_some() {
+            return Ok(LineRead::Line);
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct ConnectionIo {
@@ -51,8 +90,33 @@ impl ConnectionIo {
             .map_err(|error| errors::plain(error.to_string()))
     }
 
-    pub fn read_line(&mut self, line: &mut Vec<u8>) -> std::io::Result<usize> {
-        self.reader.read_until(b'\n', line)
+    pub fn read_line(&mut self, line: &mut Vec<u8>, limit: usize, deadline: Instant) -> LineRead {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|remaining| !remaining.is_zero());
+        let Some(remaining) = remaining else {
+            return LineRead::Timeout;
+        };
+        if self
+            .reader
+            .get_ref()
+            .set_read_timeout(Some(remaining))
+            .is_err()
+        {
+            return LineRead::Closed;
+        }
+        match read_line_bounded(&mut self.reader, line, limit) {
+            Ok(outcome) => outcome,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                LineRead::Timeout
+            }
+            Err(_) => LineRead::Closed,
+        }
     }
 
     pub fn send_response(&mut self, status: i64, response_only: bool) {
@@ -260,9 +324,11 @@ fn reason_phrase(status: i64) -> &'static str {
         408 => "Request Timeout",
         409 => "Conflict",
         413 => "Payload Too Large",
+        414 => "URI Too Long",
         415 => "Unsupported Media Type",
         422 => "Unprocessable Entity",
         429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
         502 => "Bad Gateway",
         503 => "Service Unavailable",

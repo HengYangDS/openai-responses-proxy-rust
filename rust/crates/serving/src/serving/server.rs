@@ -4,15 +4,18 @@ use std::io::BufReader;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::control;
-use super::transport::{ConnectionIo, HandlerTransport};
+use super::transport::{ConnectionIo, HandlerTransport, LineRead};
 
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
+pub const MAX_REQUEST_LINE_BYTES: usize = 8192;
+pub const MAX_HEADER_LINE_BYTES: usize = 8192;
+pub const MAX_HEADER_COUNT: usize = 100;
 
 #[derive(Clone, Debug)]
 pub struct Bindings {
@@ -132,31 +135,26 @@ impl Handler {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn read_request_line(&mut self) -> errors::Result<Vec<u8>> {
-        let mut line = Vec::new();
-        let read = self.lock_io().read_line(&mut line);
-        match read {
-            Ok(0) => Ok(Vec::new()),
-            Ok(_) => Ok(line),
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-                ) =>
-            {
-                Err(errors::plain("timeout"))
-            }
-            Err(_) => Err(errors::plain("client_closed")),
-        }
-    }
-
     fn parse_request(&mut self) -> errors::Result<bool> {
         self.headers.clear();
         self.raw_requestline.clear();
         self.lock_io().header_entries.clear();
-        let line = self.read_request_line()?;
-        if line.is_empty() {
-            return Ok(false);
+        let deadline = Instant::now() + Duration::from_secs_f64(IDLE_KEEPALIVE_TIMEOUT_SECONDS);
+        let mut line = Vec::new();
+        let read = self
+            .lock_io()
+            .read_line(&mut line, MAX_REQUEST_LINE_BYTES, deadline);
+        match read {
+            LineRead::Line => {}
+            LineRead::Eof | LineRead::Closed => return Ok(false),
+            LineRead::TooLong => {
+                self.send_error(414, "Request line too long");
+                return Ok(false);
+            }
+            LineRead::Timeout => {
+                self.send_error(408, "Request timeout");
+                return Ok(false);
+            }
         }
         self.raw_requestline = line.clone();
         let text = String::from_utf8_lossy(&line);
@@ -173,16 +171,23 @@ impl Handler {
             let mut io = self.lock_io();
             io.http_version = version.to_string();
         }
+        let mut header_count = 0usize;
         loop {
             let mut header_line = Vec::new();
-            let read = self.lock_io().read_line(&mut header_line);
+            let read = self
+                .lock_io()
+                .read_line(&mut header_line, MAX_HEADER_LINE_BYTES, deadline);
             match read {
-                Ok(0) => break,
-                Ok(_) => {
+                LineRead::Line => {
                     let header_text = String::from_utf8_lossy(&header_line);
                     let header = header_text.trim_end_matches(['\r', '\n']);
                     if header.is_empty() {
                         break;
+                    }
+                    header_count += 1;
+                    if header_count > MAX_HEADER_COUNT {
+                        self.send_error(431, "Too many headers");
+                        return Ok(false);
                     }
                     if let Some((name, value)) = header.split_once(':') {
                         let name = name.trim().to_string();
@@ -193,7 +198,16 @@ impl Handler {
                         self.lock_io().header_entries.push((name, value));
                     }
                 }
-                Err(_) => {
+                LineRead::Eof => break,
+                LineRead::TooLong => {
+                    self.send_error(431, "Header line too long");
+                    return Ok(false);
+                }
+                LineRead::Timeout => {
+                    self.send_error(408, "Request timeout");
+                    return Ok(false);
+                }
+                LineRead::Closed => {
                     self.send_error(400, "Bad request syntax");
                     return Ok(false);
                 }

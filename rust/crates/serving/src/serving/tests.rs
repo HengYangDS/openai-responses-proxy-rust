@@ -1,5 +1,8 @@
+use std::io::BufReader;
+
 use serde_json::{Value, json};
 
+use super::transport::{LineRead, read_line_bounded};
 use super::{digest, identity, inventory};
 
 #[test]
@@ -110,4 +113,51 @@ fn inventory_rules_match_the_bundle_membership() {
     let missing =
         inventory::validated_serving_payload_sha256(json!({"bin/helper": "0".repeat(64)}));
     assert!(missing.is_err());
+}
+
+#[test]
+fn bounded_line_reader_accepts_lines_at_the_limit_and_rejects_longer() {
+    let mut reader = BufReader::new(&b"abc\nlonger-than-four\nxy"[..]);
+    let mut line = Vec::new();
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 4).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(line, b"abc\n");
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 4).unwrap(),
+        LineRead::TooLong
+    );
+    assert!(line.is_empty());
+    let mut reader = BufReader::new(&b"abcd\n"[..]);
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 5).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(line, b"abcd\n");
+}
+
+#[test]
+fn bounded_line_reader_reports_partial_final_line_and_eof() {
+    let mut reader = BufReader::new(&b"one\ntwo\n"[..]);
+    let mut line = Vec::new();
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 8).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 8).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(line, b"two\n");
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 8).unwrap(),
+        LineRead::Eof
+    );
+    let mut reader = BufReader::new(&b"tail"[..]);
+    assert_eq!(
+        read_line_bounded(&mut reader, &mut line, 8).unwrap(),
+        LineRead::Line
+    );
+    assert_eq!(line, b"tail");
 }

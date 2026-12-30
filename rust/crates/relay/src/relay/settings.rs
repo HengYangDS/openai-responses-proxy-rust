@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use openai_responses_proxy_rust_runtime::config::{self, Settings};
 
@@ -11,14 +11,14 @@ pub const LARGE_REQUEST_BYTES: usize = 400_000;
 pub const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
 
 struct RelaySettings {
-    settings: Settings,
+    settings: Arc<Settings>,
     proxy_log: Option<PathBuf>,
 }
 
 static SETTINGS: LazyLock<Mutex<Option<RelaySettings>>> = LazyLock::new(|| Mutex::new(None));
 
-fn defaults() -> Settings {
-    config::load(&HashMap::new()).expect("built-in runtime defaults are valid")
+fn defaults() -> Arc<Settings> {
+    Arc::new(config::load(&HashMap::new()).expect("built-in runtime defaults are valid"))
 }
 
 /// Apply the runtime configuration; an invalid source keeps the previous settings.
@@ -32,17 +32,17 @@ pub fn configure(source: HashMap<String, String>) {
         && let Ok(mut current) = SETTINGS.lock()
     {
         *current = Some(RelaySettings {
-            settings,
+            settings: Arc::new(settings),
             proxy_log,
         });
     }
 }
 
-fn current() -> Settings {
+fn current() -> Arc<Settings> {
     SETTINGS
         .lock()
         .ok()
-        .and_then(|settings| settings.as_ref().map(|relay| relay.settings.clone()))
+        .and_then(|settings| settings.as_ref().map(|relay| Arc::clone(&relay.settings)))
         .unwrap_or_else(defaults)
 }
 

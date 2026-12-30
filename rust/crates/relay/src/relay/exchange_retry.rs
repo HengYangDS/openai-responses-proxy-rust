@@ -33,8 +33,8 @@ fn http_error(
     error: &errors::ProductError,
     attempt: i64,
 ) -> errors::Result<String> {
-    let resolved =
-        upstream::http_error_response(error).unwrap_or_else(|| Value::String(error.to_string()));
+    let resolved = upstream::http_error_response(error)
+        .unwrap_or_else(|| upstream::ResponseLease::new(Value::String(error.to_string())));
     let error = &resolved;
     let deadline = exchange.deadline;
     let code_value = encoded::get_attr(error, "code")?;
@@ -326,13 +326,13 @@ fn transport_exhausted(
 pub fn open_upstream(
     exchange: &mut Exchange,
     transport: &dyn DownstreamTransport,
-) -> errors::Result<Option<Value>> {
+) -> errors::Result<Option<upstream::ResponseLease>> {
     let total = MAX_ATTEMPTS
         + settings::response_failed_max_stages()
         + RESPONSE_FAILED_DIALOGUE_SLOTS
         + INPUT_VARIANT_DIALOGUE_SLOTS
         + PROVIDER_BOUND_DEGRADATION_SLOTS;
-    let outcome = (|| -> errors::Result<Option<Value>> {
+    let outcome = (|| -> errors::Result<Option<upstream::ResponseLease>> {
         for attempt in 0..total {
             let response = match exchange_upstream(exchange, None, None) {
                 Ok(response) => response,
