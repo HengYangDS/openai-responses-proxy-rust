@@ -278,6 +278,44 @@ mod tests {
     }
 
     #[test]
+    fn recover_dialogue_and_build_recovery_agree() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [3]}}});
+        let bounded = 10000_i64.min(raw.len() as i64 / 2);
+        let refused = recover_dialogue(raw.clone(), 10000, Some(deps.clone()), None).unwrap();
+        let built = build_recovery(raw.clone(), bounded, Some(deps.clone()), None).unwrap();
+        assert_eq!(built["$tuple"][0], refused["$tuple"][0], "recovery differs");
+        for key in [
+            "original_bytes",
+            "recovery_bytes",
+            "retained_messages",
+            "dropped_input_items",
+            "prompt_cache_key_removed",
+        ] {
+            assert_eq!(
+                built["$tuple"][1]["attrs"][key], refused["$tuple"][1][key],
+                "metric {key} differs"
+            );
+        }
+        let recovered_again =
+            input::build_recovery(&raw, bounded, Some(deps), None).unwrap();
+        assert_eq!(recovered_again.dependencies, refused["$tuple"][2]);
+    }
+
+    #[test]
+    fn recovery_entry_points_reject_malformed_dependencies_alike() {
+        let raw = compaction_body(&"x".repeat(400));
+        let deps = json!({"$object": "Other", "attrs": {}});
+        let dialogue = recover_dialogue(raw.clone(), 10000, Some(deps.clone()), None).unwrap_err();
+        let built = input::build_recovery(&raw, 10000, Some(deps), None).unwrap_err();
+        assert_eq!(dialogue, built);
+        assert_eq!(
+            dialogue,
+            "MissingAttributeError: value of type 'Other' has no attribute 'required'"
+        );
+    }
+
+    #[test]
     fn second_stage_recovery_uses_returned_dependencies() {
         let raw = br#"{"model":"m","store":false,"input":[{"type":"message","role":"user","content":"old1"},{"type":"message","role":"assistant","content":"old2"},{"type":"agent_message","author":"a","recipient":"b","content":"note"},{"type":"message","role":"user","content":"new"}]}"#.to_vec();
         let deps = json!({"$object": "InputDependencies", "attrs": {"edges": [], "required": {"$set": [2]}}});

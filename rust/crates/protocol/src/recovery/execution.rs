@@ -380,91 +380,19 @@ pub fn build_recovery(
     input_dependencies: Option<Value>,
     prompt_cache_key_removed: Option<bool>,
 ) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics, Value)>> {
-    try_build(raw, budget, input_dependencies, prompt_cache_key_removed)
-}
-
-fn try_build(
-    raw: &[u8],
-    budget: i64,
-    input_dependencies: Option<Value>,
-    prompt_cache_key_removed: Option<bool>,
-) -> errors::Result<Option<(Vec<u8>, RecoveryMetrics, Value)>> {
-    if budget <= 0 {
-        return Ok(None);
-    }
-    let portable = sanitize(raw);
-    let Some(portable_body) = portable.body else {
+    let out =
+        super::input::build_recovery(raw, budget, input_dependencies, prompt_cache_key_removed)?;
+    let (Some(recovery), Some(metrics)) = (out.recovery, out.metrics) else {
         return Ok(None);
     };
-    let (Some(original), Some(payload)) = (json::loads(raw), json::loads(&portable_body)) else {
-        return Ok(None);
-    };
-    let (Some(original_entries), Some(payload_entries)) =
-        (entries_of(&original), entries_of(&payload))
-    else {
-        return Ok(None);
-    };
-    let removed_cache_key = prompt_cache_key_removed
-        .unwrap_or_else(|| dict_contains(&original_entries, "prompt_cache_key"));
-    let (Some(original_items), Some(input_items)) = (
-        dict_get(&original_entries, "input").and_then(as_list),
-        dict_get(&payload_entries, "input").and_then(as_list),
-    ) else {
-        return Ok(None);
-    };
-    let mut deps = deps::resolve(input_dependencies, &portable.input_dependencies);
-    let Some(turn) = items::current_turn(input_items) else {
-        return Ok(None);
-    };
-    let required = deps.required()?;
-    let retained_set: BTreeSet<i64> = turn.retained.union(required).copied().collect();
-    let retained: Vec<i64> = retained_set.iter().copied().collect();
-    if !deps.allows(&retained_set)? {
-        return Ok(None);
-    }
-    let mut dialogue: Vec<Value> = Vec::with_capacity(retained.len());
-    for &index in &retained {
-        let Some(item) = input_items.get(index as usize) else {
-            return Err(errors::labelled(
-                errors::INDEX_OUT_OF_RANGE,
-                "index out of range",
-            ));
-        };
-        dialogue.push(item.clone());
-    }
-    if dialogue.len() >= input_items.len() {
-        return Ok(None);
-    }
-    let mut candidate = payload_entries.clone();
-    set(&mut candidate, "input", Value::Array(dialogue.clone()));
-    let Ok(encoded) = json::dumps(&dict_to_value(&candidate), false, true) else {
-        return Ok(None);
-    };
-    let Some(recovery) = sanitize(&encoded).body else {
-        return Ok(None);
-    };
-    if recovery.len() as i64 > budget || recovery.len() >= raw.len() {
-        return Ok(None);
-    }
-    deps.retain(&retained);
-    let dependencies = deps.to_value();
-    let mut retained_messages: i64 = 0;
-    for item in &dialogue {
-        let Some(entries) = entries_of(item) else {
-            return Err(deps::attr_error(&deps::type_name(item), "get"));
-        };
-        if dict_get(&entries, "type").is_some_and(|v| str_equals(v, "message")) {
-            retained_messages += 1;
-        }
-    }
     let metrics = RecoveryMetrics {
-        original_bytes: raw.len() as i64,
-        recovery_bytes: recovery.len() as i64,
-        retained_messages,
-        dropped_input_items: original_items.len() as i64 - dialogue.len() as i64,
-        prompt_cache_key_removed: removed_cache_key,
+        original_bytes: metrics.original_bytes,
+        recovery_bytes: metrics.recovery_bytes,
+        retained_messages: metrics.retained_messages,
+        dropped_input_items: metrics.dropped_input_items,
+        prompt_cache_key_removed: metrics.prompt_cache_key_removed,
     };
-    Ok(Some((recovery, metrics, dependencies)))
+    Ok(Some((recovery, metrics, out.dependencies)))
 }
 
 /// `recover_dialogue`: apply the shared current-turn recovery within the failure budget.
