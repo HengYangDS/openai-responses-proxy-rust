@@ -7,7 +7,7 @@ The archive-head Proof of `release-0-3-4` failed once in `provider_bound_degrada
 ## What Changes
 
 - Remove the fixed 15-second deadline from `mock_upstream`; the mock thread runs until the test sets its stop flag.
-- Raise the listener test harness timeouts (mock read timeout, client read timeout, connect and health deadlines) to 30 seconds so scheduling delays under load do not close a connection mid-test.
+- Raise the listener test harness timeouts (mock read timeout, client read timeout, connect and health deadlines) to 60 seconds so scheduling delays under load do not close a connection mid-test.
 
 ## Capabilities
 

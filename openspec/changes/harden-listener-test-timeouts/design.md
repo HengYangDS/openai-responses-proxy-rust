@@ -20,8 +20,8 @@
 
 **Mock loop.** `mock_upstream` loops until its stop flag is set. Every test that starts it sets the flag and joins the thread; if a test panics earlier, the thread ends with the test process.
 
-**Timeouts.** Replace the mock read timeout, client read timeout, connect deadline and health deadline with a shared `HARNESS_TIMEOUT` of 30 seconds. The per-stream read timeout also bounds a misbehaving connection without being reachable by normal load.
+**Timeouts.** Replace the mock read timeout, client read timeout, connect deadline and health deadline with a shared `HARNESS_TIMEOUT` of 60 seconds. The per-stream read timeout also bounds a misbehaving connection without being reachable by normal load.
 
 ## Risks / Trade-offs
 
-- A genuinely hung listener now fails a test after 30 seconds instead of 5–10 seconds; that is slower but still terminating and avoids false failures.
+- A genuinely hung listener now fails a test after 60 seconds instead of 5–10 seconds; that is slower but still terminating and avoids false failures.

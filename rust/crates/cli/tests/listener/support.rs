@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 pub(crate) const VERSION: &str = include_str!("../../../../../VERSION");
 
 /// Generous harness timeout so scheduling delays under parallel tests do not close a connection.
-const HARNESS_TIMEOUT: Duration = Duration::from_secs(30);
+const HARNESS_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(crate) struct ListenerGuard(pub(crate) Child);
 
