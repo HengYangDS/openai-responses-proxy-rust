@@ -144,8 +144,9 @@ pub(crate) fn request_raw(
         head.push_str(&format!("Content-Length: {}\r\n", body.len()));
     }
     head.push_str("\r\n");
-    stream.write_all(head.as_bytes()).unwrap();
-    stream.write_all(body).unwrap();
+    let mut message = head.into_bytes();
+    message.extend_from_slice(body);
+    stream.write_all(&message).unwrap();
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).unwrap();
     raw
