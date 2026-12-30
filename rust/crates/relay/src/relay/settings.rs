@@ -10,26 +10,40 @@ use openai_responses_proxy_rust_runtime::config::{self, Settings};
 pub const LARGE_REQUEST_BYTES: usize = 400_000;
 pub const LOCAL_CLIENT_REFUSAL_LOG_SECONDS: f64 = 60.0;
 
-static SETTINGS: LazyLock<Mutex<Settings>> = LazyLock::new(|| Mutex::new(defaults()));
+struct RelaySettings {
+    settings: Settings,
+    proxy_log: Option<PathBuf>,
+}
+
+static SETTINGS: LazyLock<Mutex<Option<RelaySettings>>> = LazyLock::new(|| Mutex::new(None));
 
 fn defaults() -> Settings {
     config::load(&HashMap::new()).expect("built-in runtime defaults are valid")
 }
 
 /// Apply the runtime configuration; an invalid source keeps the defaults.
+/// Only a non-empty `PROXY_LOG` entry enables the operational log file.
 pub fn configure(source: HashMap<String, String>) {
+    let proxy_log = source
+        .get(&config::proxy_log_env())
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from);
     if let Ok(settings) = config::load(&source)
         && let Ok(mut current) = SETTINGS.lock()
     {
-        *current = settings;
+        *current = Some(RelaySettings {
+            settings,
+            proxy_log,
+        });
     }
 }
 
 fn current() -> Settings {
     SETTINGS
         .lock()
-        .map(|settings| settings.clone())
-        .unwrap_or_else(|_| defaults())
+        .ok()
+        .and_then(|settings| settings.as_ref().map(|relay| relay.settings.clone()))
+        .unwrap_or_else(defaults)
 }
 
 pub fn upstream_timeout() -> f64 {
@@ -68,8 +82,11 @@ pub fn response_failed_max_stages() -> i64 {
     current().response_failed_max_stages
 }
 
-pub fn proxy_log_path() -> PathBuf {
-    PathBuf::from(current().proxy_log.path)
+pub fn proxy_log_path() -> Option<PathBuf> {
+    SETTINGS
+        .lock()
+        .ok()
+        .and_then(|settings| settings.as_ref().and_then(|relay| relay.proxy_log.clone()))
 }
 
 pub fn proxy_log_max_bytes() -> i64 {
@@ -81,17 +98,22 @@ pub fn proxy_log_backup_count() -> i64 {
 }
 
 #[cfg(test)]
+pub(crate) static CONFIGURE_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn configure_applies_runtime_settings() {
+        let _guard = CONFIGURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut source = HashMap::new();
         source.insert(config::proxy_log_backup_count_env(), "7".to_string());
         source.insert(config::upstream_timeout_env(), "12.5".to_string());
         configure(source);
         assert_eq!(proxy_log_backup_count(), 7);
         assert_eq!(upstream_timeout(), 12.5);
+        assert!(proxy_log_path().is_none());
         configure(HashMap::new());
         assert_eq!(
             proxy_log_backup_count(),

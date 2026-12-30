@@ -101,11 +101,11 @@ static LOG_LOCK: Mutex<()> = Mutex::new(());
 static LINE_APPEND: AtomicU64 = AtomicU64::new(0);
 
 /// Write one bounded secret-safe operational line to disk and stderr.
+/// Writes only when the runtime configuration supplied an explicit `PROXY_LOG` path.
 pub fn log(message: &str) {
-    // Unit tests must not write the user's operational log or pollute test output.
-    if cfg!(test) {
+    let Some(path) = settings::proxy_log_path() else {
         return;
-    }
+    };
     let line = crate::runtime::bounded_log::redact(message, None);
     let payload = format!("{line}\n");
     let _ = LINE_APPEND.fetch_add(payload.len() as u64, Ordering::Relaxed);
@@ -113,7 +113,6 @@ pub fn log(message: &str) {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     };
-    let path = settings::proxy_log_path();
     let _ = append_line(&path, &payload);
     let _ = std::io::stderr().write_all(payload.as_bytes());
 }
@@ -134,4 +133,52 @@ fn append_line(path: &PathBuf, payload: &str) -> errors::Result<()> {
         .map_err(|e| errors::labelled(errors::IO, &e.to_string()))?;
     file.write_all(payload.as_bytes())
         .map_err(|e| errors::labelled(errors::IO, &e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::runtime::config;
+    use std::collections::HashMap;
+
+    #[test]
+    fn log_writes_only_with_an_injected_path() {
+        let _guard = settings::CONFIGURE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        settings::configure(HashMap::new());
+        let before = LINE_APPEND.load(Ordering::Relaxed);
+        log("unconfigured operational line");
+        assert_eq!(LINE_APPEND.load(Ordering::Relaxed), before);
+
+        let dir = std::env::temp_dir().join(format!(
+            "openai-responses-proxy-rust-log-test-{}",
+            std::process::id()
+        ));
+        let path = dir.join("proxy.log");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut source = HashMap::new();
+        source.insert(config::proxy_log_env(), path.to_string_lossy().into_owned());
+        settings::configure(source);
+        log("injected operational line");
+        assert!(LINE_APPEND.load(Ordering::Relaxed) > before);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("injected operational line"), "{written}");
+        settings::configure(HashMap::new());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn log_without_proxy_log_key_writes_nothing() {
+        let _guard = settings::CONFIGURE_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut source = HashMap::new();
+        source.insert(config::proxy_log_backup_count_env(), "3".to_string());
+        settings::configure(source);
+        let before = LINE_APPEND.load(Ordering::Relaxed);
+        log("path-less operational line");
+        assert_eq!(LINE_APPEND.load(Ordering::Relaxed), before);
+        settings::configure(HashMap::new());
+    }
 }
