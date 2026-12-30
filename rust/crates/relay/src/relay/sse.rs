@@ -104,6 +104,7 @@ struct StreamState {
     provider_bound_refusal: bool,
     wrote_downstream: bool,
     prelude: Vec<u8>,
+    prelude_bytes: i64,
     first_data: Vec<u8>,
     pending_release: bool,
     deadline: f64,
@@ -121,24 +122,22 @@ impl StreamState {
 
     fn emit(&mut self, data: &[u8], hold: bool) -> errors::Result<()> {
         let held = hold && !self.wrote_downstream && !self.pending_release;
-        let frame = chunk_frame(data);
         if held {
-            require_buffer_budget(self.prelude.len() as i64 + frame.len() as i64).map_err(
-                |_| {
-                    errors::labelled(
-                        errors::STREAM_BUFFER_LIMIT,
-                        "Pending SSE data exceeds its byte budget",
-                    )
-                },
-            )?;
-            self.prelude.extend_from_slice(&frame);
+            require_buffer_budget(self.prelude_bytes + data.len() as i64).map_err(|_| {
+                errors::labelled(
+                    errors::STREAM_BUFFER_LIMIT,
+                    "Pending SSE data exceeds its byte budget",
+                )
+            })?;
+            self.prelude.extend_from_slice(&chunk_frame(data));
+            self.prelude_bytes += data.len() as i64;
             return Ok(());
         }
         if !self.wrote_downstream && !self.pending_release {
             self.first_data.clear();
             self.first_data.extend_from_slice(data);
         }
-        self.prelude.extend_from_slice(&frame);
+        self.prelude.extend_from_slice(&chunk_frame(data));
         self.pending_release = true;
         Ok(())
     }
@@ -155,6 +154,7 @@ impl StreamState {
         let deadline = self.deadline;
         let first = std::mem::take(&mut self.first_data);
         let pending = std::mem::take(&mut self.prelude);
+        self.prelude_bytes = 0;
         self.pending_release = false;
         super::downstream::with_write_deadline(transport, deadline, || {
             if !self.wrote_downstream {
@@ -175,6 +175,7 @@ impl StreamState {
             self.flush(transport, on_first_write, response)
         } else {
             self.prelude.clear();
+            self.prelude_bytes = 0;
             Ok(())
         }
     }
@@ -263,6 +264,7 @@ pub fn read_one_stream(
         provider_bound_refusal: false,
         wrote_downstream: false,
         prelude: Vec::new(),
+        prelude_bytes: 0,
         first_data: Vec::new(),
         pending_release: false,
         deadline,
@@ -324,7 +326,7 @@ pub fn read_one_stream(
                             limit_hit = true;
                             break;
                         }
-                        let _ = state.flush(transport, on_first_write, response);
+                        state.flush(transport, on_first_write, response)?;
                         return Err(error);
                     }
                     if state.terminal_event.is_some()
@@ -354,7 +356,7 @@ pub fn read_one_stream(
                     state.buffer_limit(error);
                     break;
                 }
-                let _ = state.flush(transport, on_first_write, response);
+                state.flush(transport, on_first_write, response)?;
                 return Err(error);
             }
         }
