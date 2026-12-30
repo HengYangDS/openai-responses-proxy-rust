@@ -169,16 +169,19 @@ mod tests {
     }
 
     #[test]
-    fn log_without_proxy_log_key_writes_nothing() {
+    fn log_without_an_absolute_proxy_log_path_writes_nothing() {
         let _guard = settings::CONFIGURE_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let mut source = HashMap::new();
-        source.insert(config::proxy_log_backup_count_env(), "3".to_string());
-        settings::configure(source);
-        let before = LINE_APPEND.load(Ordering::Relaxed);
-        log("path-less operational line");
-        assert_eq!(LINE_APPEND.load(Ordering::Relaxed), before);
+        for source in [
+            HashMap::from([(config::proxy_log_backup_count_env(), "3".to_string())]),
+            HashMap::from([(config::proxy_log_env(), "relative.log".to_string())]),
+        ] {
+            settings::configure(source);
+            let before = LINE_APPEND.load(Ordering::Relaxed);
+            log("path-less operational line");
+            assert_eq!(LINE_APPEND.load(Ordering::Relaxed), before);
+        }
         settings::configure(HashMap::new());
     }
 }

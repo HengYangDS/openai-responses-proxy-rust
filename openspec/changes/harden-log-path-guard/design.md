@@ -20,7 +20,7 @@
 
 ## Decisions
 
-**Explicit log path.** `settings::SETTINGS` becomes `Mutex<Option<RelaySettings>>` where `RelaySettings` holds the parsed `Settings` and `proxy_log: Option<PathBuf>` recorded from a non-empty `PROXY_LOG` entry in the source passed to `configure`. All other getters fall back to `defaults()` when unconfigured, as before. `proxy_log_path()` returns `Option<PathBuf>`: `Some` only when the source supplied `PROXY_LOG`. `proxy_log_max_bytes()` and `proxy_log_backup_count()` keep their signatures.
+**Explicit log path.** `settings::SETTINGS` becomes `Mutex<Option<RelaySettings>>` where `RelaySettings` holds the parsed `Settings` and `proxy_log: Option<PathBuf>` recorded from an absolute `PROXY_LOG` entry in the source passed to `configure` (matching the runtime configuration's absolute-path rule). All other getters fall back to `defaults()` when unconfigured, as before. `proxy_log_path()` returns `Option<PathBuf>`: `Some` only when the source supplied `PROXY_LOG`. `proxy_log_max_bytes()` and `proxy_log_backup_count()` keep their signatures.
 
 **Path boundary guard.** `operational_log::log` resolves `settings::proxy_log_path()` first and returns without writing or touching `LINE_APPEND` when it is `None`; the `cfg!(test)` guard is removed. `append_line` keeps its path, rotation and parent-directory logic unchanged.
 

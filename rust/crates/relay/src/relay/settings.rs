@@ -21,12 +21,12 @@ fn defaults() -> Settings {
     config::load(&HashMap::new()).expect("built-in runtime defaults are valid")
 }
 
-/// Apply the runtime configuration; an invalid source keeps the defaults.
-/// Only a non-empty `PROXY_LOG` entry enables the operational log file.
+/// Apply the runtime configuration; an invalid source keeps the previous settings.
+/// Only an absolute `PROXY_LOG` entry enables the operational log file.
 pub fn configure(source: HashMap<String, String>) {
     let proxy_log = source
         .get(&config::proxy_log_env())
-        .filter(|value| !value.is_empty())
+        .filter(|value| value.starts_with('/'))
         .map(PathBuf::from);
     if let Ok(settings) = config::load(&source)
         && let Ok(mut current) = SETTINGS.lock()
