@@ -1,7 +1,6 @@
 mod support;
 
 use std::collections::BTreeMap;
-use std::net::TcpListener;
 use std::sync::atomic::Ordering;
 
 use serde_json::{Value, json};
@@ -17,12 +16,7 @@ fn relay_uses_real_upstream_for_catalog_json_and_sse() {
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
     let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener(&base);
     let authority = format!("127.0.0.1:{upstream_port}");
     let catalog_path = format!("/http/{authority}/v1/models");
     let catalog = parse_response(&request_raw(port, "GET", &catalog_path, &[], &[]));
@@ -101,12 +95,7 @@ fn provider_bound_degradation_records_accepted_recovery() {
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
     let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener(&base);
     let authority = format!("127.0.0.1:{upstream_port}");
     let body = br#"{"model":"gpt-5","store":false,"input":[{"type":"agent_message","author":"a","recipient":"b","content":"hello","encrypted_content":"abc"}]}"#;
     let response = parse_response(&request_raw(
@@ -177,12 +166,7 @@ fn json_incomplete_response_is_not_counted_completed() {
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
     let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener(&base);
     let authority = format!("127.0.0.1:{upstream_port}");
     let response = parse_response(&request_raw(
         port,
@@ -225,12 +209,7 @@ fn second_response_failed_stage_uses_remapped_dependencies() {
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
     let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener(&base);
     let authority = format!("127.0.0.1:{upstream_port}");
     let old = "x".repeat(120);
     let body = format!(
@@ -282,12 +261,8 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let raw = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener(&base);
+    let raw = request(port, "/healthz");
     let missing = request(port, "/unknown-route");
     let handoff = String::from_utf8_lossy(&request_raw(
         port,
@@ -329,19 +304,15 @@ fn configured_request_body_limit_rejects_oversized_requests() {
     std::fs::create_dir_all(&base).unwrap();
     let base = base.canonicalize().unwrap();
     let (upstream_port, stop_upstream, upstream_thread) = mock_upstream();
-    let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
-    let port = probe.local_addr().unwrap().port();
-    drop(probe);
-    let (root, _, _) = installed_fixture(&base, port);
-    let config_path = root.join("runtime-config.json");
-    let mut config: BTreeMap<String, Value> =
-        serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
-    config.insert("request_body_max_bytes".to_string(), json!(4096));
-    let mut text = serde_json::to_string(&config).unwrap();
-    text.push('\n');
-    std::fs::write(&config_path, text).unwrap();
-    let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
-    let _ = wait_for_health(port, &mut child.0);
+    let (port, _root, child) = start_listener_configured(&base, |root| {
+        let config_path = root.join("runtime-config.json");
+        let mut config: BTreeMap<String, Value> =
+            serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+        config.insert("request_body_max_bytes".to_string(), json!(4096));
+        let mut text = serde_json::to_string(&config).unwrap();
+        text.push('\n');
+        std::fs::write(&config_path, text).unwrap();
+    });
     let authority = format!("127.0.0.1:{upstream_port}");
     let body = vec![b' '; 5000];
     let refused = parse_response(&request_raw(

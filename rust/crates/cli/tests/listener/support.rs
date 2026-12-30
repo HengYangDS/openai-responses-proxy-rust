@@ -342,18 +342,46 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
     (port, stop, handle)
 }
 
-pub(crate) fn wait_for_health(port: u16, child: &mut Child) -> String {
+pub(crate) fn try_wait_for_health(port: u16, child: &mut Child) -> Result<String, String> {
     let deadline = Instant::now() + HARNESS_TIMEOUT;
     loop {
         if let Some(status) = child.try_wait().unwrap() {
-            panic!("listener exited early with {status}");
+            return Err(format!("listener exited early with {status}"));
         }
         match TcpStream::connect(("127.0.0.1", port)) {
-            Ok(_) => return request(port, "/healthz"),
+            Ok(_) => return Ok(request(port, "/healthz")),
             Err(_) if Instant::now() < deadline => {
                 std::thread::sleep(Duration::from_millis(50));
             }
-            Err(error) => panic!("listener did not start: {error}"),
+            Err(error) => return Err(format!("listener did not start: {error}")),
         }
     }
+}
+
+pub(crate) fn start_listener(base: &Path) -> (u16, std::path::PathBuf, ListenerGuard) {
+    start_listener_configured(base, |_| {})
+}
+
+pub(crate) fn start_listener_configured(
+    base: &Path,
+    configure: impl Fn(&Path),
+) -> (u16, std::path::PathBuf, ListenerGuard) {
+    let mut last = String::new();
+    for _ in 0..5 {
+        let probe = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+        let (root, _, _) = installed_fixture(base, port);
+        configure(&root);
+        let mut child = spawn_listener(&root.join("bin/openai-responses-proxy-rust"));
+        match try_wait_for_health(port, &mut child.0) {
+            Ok(_) => return (port, root, child),
+            Err(message) => {
+                last = message;
+                drop(child);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+    panic!("listener did not start after retries: {last}");
 }

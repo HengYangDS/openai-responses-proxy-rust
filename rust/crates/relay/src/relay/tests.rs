@@ -68,6 +68,9 @@ fn encoded_conversions_follow_markers() {
 
 #[test]
 fn provider_bound_degradation_swaps_in_the_sanitized_body() {
+    let _settings_guard = super::settings::CONFIGURE_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     use super::exchange::{apply_provider_bound_degradation, prepare_provider_bound_degradation};
     use super::exchange_state::{ExchangeRequest, build_exchange};
 
