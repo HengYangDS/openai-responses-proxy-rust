@@ -111,6 +111,7 @@ fn allows(command: &str, flag: &str) -> bool {
 
 fn parse_options(command: &str, args: &[String]) -> errors::Result<Options> {
     let mut options = Options::default();
+    let mut seen = std::collections::BTreeSet::new();
     let mut index = 0;
     while index < args.len() {
         let arg = &args[index];
@@ -124,6 +125,11 @@ fn parse_options(command: &str, args: &[String]) -> errors::Result<Options> {
         if !allows(command, name) {
             return Err(errors::plain(format!("Unknown option: {arg}.")));
         }
+        if !seen.insert(name.to_string()) {
+            return Err(errors::plain(format!(
+                "Option {name} was given more than once."
+            )));
+        }
         let take_value = |index: &mut usize, name: &str| -> errors::Result<String> {
             if let Some(value) = inline {
                 return Ok(value.to_string());
@@ -131,7 +137,7 @@ fn parse_options(command: &str, args: &[String]) -> errors::Result<Options> {
             *index += 1;
             args.get(*index).cloned().ok_or_else(|| {
                 errors::plain(format!(
-                    "Command \"{command}\" parameter {name} requires an argument."
+                    "Command \"{command}\" option {name} requires an argument."
                 ))
             })
         };
@@ -165,13 +171,13 @@ fn parse_options(command: &str, args: &[String]) -> errors::Result<Options> {
         index += 1;
     }
     if command == "install" && options.asset.is_none() {
-        return Err("Command \"install\" parameter --asset requires an argument.".into());
+        return Err("Command \"install\" is missing required option --asset.".into());
     }
     if command == "install" && options.trust_anchor.is_none() {
-        return Err("Command \"install\" parameter --trust-anchor requires an argument.".into());
+        return Err("Command \"install\" is missing required option --trust-anchor.".into());
     }
     if command == "rollback" && options.to_release.is_none() {
-        return Err("Command \"rollback\" parameter --to-release requires an argument.".into());
+        return Err("Command \"rollback\" is missing required option --to-release.".into());
     }
     Ok(options)
 }
@@ -345,14 +351,14 @@ pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     }
     if !PUBLIC_COMMANDS.contains(&first) {
         return error_result(
-            &format!("unknown command: {first}"),
+            &format!("Unknown command: {first}."),
             as_json,
             &command_line(&["--help"]),
         );
     }
-    if arguments[1..]
-        .iter()
-        .any(|argument| argument == "--help" || argument == "-h")
+    if arguments
+        .get(1)
+        .is_some_and(|argument| argument == "--help" || argument == "-h")
         && let Some(text) = help::command(first)
     {
         return (0, Some(format!("{text}\n")), None);

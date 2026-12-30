@@ -107,14 +107,16 @@ pub fn log(message: &str) {
         return;
     };
     let line = crate::runtime::bounded_log::redact(message, None);
-    let payload = format!("{line}\n");
+    let payload = format!(
+        "{}\n",
+        crate::runtime::bounded_log::operational_line("INFO", &line)
+    );
     let _ = LINE_APPEND.fetch_add(payload.len() as u64, Ordering::Relaxed);
     let _guard = match LOG_LOCK.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     };
     let _ = append_line(&path, &payload);
-    let _ = std::io::stderr().write_all(payload.as_bytes());
 }
 
 fn append_line(path: &PathBuf, payload: &str) -> errors::Result<()> {

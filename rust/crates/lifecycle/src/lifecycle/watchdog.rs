@@ -33,6 +33,7 @@ fn diagnostic(line: String) {
 }
 
 fn log_line(settings: &config::Settings, line: &str) {
+    let line = bounded_log::operational_line("INFO", line);
     let path = Path::new(&settings.watchdog_log.path);
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);

@@ -44,6 +44,7 @@ fn environment_source() -> HashMap<String, String> {
 
 fn log_line(line: &str) {
     use std::io::Write;
+    let line = openai_responses_proxy_rust_runtime::bounded_log::operational_line("INFO", line);
     let _ = writeln!(std::io::stderr().lock(), "{line}");
 }
 

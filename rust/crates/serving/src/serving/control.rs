@@ -38,5 +38,11 @@ fn write_json(
 
 pub fn send_status(handler: &mut Handler, bindings: &Bindings) -> errors::Result<()> {
     let payload = (bindings.runtime_status)();
-    write_json(handler, 200, &payload)
+    let accepting = payload.get("accepting") == Some(&Value::Bool(true));
+    let status = if !payload.is_empty() && accepting {
+        200
+    } else {
+        503
+    };
+    write_json(handler, status, &payload)
 }

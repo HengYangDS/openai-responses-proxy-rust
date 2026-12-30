@@ -75,6 +75,40 @@ fn unknown_command_fails_with_usage() {
     assert!(
         String::from_utf8(output.stderr)
             .unwrap()
-            .contains("unknown command: bogus")
+            .contains("Unknown command: bogus.")
+    );
+}
+
+#[test]
+fn help_is_only_recognised_as_the_first_option() {
+    let output = binary(&["install", "--asset", "-h"]);
+    assert_eq!(output.status.code(), Some(2));
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("Command \"install\" is missing required option --trust-anchor."),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("Commands"), "{stderr}");
+}
+
+#[test]
+fn missing_required_option_names_the_option() {
+    let output = binary(&["install"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("Command \"install\" is missing required option --asset.")
+    );
+}
+
+#[test]
+fn duplicate_options_are_rejected() {
+    let output = binary(&["status", "--port", "8793", "--port", "8794"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("Option --port was given more than once.")
     );
 }

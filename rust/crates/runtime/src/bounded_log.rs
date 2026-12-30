@@ -310,9 +310,42 @@ fn replace(from: &Path, to: &Path) -> errors::Result<()> {
     fs::rename(from, to).map_err(|error| errors::labelled(errors::IO, &error.to_string()))
 }
 
+/// Format one UTC civil timestamp (`YYYY-MM-DDTHH:MM:SSZ`) for Unix seconds.
+pub fn utc_timestamp_for(seconds: u64) -> String {
+    let days = (seconds / 86_400) as i64;
+    let rem = seconds % 86_400;
+    let (hour, minute, second) = (rem / 3_600, (rem % 3_600) / 60, rem % 60);
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    if month <= 2 {
+        year += 1;
+    }
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+/// Current UTC timestamp.
+pub fn utc_timestamp() -> String {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs());
+    utc_timestamp_for(seconds)
+}
+
+/// One operational log line with UTC timestamp and level prefix.
+pub fn operational_line(level: &str, message: &str) -> String {
+    format!("{} level={level} {message}", utc_timestamp())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{redact, rotate};
+    use super::{operational_line, redact, rotate, utc_timestamp_for};
     use std::fs;
     use std::path::PathBuf;
 
@@ -399,5 +432,19 @@ mod tests {
         assert_eq!(fs::read(dir.join("runtime.log.2")).unwrap(), b"def");
         assert!(!path.exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn utc_timestamp_formats_known_instants() {
+        assert_eq!(utc_timestamp_for(0), "1970-01-01T00:00:00Z");
+        assert_eq!(utc_timestamp_for(1_704_067_199), "2023-12-31T23:59:59Z");
+        assert_eq!(utc_timestamp_for(1_798_588_800), "2026-12-30T00:00:00Z");
+    }
+
+    #[test]
+    fn operational_line_prefixes_timestamp_and_level() {
+        let line = operational_line("INFO", "event=probe path=/");
+        assert!(line.ends_with("Z level=INFO event=probe path=/"), "{line}");
+        assert_eq!(line.matches(' ').count(), 3, "{line}");
     }
 }
