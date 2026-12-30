@@ -107,9 +107,9 @@ fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
-pub fn sse_event_data(raw_event: Vec<u8>) -> errors::Result<Value> {
+pub fn sse_event_data(raw_event: &[u8]) -> errors::Result<Value> {
     let mut fields: Vec<&[u8]> = Vec::new();
-    for line in splitlines(&raw_event) {
+    for line in splitlines(raw_event) {
         let (name, value) = match line.iter().position(|&b| b == b':') {
             Some(at) => (&line[..at], &line[at + 1..]),
             None => (line, &line[line.len()..]),
@@ -156,8 +156,8 @@ fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
-pub fn failure_diagnostic(error: Value) -> errors::Result<Value> {
-    let Some(dict) = as_dict(&error) else {
+pub fn failure_diagnostic(error: &Value) -> errors::Result<Value> {
+    let Some(dict) = as_dict(error) else {
         return Ok(json!({"$tuple": ["unknown", "none"]}));
     };
     let code = match dict.get("code") {
@@ -189,8 +189,8 @@ fn token_matches(points: &[u32], extra: u32) -> bool {
             .all(|&c| matches!(c, 0x61..=0x7a | 0x30..=0x39 | 0x5f) || c == extra)
 }
 
-pub fn stream_error_code(event: Value) -> errors::Result<String> {
-    let Some(dict) = as_dict(&event) else {
+pub fn stream_error_code(event: &Value) -> errors::Result<String> {
+    let Some(dict) = as_dict(event) else {
         return Ok("unknown".to_string());
     };
     let mut code = dict.get("code").filter(|v| !v.is_null());
@@ -208,8 +208,8 @@ pub fn stream_error_code(event: Value) -> errors::Result<String> {
     Ok(points.iter().filter_map(|&c| char::from_u32(c)).collect())
 }
 
-pub fn event_type_label(event_type: Value) -> errors::Result<String> {
-    let Some(points) = string_points(&event_type) else {
+pub fn event_type_label(event_type: &Value) -> errors::Result<String> {
+    let Some(points) = string_points(event_type) else {
         return Ok("untyped".to_string());
     };
     if points.is_empty() {
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn sse_event_data_reads_json() {
-        let call = |raw: &[u8]| sse_event_data(raw.to_vec());
+        let call = |raw: &[u8]| sse_event_data(raw);
         assert_eq!(
             call(b"data: {\"a\": NaN}").unwrap(),
             json!({"a": {"$num": "NaN"}})
@@ -351,7 +351,7 @@ mod tests {
 
     #[test]
     fn failure_diagnostic_finds_request_id() {
-        let diag = |error: Value| failure_diagnostic(error).unwrap();
+        let diag = |error: Value| failure_diagnostic(&error).unwrap();
         let uid = "12345678-1234-1234-1234-123456789abc";
         assert_eq!(
             diag(
@@ -385,33 +385,33 @@ mod tests {
     #[test]
     fn stream_error_code_and_event_type_label() {
         assert_eq!(
-            stream_error_code(json!({"code": "rate_limit_exceeded"})).unwrap(),
+            stream_error_code(&json!({"code": "rate_limit_exceeded"})).unwrap(),
             "rate_limit_exceeded"
         );
         assert_eq!(
-            stream_error_code(json!({"code": null, "error": {"code": "server_error"}})).unwrap(),
+            stream_error_code(&json!({"code": null, "error": {"code": "server_error"}})).unwrap(),
             "server_error"
         );
         assert_eq!(
-            stream_error_code(json!({"code": "", "error": {"code": "x"}})).unwrap(),
+            stream_error_code(&json!({"code": "", "error": {"code": "x"}})).unwrap(),
             "unknown"
         );
         assert_eq!(
-            stream_error_code(json!({"code": 5, "error": {"code": "x"}})).unwrap(),
+            stream_error_code(&json!({"code": 5, "error": {"code": "x"}})).unwrap(),
             "unknown"
         );
         assert_eq!(
-            stream_error_code(json!({"$object": {"code": "server_error"}})).unwrap(),
+            stream_error_code(&json!({"$object": {"code": "server_error"}})).unwrap(),
             "server_error"
         );
         assert_eq!(
-            event_type_label(json!("response.output_text.delta")).unwrap(),
+            event_type_label(&json!("response.output_text.delta")).unwrap(),
             "response.output_text.delta"
         );
-        assert_eq!(event_type_label(json!("")).unwrap(), "untyped");
-        assert_eq!(event_type_label(json!(123)).unwrap(), "untyped");
-        assert_eq!(event_type_label(json!("Bad")).unwrap(), "other");
-        assert_eq!(event_type_label(json!("a".repeat(65))).unwrap(), "other");
+        assert_eq!(event_type_label(&json!("")).unwrap(), "untyped");
+        assert_eq!(event_type_label(&json!(123)).unwrap(), "untyped");
+        assert_eq!(event_type_label(&json!("Bad")).unwrap(), "other");
+        assert_eq!(event_type_label(&json!("a".repeat(65))).unwrap(), "other");
     }
 
     #[test]

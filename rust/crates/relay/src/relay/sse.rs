@@ -41,7 +41,7 @@ fn require_buffer_budget(size: i64) -> Result<(), LimitError> {
     }
 }
 
-fn pop_event(buffer: &mut Vec<u8>, start: usize) -> Result<Option<Vec<u8>>, LimitError> {
+fn pop_event(buffer: &[u8], start: usize) -> Result<Option<usize>, LimitError> {
     let markers: [&[u8]; 3] = [b"\n\n", b"\r\n\r\n", b"\r\r"];
     let mut best: Option<(usize, usize)> = None;
     for marker in markers {
@@ -58,9 +58,7 @@ fn pop_event(buffer: &mut Vec<u8>, start: usize) -> Result<Option<Vec<u8>>, Limi
     };
     let boundary = index + length;
     require_buffer_budget(boundary as i64)?;
-    let event = buffer[..boundary].to_vec();
-    buffer.drain(..boundary);
-    Ok(Some(event))
+    Ok(Some(boundary))
 }
 
 fn find_from(buffer: &[u8], needle: &[u8], start: usize) -> Option<usize> {
@@ -106,7 +104,8 @@ struct StreamState {
     provider_bound_refusal: bool,
     wrote_downstream: bool,
     prelude: Vec<u8>,
-    prelude_bytes: i64,
+    first_data: Vec<u8>,
+    pending_release: bool,
     deadline: f64,
 }
 
@@ -120,50 +119,68 @@ impl StreamState {
         self.upstream_error = Some(error);
     }
 
-    fn emit(
-        &mut self,
-        transport: &dyn DownstreamTransport,
-        data: &[u8],
-        hold: bool,
-        on_first_write: FirstWrite<'_>,
-        response: &Value,
-    ) -> errors::Result<()> {
-        if hold && !self.wrote_downstream {
-            require_buffer_budget(self.prelude_bytes + data.len() as i64).map_err(|_| {
-                errors::labelled(
-                    errors::STREAM_BUFFER_LIMIT,
-                    "Pending SSE data exceeds its byte budget",
-                )
-            })?;
-            self.prelude.extend_from_slice(&chunk_frame(data));
-            self.prelude_bytes += data.len() as i64;
+    fn emit(&mut self, data: &[u8], hold: bool) -> errors::Result<()> {
+        let held = hold && !self.wrote_downstream && !self.pending_release;
+        let frame = chunk_frame(data);
+        if held {
+            require_buffer_budget(self.prelude.len() as i64 + frame.len() as i64).map_err(
+                |_| {
+                    errors::labelled(
+                        errors::STREAM_BUFFER_LIMIT,
+                        "Pending SSE data exceeds its byte budget",
+                    )
+                },
+            )?;
+            self.prelude.extend_from_slice(&frame);
             return Ok(());
         }
-        let deadline = self.deadline;
-        super::downstream::with_write_deadline(transport, deadline, || {
-            if !self.wrote_downstream {
-                on_first_write(response, data)?;
-                self.wrote_downstream = true;
-            }
-            if !self.prelude.is_empty() {
-                super::downstream::write_handler(transport, &self.prelude)?;
-            }
-            super::downstream::write_handler(transport, &chunk_frame(data))
-        })?;
-        self.prelude.clear();
-        self.prelude_bytes = 0;
+        if !self.wrote_downstream && !self.pending_release {
+            self.first_data.clear();
+            self.first_data.extend_from_slice(data);
+        }
+        self.prelude.extend_from_slice(&frame);
+        self.pending_release = true;
         Ok(())
     }
 
-    fn process_event(
+    fn flush(
         &mut self,
         transport: &dyn DownstreamTransport,
-        event: &[u8],
-        hold_provider_bound: bool,
         on_first_write: FirstWrite<'_>,
         response: &Value,
     ) -> errors::Result<()> {
-        let payload = match protocol::sse_event_data(event.to_vec()) {
+        if !self.pending_release {
+            return Ok(());
+        }
+        let deadline = self.deadline;
+        let first = std::mem::take(&mut self.first_data);
+        let pending = std::mem::take(&mut self.prelude);
+        self.pending_release = false;
+        super::downstream::with_write_deadline(transport, deadline, || {
+            if !self.wrote_downstream {
+                on_first_write(response, &first)?;
+                self.wrote_downstream = true;
+            }
+            super::downstream::write_handler(transport, &pending)
+        })
+    }
+
+    fn flush_if_released(
+        &mut self,
+        transport: &dyn DownstreamTransport,
+        on_first_write: FirstWrite<'_>,
+        response: &Value,
+    ) -> errors::Result<()> {
+        if self.pending_release {
+            self.flush(transport, on_first_write, response)
+        } else {
+            self.prelude.clear();
+            Ok(())
+        }
+    }
+
+    fn process_event(&mut self, event: &[u8], hold_provider_bound: bool) -> errors::Result<()> {
+        let payload = match protocol::sse_event_data(event) {
             Ok(payload) => payload,
             Err(error) => {
                 self.upstream_detail = "projection_failed".to_string();
@@ -178,26 +195,23 @@ impl StreamState {
             .and_then(|map| map.get("type"))
             .and_then(encoded::str_text)
             .unwrap_or_default();
-        self.last_event_type = protocol::event_type_label(Value::String(event_type.clone()))?;
+        self.last_event_type = protocol::event_type_label(&Value::String(event_type.clone()))?;
         if TERMINALS.contains(&event_type.as_str()) {
             self.terminal_event = Some(event_type.clone());
         }
         if event_type == "error" {
-            self.error_code = protocol::stream_error_code(payload.clone())?;
+            self.error_code = protocol::stream_error_code(&payload)?;
         }
         let response_body = payload
             .as_object()
             .and_then(|map| map.get("response"))
-            .filter(|value| value.is_object())
-            .cloned();
+            .filter(|value| value.is_object());
         let error = response_body
-            .as_ref()
             .and_then(|body| body.as_object())
             .and_then(|map| map.get("error"))
-            .cloned()
-            .unwrap_or(Value::Null);
+            .unwrap_or(&Value::Null);
         if event_type == "response.failed" {
-            let diagnostic = protocol::failure_diagnostic(error.clone())?;
+            let diagnostic = protocol::failure_diagnostic(error)?;
             let parts = diagnostic.get("$tuple").and_then(Value::as_array);
             if let Some(parts) = parts {
                 self.failure_code = parts
@@ -210,14 +224,14 @@ impl StreamState {
                     .unwrap_or_else(|| "none".to_string());
             }
         }
-        let nested_code = protocol::stream_error_code(json!({"error": error}))?;
+        let nested_code = protocol::stream_error_code(&json!({"error": error}))?;
         let provider_bound = (event_type == "error"
             && self.error_code == "invalid_encrypted_content")
             || (event_type == "response.failed" && nested_code == "invalid_encrypted_content");
         self.provider_bound_refusal = self.provider_bound_refusal || provider_bound;
         let retryable = event_type == "response.failed"
             && self.failure_code == "server_error"
-            && response_body.as_ref().is_some_and(|body| {
+            && response_body.is_some_and(|body| {
                 body.as_object()
                     .is_some_and(|map| !encoded::truthy(map.get("output").unwrap_or(&Value::Null)))
             });
@@ -225,7 +239,7 @@ impl StreamState {
             || HELD_TYPES.contains(&event_type.as_str())
             || retryable
             || (provider_bound && hold_provider_bound && !self.wrote_downstream);
-        self.emit(transport, event, hold, on_first_write, response)
+        self.emit(event, hold)
     }
 }
 
@@ -249,7 +263,8 @@ pub fn read_one_stream(
         provider_bound_refusal: false,
         wrote_downstream: false,
         prelude: Vec::new(),
-        prelude_bytes: 0,
+        first_data: Vec::new(),
+        pending_release: false,
         deadline,
     };
     let mut buffer: Vec<u8> = Vec::new();
@@ -286,8 +301,9 @@ pub fn read_one_stream(
         buffer.extend_from_slice(&chunk);
         let mut limit_hit = false;
         loop {
-            match pop_event(&mut buffer, search_start) {
+            match pop_event(&buffer, search_start) {
                 Err(LimitError) => {
+                    state.flush_if_released(transport, on_first_write, response)?;
                     state.buffer_limit(errors::labelled(
                         errors::STREAM_BUFFER_LIMIT,
                         "Pending SSE data exceeds its byte budget",
@@ -297,21 +313,18 @@ pub fn read_one_stream(
                     break;
                 }
                 Ok(None) => break,
-                Ok(Some(event)) => {
-                    let processed = state.process_event(
-                        transport,
-                        &event,
-                        hold_provider_bound,
-                        on_first_write,
-                        response,
-                    );
+                Ok(Some(boundary)) => {
+                    let processed = state.process_event(&buffer[..boundary], hold_provider_bound);
+                    buffer.drain(..boundary);
                     if let Err(error) = processed {
                         if error.is_class(errors::STREAM_BUFFER_LIMIT) {
+                            state.flush_if_released(transport, on_first_write, response)?;
                             state.buffer_limit(error);
                             buffer.clear();
                             limit_hit = true;
                             break;
                         }
+                        let _ = state.flush(transport, on_first_write, response);
                         return Err(error);
                     }
                     if state.terminal_event.is_some()
@@ -334,20 +347,19 @@ pub fn read_one_stream(
             };
             let mut event = std::mem::take(&mut buffer);
             event.extend_from_slice(terminator);
-            let result = state.process_event(
-                transport,
-                &event,
-                hold_provider_bound,
-                on_first_write,
-                response,
-            );
+            let result = state.process_event(&event, hold_provider_bound);
             if let Err(error) = result {
                 if error.is_class(errors::STREAM_BUFFER_LIMIT) {
+                    state.flush_if_released(transport, on_first_write, response)?;
                     state.buffer_limit(error);
                     break;
                 }
+                let _ = state.flush(transport, on_first_write, response);
                 return Err(error);
             }
+        }
+        if !limit_hit {
+            state.flush(transport, on_first_write, response)?;
         }
         if chunk.is_empty()
             || state.terminal_event.is_some()
