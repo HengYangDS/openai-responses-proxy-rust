@@ -1,9 +1,13 @@
 use std::io::BufReader;
+use std::net::TcpStream;
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::server::{self, DRAIN_TIMEOUT_SECONDS, MAX_CONNECTIONS};
 use super::transport::{LineRead, read_line_bounded};
-use super::{digest, identity, inventory};
+use super::{control, digest, identity, inventory};
 
 #[test]
 fn canonical_json_sorts_nested_keys_and_formats_encoded_values() {
@@ -177,4 +181,56 @@ fn bounded_line_reader_counts_bytes_across_buffer_refills() {
         LineRead::Line
     );
     assert_eq!(line, b"abcd");
+}
+
+fn test_server() -> Arc<server::ResilientProxyServer> {
+    Arc::new(
+        server::ResilientProxyServer::new(
+            ("127.0.0.1".to_string(), 0),
+            server::Bindings {
+                control: control::Bindings {
+                    runtime_status: Arc::new(serde_json::Map::new),
+                },
+                server_version: "test/0".to_string(),
+            },
+            true,
+        )
+        .unwrap(),
+    )
+}
+
+#[test]
+fn connection_slots_are_bounded_and_released_on_drop() {
+    let server = test_server();
+    let slots: Vec<_> = (0..MAX_CONNECTIONS)
+        .filter_map(|_| server.acquire_slot())
+        .collect();
+    assert_eq!(slots.len(), MAX_CONNECTIONS);
+    assert_eq!(server.active_connections(), MAX_CONNECTIONS);
+    assert!(server.acquire_slot().is_none());
+    drop(slots);
+    assert_eq!(server.active_connections(), 0);
+    assert!(server.acquire_slot().is_some());
+}
+
+#[test]
+fn server_close_wakes_accept_and_waits_for_active_connections() {
+    let server = test_server();
+    let address = server.local_addr().unwrap();
+    let serving = Arc::clone(&server);
+    let thread = std::thread::spawn(move || serving.serve_forever());
+    let client = TcpStream::connect(address).unwrap();
+    let wait_started = std::time::Instant::now();
+    while server.active_connections() == 0 && wait_started.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(server.active_connections(), 1);
+    server.server_close();
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(!thread.is_finished());
+    drop(client);
+    let join_started = std::time::Instant::now();
+    thread.join().unwrap();
+    assert!(join_started.elapsed() < Duration::from_secs(DRAIN_TIMEOUT_SECONDS as u64));
+    assert_eq!(server.active_connections(), 0);
 }

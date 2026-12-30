@@ -1,9 +1,9 @@
 //! Loopback HTTP server and route dispatch.
 
-use std::io::BufReader;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::io::{BufReader, Write};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use openai_responses_proxy_rust_runtime::errors;
@@ -16,6 +16,8 @@ pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
 pub const MAX_REQUEST_LINE_BYTES: usize = 8192;
 pub const MAX_HEADER_LINE_BYTES: usize = 8192;
 pub const MAX_HEADER_COUNT: usize = 100;
+pub const MAX_CONNECTIONS: usize = 128;
+pub const DRAIN_TIMEOUT_SECONDS: f64 = 10.0;
 
 #[derive(Clone, Debug)]
 pub struct Bindings {
@@ -28,6 +30,27 @@ pub struct ResilientProxyServer {
     pub bindings: Bindings,
     listener: TcpListener,
     stop: AtomicBool,
+    active: Mutex<usize>,
+    drained: Condvar,
+}
+
+#[derive(Debug)]
+pub(super) struct ConnectionSlot {
+    server: Arc<ResilientProxyServer>,
+}
+
+impl Drop for ConnectionSlot {
+    fn drop(&mut self) {
+        let mut active = self
+            .server
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *active = active.saturating_sub(1);
+        if *active == 0 {
+            self.server.drained.notify_all();
+        }
+    }
 }
 
 impl ResilientProxyServer {
@@ -46,50 +69,133 @@ impl ResilientProxyServer {
 
     fn build(listener: TcpListener, bindings: Bindings) -> errors::Result<Self> {
         listener.local_addr().map_err(|error| error.to_string())?;
-        let _ = listener.set_nonblocking(true);
         Ok(Self {
             bindings,
             listener,
             stop: AtomicBool::new(false),
+            active: Mutex::new(0),
+            drained: Condvar::new(),
         })
     }
 
     pub fn service_actions(&self) {}
 
+    pub fn local_addr(&self) -> errors::Result<SocketAddr> {
+        self.listener
+            .local_addr()
+            .map_err(|error| errors::plain(error.to_string()))
+    }
+
+    pub(super) fn acquire_slot(self: &Arc<Self>) -> Option<ConnectionSlot> {
+        let mut active = self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if *active >= MAX_CONNECTIONS {
+            return None;
+        }
+        *active += 1;
+        Some(ConnectionSlot {
+            server: Arc::clone(self),
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn active_connections(&self) -> usize {
+        *self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub fn server_close(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        if let Ok(address) = self.listener.local_addr() {
+            let target = match address.ip() {
+                IpAddr::V4(ip) if ip.is_unspecified() => {
+                    SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), address.port())
+                }
+                IpAddr::V6(ip) if ip.is_unspecified() => {
+                    SocketAddr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), address.port())
+                }
+                _ => address,
+            };
+            let _ = TcpStream::connect_timeout(&target, Duration::from_secs(1));
+        }
     }
 
     pub fn serve_forever(self: &Arc<Self>) {
         while !self.stop.load(Ordering::SeqCst) {
             match self.listener.accept() {
                 Ok((stream, address)) => {
-                    let _ = stream.set_nodelay(true);
-                    let _ = stream.set_read_timeout(Some(Duration::from_secs_f64(
-                        IDLE_KEEPALIVE_TIMEOUT_SECONDS,
-                    )));
-                    let server = Arc::clone(self);
-                    let _ = std::thread::Builder::new()
-                        .name("responses-proxy-connection".to_string())
-                        .spawn(move || {
-                            if let Ok(mut handler) = Handler::new(server, stream, address) {
-                                handler.handle_connection();
-                            }
-                        });
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    self.service_actions();
-                    std::thread::sleep(Duration::from_millis(5));
+                    if self.stop.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    self.start_connection(stream, address);
                 }
                 Err(_) => {
                     if self.stop.load(Ordering::SeqCst) {
                         break;
                     }
+                    self.service_actions();
                     std::thread::sleep(Duration::from_millis(5));
                 }
             }
         }
+        self.drain();
     }
+
+    fn start_connection(self: &Arc<Self>, stream: TcpStream, address: SocketAddr) {
+        let _ = stream.set_nodelay(true);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs_f64(
+            IDLE_KEEPALIVE_TIMEOUT_SECONDS,
+        )));
+        let Some(slot) = self.acquire_slot() else {
+            reject_connection(stream);
+            return;
+        };
+        let server = Arc::clone(self);
+        let _ = std::thread::Builder::new()
+            .name("responses-proxy-connection".to_string())
+            .spawn(move || {
+                let _slot = slot;
+                if let Ok(mut handler) = Handler::new(server, stream, address) {
+                    handler.handle_connection();
+                }
+            });
+    }
+
+    fn drain(&self) {
+        let deadline = Instant::now() + Duration::from_secs_f64(DRAIN_TIMEOUT_SECONDS);
+        let mut active = self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        while *active > 0 {
+            let Some(remaining) = deadline
+                .checked_duration_since(Instant::now())
+                .filter(|remaining| !remaining.is_zero())
+            else {
+                break;
+            };
+            let (guard, timeout) = self
+                .drained
+                .wait_timeout(active, remaining)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            active = guard;
+            if timeout.timed_out() {
+                break;
+            }
+        }
+    }
+}
+
+fn reject_connection(mut stream: TcpStream) {
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+    let _ = stream.write_all(
+        b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+    );
+    let _ = stream.flush();
 }
 
 #[derive(Debug)]
@@ -253,7 +359,11 @@ impl Handler {
     }
 
     fn handle_connection(&mut self) {
-        while self.handle_one_request() {}
+        while !self.server.stop.load(Ordering::SeqCst) {
+            if !self.handle_one_request() {
+                break;
+            }
+        }
     }
 
     fn dispatch(&mut self) {
