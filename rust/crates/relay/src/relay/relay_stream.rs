@@ -302,11 +302,13 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
                     result.detail.as_str(),
                     "projection_failed" | "deadline" | "buffer_limit"
                 )));
+    let mut terminal_write = Ok(());
     if sent {
         if result.terminal.is_some() {
-            downstream::with_write_deadline(relay.transport, relay.deadline, || {
-                write_handler(relay.transport, b"0\r\n\r\n")
-            })?;
+            terminal_write =
+                downstream::with_write_deadline(relay.transport, relay.deadline, || {
+                    write_handler(relay.transport, b"0\r\n\r\n")
+                });
         } else {
             relay.transport.set_close();
         }
@@ -350,6 +352,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
             result.last_event_type,
         ));
     }
+    terminal_write?;
     Ok(RelayOutcome {
         pre_content_exhausted: pre_content_exhausted && !http_relayed,
         outcome_unknown,
