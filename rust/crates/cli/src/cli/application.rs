@@ -373,6 +373,7 @@ pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
             );
         }
     };
+    let as_json = options.json;
     execute(first, options, as_json)
 }
 

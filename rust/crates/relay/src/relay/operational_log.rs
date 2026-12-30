@@ -100,7 +100,7 @@ pub fn safe_request_path(value: &str) -> String {
 static LOG_LOCK: Mutex<()> = Mutex::new(());
 static LINE_APPEND: AtomicU64 = AtomicU64::new(0);
 
-/// Write one bounded secret-safe operational line to disk and stderr.
+/// Write one bounded secret-safe operational line to the configured log file.
 /// Writes only when the runtime configuration supplied an explicit `PROXY_LOG` path.
 pub fn log(message: &str) {
     let Some(path) = settings::proxy_log_path() else {
@@ -166,6 +166,13 @@ mod tests {
         assert!(LINE_APPEND.load(Ordering::Relaxed) > before);
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(written.contains("injected operational line"), "{written}");
+        assert!(written.contains(" level=INFO "), "{written}");
+        assert!(
+            written
+                .trim_end()
+                .ends_with("Z level=INFO injected operational line"),
+            "{written}"
+        );
         settings::configure(HashMap::new());
         let _ = std::fs::remove_dir_all(&dir);
     }

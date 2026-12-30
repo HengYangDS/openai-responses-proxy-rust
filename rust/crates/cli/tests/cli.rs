@@ -112,3 +112,14 @@ fn duplicate_options_are_rejected() {
             .contains("Option --port was given more than once.")
     );
 }
+
+#[test]
+fn command_help_prints_when_first_after_command() {
+    let output = binary(&["status", "--help"]);
+    assert!(output.status.success());
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("Usage:") && stdout.contains("status"),
+        "{stdout}"
+    );
+}

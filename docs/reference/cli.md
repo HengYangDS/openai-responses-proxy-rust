@@ -66,7 +66,7 @@ Deployment, reload and status checks treat a non-200 answer as unhealthy.
 
 Operational, watchdog and listener entry lines start with a UTC timestamp and a level:
 `YYYY-MM-DDTHH:MM:SSZ level=INFO event=...`. The relay operational log is written only when the
-runtime configuration supplies an absolute `PROXY_LOG` path, is redacted and truncated to 1 KiB,
+runtime configuration supplies an absolute `PROXY_LOG` path, has its message redacted and truncated to 1 KiB before the prefix,
 and rotates by size. It is not mirrored to stderr, so the launchd stderr file only receives
 startup entry lines and crash output. Watchdog lines use the same prefix and rotate by their own
 settings.

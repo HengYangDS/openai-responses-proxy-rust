@@ -439,6 +439,7 @@ mod tests {
         assert_eq!(utc_timestamp_for(0), "1970-01-01T00:00:00Z");
         assert_eq!(utc_timestamp_for(1_704_067_199), "2023-12-31T23:59:59Z");
         assert_eq!(utc_timestamp_for(1_798_588_800), "2026-12-30T00:00:00Z");
+        assert_eq!(utc_timestamp_for(951_782_400), "2000-02-29T00:00:00Z");
     }
 
     #[test]
