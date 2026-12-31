@@ -295,6 +295,36 @@ mod checksum_properties {
             .prop_map(|parts| parts.concat())
     }
 
+    fn valid_manifest() -> impl Strategy<Value = (String, Vec<(String, String)>)> {
+        prop::collection::vec(hex_digest(), 1..4).prop_map(|digests| {
+            let entries: Vec<(String, String)> = digests
+                .iter()
+                .enumerate()
+                .map(|(index, digest)| (format!("file{index}.tar.gz"), digest.clone()))
+                .collect();
+            let text: String = entries
+                .iter()
+                .map(|(name, digest)| format!("{digest}  {name}\n"))
+                .collect();
+            (text, entries)
+        })
+    }
+
+    fn mutated_manifest() -> impl Strategy<Value = Vec<u8>> {
+        (
+            valid_manifest(),
+            any::<prop::sample::Index>(),
+            prop::sample::select(vec!["A", "Z", " ", "/", "\n", "g", "-", ""]),
+        )
+            .prop_map(|((text, _), index, insertion)| {
+                let mut bytes = text.into_bytes();
+                let at = index.index(bytes.len() + 1);
+                let replacement = insertion.as_bytes();
+                bytes.splice(at..at, replacement.iter().copied());
+                bytes
+            })
+    }
+
     proptest! {
         #[test]
         fn arbitrary_bytes_either_fail_or_hold_hex_digests(content in prop::collection::vec(any::<u8>(), 0..128)) {
@@ -308,23 +338,29 @@ mod checksum_properties {
         }
 
         #[test]
-        fn generated_checksum_manifests_round_trip(
-            digests in prop::collection::vec(hex_digest(), 1..4),
-        ) {
-            let entries: Vec<(String, String)> = digests
-                .iter()
-                .enumerate()
-                .map(|(index, digest)| (format!("file{index}.tar.gz"), digest.clone()))
-                .collect();
-            let text: String = entries
-                .iter()
-                .map(|(name, digest)| format!("{digest}  {name}\n"))
-                .collect();
+        fn mutated_manifests_either_fail_or_hold_hex_digests(content in mutated_manifest()) {
+            if let Ok(map) = parse_checksums(&content) {
+                for digest in map.values() {
+                    let text = digest.as_str().unwrap();
+                    prop_assert_eq!(text.len(), 64);
+                    prop_assert!(text.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+                }
+            }
+        }
+
+        #[test]
+        fn generated_checksum_manifests_round_trip((text, entries) in valid_manifest()) {
             let map = parse_checksums(text.as_bytes()).unwrap();
             prop_assert_eq!(map.len(), entries.len());
             for (name, digest) in &entries {
                 prop_assert_eq!(map.get(name).and_then(Value::as_str), Some(digest.as_str()));
             }
+        }
+
+        #[test]
+        fn duplicate_checksum_names_are_refused(first in hex_digest(), second in hex_digest()) {
+            let text = format!("{first}  same.tar.gz\n{second}  same.tar.gz\n");
+            prop_assert!(parse_checksums(text.as_bytes()).is_err());
         }
     }
 }

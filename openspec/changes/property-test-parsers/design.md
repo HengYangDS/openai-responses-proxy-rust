@@ -23,11 +23,11 @@
 
 `proptest = "1"` is declared in `[workspace.dependencies]` and referenced as a dev-dependency by `protocol`, `relay` and `lifecycle`.
 
-The new property modules live in `protocol/src/protocol/properties.rs` and `relay/src/relay/sse/tests.rs` (with `#[cfg(test)] mod tests;` in `sse.rs`), keeping each source file under the 500-line limit. `lifecycle` adds its properties to `artifact/tests.rs`.
+The new property modules live in `rust/crates/protocol/src/protocol/properties.rs` and `rust/crates/relay/src/relay/sse/tests.rs` (with `#[cfg(test)] mod tests;` in `sse.rs`), keeping each source file under the 500-line limit. `lifecycle` adds its properties to `artifact/tests.rs`.
 
-Property strategies stay small (byte vectors up to 128 or 256 bytes, short strings) so the default 256 cases per property run in well under a second per crate.
+Property strategies stay small (byte vectors up to 128 bytes, short strings) so the default 256 cases per property run in well under a second per crate. JSON properties feed characters from the JSON alphabet and generated `serde_json::Value` trees; the SSE frame-boundary strategy biases bytes toward `\r` and `\n` so boundaries occur often; the checksum properties mutate valid manifests and add a duplicate-name case, so both the accepted and the refused branches run. A separate test lowers `SSE_BUFFER_MAX_BYTES` under the settings lock and checks the budget error.
 
 ## Risks / Trade-offs
 
 - `proptest` adds transitive dev-dependencies to `Cargo.lock` and compile time for tests; release artifacts are unaffected because dev-dependencies are not built for binary releases.
-- A property that only asserts "does not panic" catches crashes, not wrong parsing; the round-trip and reference-scan properties cover correctness where a cheap reference exists.
+- A property that only asserts "does not panic" catches crashes, not wrong parsing; the round-trip, generated-node floor and reference-scan properties cover correctness where a cheap reference exists. The mutation properties check the postcondition for accepted inputs rather than asserting that every mutation is refused.
