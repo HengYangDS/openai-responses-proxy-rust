@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-31
+
+### Fixed
+
+- Local-client admission matches HTTP header names case-insensitively for `Host`, `Origin` and `Sec-Fetch-*`, so clients that send lowercase header names such as codex CLI are admitted instead of refused with `403 local_client_required`; lowercase browser headers are now refused as well.
+
 ## [0.3.5] - 2026-12-31
 
 ### Changed

@@ -554,7 +554,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openai-responses-proxy-rust-cli"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "openai-responses-proxy-rust-lifecycle",
  "openai-responses-proxy-rust-runtime",
@@ -565,7 +565,7 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-rust-lifecycle"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "openai-responses-proxy-rust-protocol",
  "openai-responses-proxy-rust-runtime",
@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-rust-protocol"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "openai-responses-proxy-rust-runtime",
  "proptest",
@@ -588,7 +588,7 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-rust-relay"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -606,14 +606,14 @@ dependencies = [
 
 [[package]]
 name = "openai-responses-proxy-rust-runtime"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "openai-responses-proxy-rust-serving"
-version = "0.3.5"
+version = "0.3.6"
 dependencies = [
  "openai-responses-proxy-rust-protocol",
  "openai-responses-proxy-rust-relay",
