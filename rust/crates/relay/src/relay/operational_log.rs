@@ -164,7 +164,10 @@ mod tests {
         let path = dir.join("proxy.log");
         let _ = std::fs::remove_dir_all(&dir);
         let mut source = HashMap::new();
-        source.insert(config::proxy_log_env(), path.to_string_lossy().into_owned());
+        source.insert(
+            config::environment_key("proxy_log"),
+            path.to_string_lossy().into_owned(),
+        );
         settings::configure(source);
         log("injected operational line");
         assert!(LINE_APPEND.load(Ordering::Relaxed) > before);
@@ -187,8 +190,14 @@ mod tests {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         for source in [
-            HashMap::from([(config::proxy_log_backup_count_env(), "3".to_string())]),
-            HashMap::from([(config::proxy_log_env(), "relative.log".to_string())]),
+            HashMap::from([(
+                config::environment_key("proxy_log_backup_count"),
+                "3".to_string(),
+            )]),
+            HashMap::from([(
+                config::environment_key("proxy_log"),
+                "relative.log".to_string(),
+            )]),
         ] {
             settings::configure(source);
             let before = LINE_APPEND.load(Ordering::Relaxed);

@@ -125,60 +125,16 @@ fn project(value: &Value) -> errors::Result<Map<String, Value>> {
         ));
     };
     let mut result = Map::new();
-    result.insert(config::home_env(), Value::String(install_dir.clone()));
-    result.insert(config::state_home_env(), Value::String(log_dir.clone()));
-    result.insert(
-        config::proxy_port_env(),
-        Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null))),
-    );
-    result.insert(
-        config::proxy_log_env(),
-        Value::String(config::posix_join(&log_dir, "proxy.log")),
-    );
-    result.insert(
-        config::watchdog_log_env(),
-        Value::String(config::posix_join(&log_dir, "watchdog.log")),
-    );
-    let fields = [
-        ("proxy_log_max_bytes", config::proxy_log_max_bytes_env()),
-        (
-            "proxy_log_backup_count",
-            config::proxy_log_backup_count_env(),
-        ),
-        (
-            "watchdog_log_max_bytes",
-            config::watchdog_log_max_bytes_env(),
-        ),
-        (
-            "watchdog_log_backup_count",
-            config::watchdog_log_backup_count_env(),
-        ),
-        ("upstream_timeout", config::upstream_timeout_env()),
-        ("upstream_read_timeout", config::upstream_read_timeout_env()),
-        (
-            "request_body_max_bytes",
-            config::request_body_max_bytes_env(),
-        ),
-        ("request_body_timeout", config::request_body_timeout_env()),
-        ("sse_buffer_max_bytes", config::sse_buffer_max_bytes_env()),
-        ("catalog_timeout", config::catalog_timeout_env()),
-        ("catalog_max_bytes", config::catalog_max_bytes_env()),
-        ("watchdog_interval", config::watchdog_interval_env()),
-        ("watchdog_max_backoff", config::watchdog_max_backoff_env()),
-        (
-            "response_failed_compaction_budget",
-            config::response_failed_compaction_budget_env(),
-        ),
-        (
-            "response_failed_max_stages",
-            config::response_failed_max_stages_env(),
-        ),
-    ];
-    for (field, name) in fields {
-        result.insert(
-            name,
-            Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null))),
-        );
+    for (field, _) in config::ENVIRONMENT_KEYS {
+        let value = match field {
+            "install_dir" => Value::String(install_dir.clone()),
+            "log_dir" => Value::String(log_dir.clone()),
+            "port" => Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null))),
+            "proxy_log" => Value::String(config::posix_join(&log_dir, "proxy.log")),
+            "watchdog_log" => Value::String(config::posix_join(&log_dir, "watchdog.log")),
+            _ => Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null))),
+        };
+        result.insert(config::environment_key(field), value);
     }
     Ok(result)
 }
@@ -333,6 +289,7 @@ pub fn normalized_path(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn from_executable_rejects_a_path_outside_the_payload_layout() {
@@ -366,14 +323,19 @@ mod tests {
         });
         let projected = project(&value).unwrap();
         assert_eq!(
-            projected.get(&config::home_env()).and_then(Value::as_str),
+            projected
+                .get(&config::environment_key("install_dir"))
+                .and_then(Value::as_str),
             Some("/opt/install")
         );
         assert_eq!(
             projected
-                .get(&config::proxy_log_env())
+                .get(&config::environment_key("proxy_log"))
                 .and_then(Value::as_str),
             Some("/var/log/proxy/proxy.log")
         );
+        let keys: BTreeSet<String> = projected.keys().cloned().collect();
+        let expected: BTreeSet<String> = config::runtime_environment().into_iter().collect();
+        assert_eq!(keys, expected);
     }
 }

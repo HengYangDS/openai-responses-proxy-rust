@@ -81,11 +81,11 @@ fn environment() -> errors::Result<(HashMap<String, String>, String, String)> {
         .filter_map(|(name, value)| value.as_str().map(|text| (name, text.to_string())))
         .collect();
     let install = source
-        .get(&config::home_env())
+        .get(&config::environment_key("install_dir"))
         .cloned()
         .ok_or_else(|| "runtime configuration install root is invalid".to_string())?;
     let state = source
-        .get(&config::state_home_env())
+        .get(&config::environment_key("log_dir"))
         .cloned()
         .ok_or_else(|| "runtime configuration state root is invalid".to_string())?;
     Ok((source, install, state))

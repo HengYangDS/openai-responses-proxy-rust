@@ -27,112 +27,46 @@ pub fn name(suffix: &str) -> String {
     format!("{ENVIRONMENT_PREFIX}_{suffix}")
 }
 
-pub fn home_env() -> String {
-    name("HOME")
-}
+pub const ENVIRONMENT_KEYS: [(&str, &str); 20] = [
+    ("install_dir", "HOME"),
+    ("log_dir", "STATE_HOME"),
+    ("port", "PROXY_PORT"),
+    ("proxy_log", "PROXY_LOG"),
+    ("watchdog_log", "WATCHDOG_LOG"),
+    ("proxy_log_max_bytes", "PROXY_LOG_MAX_BYTES"),
+    ("proxy_log_backup_count", "PROXY_LOG_BACKUP_COUNT"),
+    ("watchdog_log_max_bytes", "WATCHDOG_LOG_MAX_BYTES"),
+    ("watchdog_log_backup_count", "WATCHDOG_LOG_BACKUP_COUNT"),
+    ("upstream_timeout", "UPSTREAM_TIMEOUT"),
+    ("upstream_read_timeout", "UPSTREAM_READ_TIMEOUT"),
+    ("request_body_max_bytes", "REQUEST_BODY_MAX_BYTES"),
+    ("request_body_timeout", "REQUEST_BODY_TIMEOUT"),
+    ("sse_buffer_max_bytes", "SSE_BUFFER_MAX_BYTES"),
+    ("catalog_timeout", "CATALOG_TIMEOUT"),
+    ("catalog_max_bytes", "CATALOG_MAX_BYTES"),
+    ("watchdog_interval", "WATCHDOG_INTERVAL"),
+    ("watchdog_max_backoff", "WATCHDOG_MAX_BACKOFF"),
+    (
+        "response_failed_compaction_budget",
+        "RESPONSE_FAILED_COMPACTION_BUDGET",
+    ),
+    ("response_failed_max_stages", "RESPONSE_FAILED_MAX_STAGES"),
+];
 
-pub fn state_home_env() -> String {
-    name("STATE_HOME")
-}
-
-pub fn proxy_port_env() -> String {
-    name("PROXY_PORT")
-}
-
-pub fn proxy_log_env() -> String {
-    name("PROXY_LOG")
-}
-
-pub fn watchdog_log_env() -> String {
-    name("WATCHDOG_LOG")
-}
-
-pub fn proxy_log_max_bytes_env() -> String {
-    name("PROXY_LOG_MAX_BYTES")
-}
-
-pub fn proxy_log_backup_count_env() -> String {
-    name("PROXY_LOG_BACKUP_COUNT")
-}
-
-pub fn watchdog_log_max_bytes_env() -> String {
-    name("WATCHDOG_LOG_MAX_BYTES")
-}
-
-pub fn watchdog_log_backup_count_env() -> String {
-    name("WATCHDOG_LOG_BACKUP_COUNT")
-}
-
-pub fn upstream_timeout_env() -> String {
-    name("UPSTREAM_TIMEOUT")
-}
-
-pub fn upstream_read_timeout_env() -> String {
-    name("UPSTREAM_READ_TIMEOUT")
-}
-
-pub fn request_body_max_bytes_env() -> String {
-    name("REQUEST_BODY_MAX_BYTES")
-}
-
-pub fn request_body_timeout_env() -> String {
-    name("REQUEST_BODY_TIMEOUT")
-}
-
-pub fn sse_buffer_max_bytes_env() -> String {
-    name("SSE_BUFFER_MAX_BYTES")
-}
-
-pub fn catalog_timeout_env() -> String {
-    name("CATALOG_TIMEOUT")
-}
-
-pub fn catalog_max_bytes_env() -> String {
-    name("CATALOG_MAX_BYTES")
-}
-
-pub fn watchdog_interval_env() -> String {
-    name("WATCHDOG_INTERVAL")
-}
-
-pub fn watchdog_max_backoff_env() -> String {
-    name("WATCHDOG_MAX_BACKOFF")
-}
-
-pub fn response_failed_compaction_budget_env() -> String {
-    name("RESPONSE_FAILED_COMPACTION_BUDGET")
-}
-
-pub fn response_failed_max_stages_env() -> String {
-    name("RESPONSE_FAILED_MAX_STAGES")
+pub fn environment_key(field: &str) -> String {
+    let suffix = ENVIRONMENT_KEYS
+        .iter()
+        .find(|(name, _)| *name == field)
+        .map(|(_, suffix)| *suffix)
+        .unwrap_or_else(|| panic!("unknown configuration field: {field}"));
+    name(suffix)
 }
 
 pub fn runtime_environment() -> Vec<String> {
-    [
-        "HOME",
-        "STATE_HOME",
-        "PROXY_PORT",
-        "PROXY_LOG",
-        "WATCHDOG_LOG",
-        "PROXY_LOG_MAX_BYTES",
-        "PROXY_LOG_BACKUP_COUNT",
-        "WATCHDOG_LOG_MAX_BYTES",
-        "WATCHDOG_LOG_BACKUP_COUNT",
-        "UPSTREAM_TIMEOUT",
-        "UPSTREAM_READ_TIMEOUT",
-        "REQUEST_BODY_MAX_BYTES",
-        "REQUEST_BODY_TIMEOUT",
-        "SSE_BUFFER_MAX_BYTES",
-        "CATALOG_TIMEOUT",
-        "CATALOG_MAX_BYTES",
-        "WATCHDOG_INTERVAL",
-        "WATCHDOG_MAX_BACKOFF",
-        "RESPONSE_FAILED_COMPACTION_BUDGET",
-        "RESPONSE_FAILED_MAX_STAGES",
-    ]
-    .iter()
-    .map(|suffix| name(suffix))
-    .collect()
+    ENVIRONMENT_KEYS
+        .iter()
+        .map(|(_, suffix)| name(suffix))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -265,14 +199,14 @@ pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
 }
 
 pub fn data_dir(source: &HashMap<String, String>) -> String {
-    if let Some(override_path) = absolute_override(source, &home_env()) {
+    if let Some(override_path) = absolute_override(source, &environment_key("install_dir")) {
         return override_path;
     }
     default_data_dir(Some(source))
 }
 
 pub fn state_dir(source: &HashMap<String, String>) -> String {
-    if let Some(override_path) = absolute_override(source, &state_home_env()) {
+    if let Some(override_path) = absolute_override(source, &environment_key("log_dir")) {
         return override_path;
     }
     let home = home_dir();
@@ -362,16 +296,16 @@ fn number(
 }
 
 pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<i64> {
-    integer(source, &proxy_port_env(), DEFAULT_PORT, 1, 65535)
+    integer(source, &environment_key("port"), DEFAULT_PORT, 1, 65535)
 }
 
 pub fn proxy_log_path(source: &HashMap<String, String>) -> String {
-    absolute_path(source, &proxy_log_env())
+    absolute_path(source, &environment_key("proxy_log"))
         .unwrap_or_else(|| posix_join(&state_dir(source), "proxy.log"))
 }
 
 pub fn watchdog_log_path(source: &HashMap<String, String>) -> String {
-    absolute_path(source, &watchdog_log_env())
+    absolute_path(source, &environment_key("watchdog_log"))
         .unwrap_or_else(|| posix_join(&state_dir(source), "watchdog.log"))
 }
 
@@ -383,14 +317,14 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
             path: proxy_log_path(source),
             max_bytes: integer(
                 source,
-                &proxy_log_max_bytes_env(),
+                &environment_key("proxy_log_max_bytes"),
                 DEFAULT_PROXY_LOG_MAX_BYTES,
                 4 * 1024,
                 64 * 1024 * 1024,
             )?,
             backup_count: integer(
                 source,
-                &proxy_log_backup_count_env(),
+                &environment_key("proxy_log_backup_count"),
                 DEFAULT_PROXY_LOG_BACKUP_COUNT,
                 0,
                 10,
@@ -400,14 +334,14 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
             path: watchdog_log_path(source),
             max_bytes: integer(
                 source,
-                &watchdog_log_max_bytes_env(),
+                &environment_key("watchdog_log_max_bytes"),
                 DEFAULT_WATCHDOG_LOG_MAX_BYTES,
                 4 * 1024,
                 64 * 1024 * 1024,
             )?,
             backup_count: integer(
                 source,
-                &watchdog_log_backup_count_env(),
+                &environment_key("watchdog_log_backup_count"),
                 DEFAULT_WATCHDOG_LOG_BACKUP_COUNT,
                 0,
                 10,
@@ -415,77 +349,77 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
         },
         upstream_timeout: number(
             source,
-            &upstream_timeout_env(),
+            &environment_key("upstream_timeout"),
             DEFAULT_UPSTREAM_TIMEOUT,
             0.001,
             3600.0,
         )?,
         upstream_read_timeout: number(
             source,
-            &upstream_read_timeout_env(),
+            &environment_key("upstream_read_timeout"),
             DEFAULT_UPSTREAM_READ_TIMEOUT,
             0.001,
             3600.0,
         )?,
         request_body_max_bytes: integer(
             source,
-            &request_body_max_bytes_env(),
+            &environment_key("request_body_max_bytes"),
             DEFAULT_REQUEST_BODY_MAX_BYTES,
             4096,
             256 * 1024 * 1024,
         )?,
         request_body_timeout: number(
             source,
-            &request_body_timeout_env(),
+            &environment_key("request_body_timeout"),
             DEFAULT_REQUEST_BODY_TIMEOUT,
             0.001,
             300.0,
         )?,
         sse_buffer_max_bytes: integer(
             source,
-            &sse_buffer_max_bytes_env(),
+            &environment_key("sse_buffer_max_bytes"),
             DEFAULT_SSE_BUFFER_MAX_BYTES,
             4096,
             256 * 1024 * 1024,
         )?,
         catalog_timeout: number(
             source,
-            &catalog_timeout_env(),
+            &environment_key("catalog_timeout"),
             DEFAULT_CATALOG_TIMEOUT,
             0.001,
             300.0,
         )?,
         catalog_max_bytes: integer(
             source,
-            &catalog_max_bytes_env(),
+            &environment_key("catalog_max_bytes"),
             DEFAULT_CATALOG_MAX_BYTES,
             4096,
             64 * 1024 * 1024,
         )?,
         watchdog_interval: number(
             source,
-            &watchdog_interval_env(),
+            &environment_key("watchdog_interval"),
             DEFAULT_WATCHDOG_INTERVAL,
             0.1,
             3600.0,
         )?,
         watchdog_max_backoff: number(
             source,
-            &watchdog_max_backoff_env(),
+            &environment_key("watchdog_max_backoff"),
             DEFAULT_WATCHDOG_MAX_BACKOFF,
             0.1,
             86400.0,
         )?,
         response_failed_compaction_budget: integer(
             source,
-            &response_failed_compaction_budget_env(),
+            &environment_key("response_failed_compaction_budget"),
             DEFAULT_RESPONSE_FAILED_COMPACTION_BUDGET,
             4 * 1024,
             64 * 1024 * 1024,
         )?,
         response_failed_max_stages: integer(
             source,
-            &response_failed_max_stages_env(),
+            &environment_key("response_failed_max_stages"),
             DEFAULT_RESPONSE_FAILED_MAX_STAGES,
             0,
             8,
@@ -514,7 +448,7 @@ mod tests {
         assert_eq!(settings.request_body_max_bytes, 16 * 1024 * 1024);
 
         let mut invalid = HashMap::new();
-        invalid.insert(proxy_port_env(), "70000".to_string());
+        invalid.insert(environment_key("port"), "70000".to_string());
         assert_eq!(
             load(&invalid).unwrap_err(),
             "OPENAI_RESPONSES_PROXY_RUST_PROXY_PORT must be an integer in 1..65535"
@@ -525,5 +459,10 @@ mod tests {
     fn environment_names_share_the_product_prefix() {
         assert_eq!(name("HOME"), format!("{ENVIRONMENT_PREFIX}_HOME"));
         assert_eq!(runtime_environment().len(), 20);
+        let declared: Vec<String> = ENVIRONMENT_KEYS
+            .iter()
+            .map(|(field, _)| environment_key(field))
+            .collect();
+        assert_eq!(declared, runtime_environment());
     }
 }

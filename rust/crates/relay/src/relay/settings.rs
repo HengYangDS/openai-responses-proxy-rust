@@ -25,7 +25,7 @@ fn defaults() -> Arc<Settings> {
 /// Only an absolute `PROXY_LOG` entry enables the operational log file.
 pub(crate) fn configure(source: HashMap<String, String>) {
     let proxy_log = source
-        .get(&config::proxy_log_env())
+        .get(&config::environment_key("proxy_log"))
         .filter(|value| value.starts_with('/'))
         .map(PathBuf::from);
     if let Ok(settings) = config::load(&source)
@@ -108,8 +108,14 @@ mod tests {
     fn configure_applies_runtime_settings() {
         let _guard = CONFIGURE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut source = HashMap::new();
-        source.insert(config::proxy_log_backup_count_env(), "7".to_string());
-        source.insert(config::upstream_timeout_env(), "12.5".to_string());
+        source.insert(
+            config::environment_key("proxy_log_backup_count"),
+            "7".to_string(),
+        );
+        source.insert(
+            config::environment_key("upstream_timeout"),
+            "12.5".to_string(),
+        );
         configure(source);
         assert_eq!(proxy_log_backup_count(), 7);
         assert_eq!(upstream_timeout(), 12.5);

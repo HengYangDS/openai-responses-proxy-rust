@@ -40,7 +40,7 @@ pub fn installed_port(ctx: &InstallationContext) -> i64 {
         .and_then(|runtime| {
             let environment = runtime_spec::environment(&runtime_spec::path(&runtime)).ok()?;
             environment
-                .get(runtime_config::proxy_port_env())
+                .get(runtime_config::environment_key("port"))
                 .and_then(Value::as_str)
                 .and_then(|text| text.parse::<i64>().ok())
         })
