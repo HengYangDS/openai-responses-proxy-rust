@@ -20,7 +20,7 @@ Twenty configuration environment variables exist. Each is named by its own `*_en
 
 ## Decisions
 
-`ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20]` in `runtime/src/config.rs` lists `(field, suffix, source)`. The field is the name used by the native runtime configuration JSON for the fifteen validated settings (`proxy_log_max_bytes`, ...); the five derived values use `install_dir`, `log_dir`, `port`, `proxy_log` and `watchdog_log` and their `EnvironmentValue` variant says how `project()` computes them.
+`ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20]` in `runtime/src/config/environment.rs`, re-exported from `runtime::config`, lists `(field, suffix, source)`. The field is the name used by the native runtime configuration JSON for the fifteen validated settings (`proxy_log_max_bytes`, ...); the five derived values use `install_dir`, `log_dir`, `port`, `proxy_log` and `watchdog_log` and their `EnvironmentValue` variant says how `project()` computes them.
 
 `environment_key(field)` looks the field up and returns the prefixed name. Unknown fields panic, because every caller passes a static literal; no user input reaches it.
 

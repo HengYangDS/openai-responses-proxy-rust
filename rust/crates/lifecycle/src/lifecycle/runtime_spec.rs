@@ -122,7 +122,7 @@ fn project(value: &Value) -> errors::Result<Map<String, Value>> {
             config::EnvironmentValue::InstallDir => Value::String(install_dir.clone()),
             config::EnvironmentValue::LogDir => Value::String(log_dir.clone()),
             config::EnvironmentValue::Port => {
-                Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null)))
+                Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null)))
             }
             config::EnvironmentValue::ProxyLog => {
                 Value::String(config::posix_join(&log_dir, "proxy.log"))
