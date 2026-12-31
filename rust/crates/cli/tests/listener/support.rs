@@ -231,6 +231,7 @@ pub(crate) fn mock_upstream() -> (u16, Arc<AtomicBool>, std::thread::JoinHandle<
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(_) => break,
             };
+            let _ = stream.set_nonblocking(false);
             let _ = stream.set_read_timeout(Some(HARNESS_TIMEOUT));
             let Ok(clone) = stream.try_clone() else {
                 continue;
