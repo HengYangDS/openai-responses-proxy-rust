@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 
-use super::encoded;
+use super::{encoded, upstream};
 
 const LOOPBACK_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
 const BROWSER_HEADERS: [&str; 4] = [
@@ -166,12 +166,11 @@ pub(crate) fn is_local_client(address: &str, headers: &Value) -> errors::Result<
         return Ok(false);
     }
     for name in BROWSER_HEADERS {
-        if encoded::contains(headers, name)? {
+        if upstream::header_present(headers, name)? {
             return Ok(false);
         }
     }
-    let host =
-        encoded::dict_get_opt(headers, "Host")?.unwrap_or_else(|| Value::String(String::new()));
+    let host = upstream::header_value(headers, "Host", "")?;
     let host_text = encoded::str_text(&host).unwrap_or_else(|| display_scalar(&host));
     Ok(
         url_hostname(&host_text)
@@ -234,5 +233,64 @@ mod tests {
             assert_eq!(guard.active(), start + 1);
         }
         assert_eq!(active_responses(), start);
+    }
+
+    fn encoded_headers(pairs: &[(&str, &str)]) -> Value {
+        json!({"$dict": pairs.iter().map(|(name, value)| json!([name, value])).collect::<Vec<_>>()})
+    }
+
+    fn mixed_case(name: &str) -> String {
+        name.chars()
+            .enumerate()
+            .map(|(i, c)| {
+                if i % 2 == 0 {
+                    c.to_ascii_uppercase()
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn local_client_admission_matches_host_name_in_any_case() {
+        for name in ["host", "Host", "HOST", "hOsT"] {
+            for value in ["127.0.0.1:8793", "localhost:8793", "[::1]:8793"] {
+                let headers = encoded_headers(&[(name, value)]);
+                assert!(
+                    is_local_client("127.0.0.1", &headers).unwrap(),
+                    "{name}: {value}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn local_client_admission_refuses_browser_headers_in_any_name_case() {
+        for name in BROWSER_HEADERS {
+            for spelling in [name.to_lowercase(), name.to_uppercase(), mixed_case(name)] {
+                let headers = encoded_headers(&[("host", "127.0.0.1:8793"), (&spelling, "x")]);
+                assert!(
+                    !is_local_client("127.0.0.1", &headers).unwrap(),
+                    "{spelling}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn local_client_admission_keeps_value_and_address_rules() {
+        assert!(
+            !is_local_client("127.0.0.1", &encoded_headers(&[("host", "example.com")])).unwrap()
+        );
+        assert!(!is_local_client("127.0.0.1", &encoded_headers(&[])).unwrap());
+        assert!(
+            !is_local_client(
+                "192.168.1.10",
+                &encoded_headers(&[("host", "127.0.0.1:8793")])
+            )
+            .unwrap()
+        );
+        assert!(is_local_client("::1", &encoded_headers(&[("host", "[::1]:8793")])).unwrap());
     }
 }

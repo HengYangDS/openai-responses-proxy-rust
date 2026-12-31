@@ -13,15 +13,23 @@ pub(crate) fn user_agent() -> String {
 }
 
 pub(crate) fn header_value(headers: &Value, name: &str, default: &str) -> errors::Result<Value> {
+    Ok(header_entry(headers, name)?.unwrap_or_else(|| Value::String(default.to_string())))
+}
+
+pub(crate) fn header_present(headers: &Value, name: &str) -> errors::Result<bool> {
+    Ok(header_entry(headers, name)?.is_some())
+}
+
+fn header_entry(headers: &Value, name: &str) -> errors::Result<Option<Value>> {
     let normalized = casefold(name);
     for (key, value) in encoded::dict_items(headers)? {
         let key_text =
             encoded::str_text(&key).ok_or_else(|| encoded::attr_error(&key, "casefold"))?;
         if casefold(&key_text) == normalized {
-            return Ok(value);
+            return Ok(Some(value));
         }
     }
-    Ok(Value::String(default.to_string()))
+    Ok(None)
 }
 
 /// Case folding for the characters whose folding differs from lower-casing.

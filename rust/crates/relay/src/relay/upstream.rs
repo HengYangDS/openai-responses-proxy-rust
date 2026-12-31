@@ -13,7 +13,7 @@ pub(crate) fn exchange_deadline(message: &str) -> errors::ProductError {
     errors::labelled(EXCHANGE_DEADLINE, message)
 }
 
-pub(crate) use super::upstream_handlers::header_value;
+pub(crate) use super::upstream_handlers::{header_present, header_value};
 pub(crate) use super::upstream_io::{
     ResponseLease, close_quietly, http_error_response, open_request, read_body, read_chunk,
 };
