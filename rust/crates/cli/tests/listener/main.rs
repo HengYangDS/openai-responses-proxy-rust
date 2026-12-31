@@ -295,6 +295,38 @@ fn internal_listener_boots_from_an_installed_payload_and_answers_healthz() {
 }
 
 #[test]
+fn listener_exits_cleanly_on_sigterm() {
+    let base = std::env::temp_dir().join(format!(
+        "openai-responses-proxy-rust-signal-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let base = base.canonicalize().unwrap();
+    let (port, _root, mut child) = start_listener(&base);
+    let status = std::process::Command::new("kill")
+        .args(["-TERM", &child.0.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    let exit = loop {
+        if let Some(exit) = child.0.try_wait().unwrap() {
+            break exit;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "listener did not exit after SIGTERM"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    let connected = std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+    let _ = std::fs::remove_dir_all(&base);
+    assert!(exit.success(), "{exit}");
+    assert!(!connected, "listener port still accepts after SIGTERM");
+}
+
+#[test]
 fn configured_request_body_limit_rejects_oversized_requests() {
     let base = std::env::temp_dir().join(format!(
         "openai-responses-proxy-rust-body-limit-test-{}",

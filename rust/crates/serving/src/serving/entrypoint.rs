@@ -187,7 +187,26 @@ pub fn run() -> i32 {
             return 2;
         }
     };
+    install_signal_shutdown(&server);
     server.serve_forever();
     server.server_close();
     0
+}
+
+#[cfg(unix)]
+fn install_signal_shutdown(server: &Arc<ResilientProxyServer>) {
+    use signal_hook::consts::signal::{SIGINT, SIGTERM};
+    use signal_hook::iterator::Signals;
+
+    let Ok(mut signals) = Signals::new([SIGINT, SIGTERM]) else {
+        return;
+    };
+    let server = Arc::clone(server);
+    let _ = std::thread::Builder::new()
+        .name("responses-proxy-signals".to_string())
+        .spawn(move || {
+            if signals.forever().next().is_some() {
+                server.server_close();
+            }
+        });
 }
