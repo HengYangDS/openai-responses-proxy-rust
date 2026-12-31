@@ -285,3 +285,46 @@ fn admit_accepts_a_signed_archive_and_refuses_an_unauthorized_key() {
     assert!(error.to_string().contains("signature"), "{error}");
     let _ = std::fs::remove_dir_all(&directory);
 }
+
+mod checksum_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn hex_digest() -> impl Strategy<Value = String> {
+        prop::collection::vec(prop::sample::select(vec!["0", "1", "9", "a", "f"]), 64)
+            .prop_map(|parts| parts.concat())
+    }
+
+    proptest! {
+        #[test]
+        fn arbitrary_bytes_either_fail_or_hold_hex_digests(content in prop::collection::vec(any::<u8>(), 0..128)) {
+            if let Ok(map) = parse_checksums(&content) {
+                for digest in map.values() {
+                    let text = digest.as_str().unwrap();
+                    prop_assert_eq!(text.len(), 64);
+                    prop_assert!(text.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+                }
+            }
+        }
+
+        #[test]
+        fn generated_checksum_manifests_round_trip(
+            digests in prop::collection::vec(hex_digest(), 1..4),
+        ) {
+            let entries: Vec<(String, String)> = digests
+                .iter()
+                .enumerate()
+                .map(|(index, digest)| (format!("file{index}.tar.gz"), digest.clone()))
+                .collect();
+            let text: String = entries
+                .iter()
+                .map(|(name, digest)| format!("{digest}  {name}\n"))
+                .collect();
+            let map = parse_checksums(text.as_bytes()).unwrap();
+            prop_assert_eq!(map.len(), entries.len());
+            for (name, digest) in &entries {
+                prop_assert_eq!(map.get(name).and_then(Value::as_str), Some(digest.as_str()));
+            }
+        }
+    }
+}

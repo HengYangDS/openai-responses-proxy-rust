@@ -440,3 +440,6 @@ pub(crate) fn record_stream_outcome(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

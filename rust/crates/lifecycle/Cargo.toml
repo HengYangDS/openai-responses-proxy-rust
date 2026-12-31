@@ -17,3 +17,6 @@ openai-responses-proxy-rust-serving = { path = "../serving" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

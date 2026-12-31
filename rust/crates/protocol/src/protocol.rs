@@ -248,6 +248,9 @@ pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
 }
 
 #[cfg(test)]
+mod properties;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
