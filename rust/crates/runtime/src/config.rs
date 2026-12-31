@@ -27,37 +27,108 @@ pub fn name(suffix: &str) -> String {
     format!("{ENVIRONMENT_PREFIX}_{suffix}")
 }
 
-pub const ENVIRONMENT_KEYS: [(&str, &str); 20] = [
-    ("install_dir", "HOME"),
-    ("log_dir", "STATE_HOME"),
-    ("port", "PROXY_PORT"),
-    ("proxy_log", "PROXY_LOG"),
-    ("watchdog_log", "WATCHDOG_LOG"),
-    ("proxy_log_max_bytes", "PROXY_LOG_MAX_BYTES"),
-    ("proxy_log_backup_count", "PROXY_LOG_BACKUP_COUNT"),
-    ("watchdog_log_max_bytes", "WATCHDOG_LOG_MAX_BYTES"),
-    ("watchdog_log_backup_count", "WATCHDOG_LOG_BACKUP_COUNT"),
-    ("upstream_timeout", "UPSTREAM_TIMEOUT"),
-    ("upstream_read_timeout", "UPSTREAM_READ_TIMEOUT"),
-    ("request_body_max_bytes", "REQUEST_BODY_MAX_BYTES"),
-    ("request_body_timeout", "REQUEST_BODY_TIMEOUT"),
-    ("sse_buffer_max_bytes", "SSE_BUFFER_MAX_BYTES"),
-    ("catalog_timeout", "CATALOG_TIMEOUT"),
-    ("catalog_max_bytes", "CATALOG_MAX_BYTES"),
-    ("watchdog_interval", "WATCHDOG_INTERVAL"),
-    ("watchdog_max_backoff", "WATCHDOG_MAX_BACKOFF"),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnvironmentValue {
+    InstallDir,
+    LogDir,
+    Port,
+    ProxyLog,
+    WatchdogLog,
+    Setting,
+}
+
+pub const ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20] = [
+    ("install_dir", "HOME", EnvironmentValue::InstallDir),
+    ("log_dir", "STATE_HOME", EnvironmentValue::LogDir),
+    ("port", "PROXY_PORT", EnvironmentValue::Port),
+    ("proxy_log", "PROXY_LOG", EnvironmentValue::ProxyLog),
+    (
+        "watchdog_log",
+        "WATCHDOG_LOG",
+        EnvironmentValue::WatchdogLog,
+    ),
+    (
+        "proxy_log_max_bytes",
+        "PROXY_LOG_MAX_BYTES",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "proxy_log_backup_count",
+        "PROXY_LOG_BACKUP_COUNT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "watchdog_log_max_bytes",
+        "WATCHDOG_LOG_MAX_BYTES",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "watchdog_log_backup_count",
+        "WATCHDOG_LOG_BACKUP_COUNT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "upstream_timeout",
+        "UPSTREAM_TIMEOUT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "upstream_read_timeout",
+        "UPSTREAM_READ_TIMEOUT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "request_body_max_bytes",
+        "REQUEST_BODY_MAX_BYTES",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "request_body_timeout",
+        "REQUEST_BODY_TIMEOUT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "sse_buffer_max_bytes",
+        "SSE_BUFFER_MAX_BYTES",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "catalog_timeout",
+        "CATALOG_TIMEOUT",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "catalog_max_bytes",
+        "CATALOG_MAX_BYTES",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "watchdog_interval",
+        "WATCHDOG_INTERVAL",
+        EnvironmentValue::Setting,
+    ),
+    (
+        "watchdog_max_backoff",
+        "WATCHDOG_MAX_BACKOFF",
+        EnvironmentValue::Setting,
+    ),
     (
         "response_failed_compaction_budget",
         "RESPONSE_FAILED_COMPACTION_BUDGET",
+        EnvironmentValue::Setting,
     ),
-    ("response_failed_max_stages", "RESPONSE_FAILED_MAX_STAGES"),
+    (
+        "response_failed_max_stages",
+        "RESPONSE_FAILED_MAX_STAGES",
+        EnvironmentValue::Setting,
+    ),
 ];
 
 pub fn environment_key(field: &str) -> String {
     let suffix = ENVIRONMENT_KEYS
         .iter()
-        .find(|(name, _)| *name == field)
-        .map(|(_, suffix)| *suffix)
+        .find(|(name, _, _)| *name == field)
+        .map(|(_, suffix, _)| *suffix)
         .unwrap_or_else(|| panic!("unknown configuration field: {field}"));
     name(suffix)
 }
@@ -65,7 +136,7 @@ pub fn environment_key(field: &str) -> String {
 pub fn runtime_environment() -> Vec<String> {
     ENVIRONMENT_KEYS
         .iter()
-        .map(|(_, suffix)| name(suffix))
+        .map(|(_, suffix, _)| name(suffix))
         .collect()
 }
 
@@ -428,41 +499,4 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loopback_urls_use_the_listener_host() {
-        assert_eq!(
-            loopback_url(8792, "/responses"),
-            "http://127.0.0.1:8792/responses"
-        );
-    }
-
-    #[test]
-    fn load_applies_defaults_and_rejects_out_of_range_values() {
-        let source = HashMap::new();
-        let settings = load(&source).unwrap();
-        assert_eq!(settings.port, DEFAULT_PORT);
-        assert_eq!(settings.proxy_log.max_bytes, DEFAULT_PROXY_LOG_MAX_BYTES);
-        assert_eq!(settings.request_body_max_bytes, 16 * 1024 * 1024);
-
-        let mut invalid = HashMap::new();
-        invalid.insert(environment_key("port"), "70000".to_string());
-        assert_eq!(
-            load(&invalid).unwrap_err(),
-            "OPENAI_RESPONSES_PROXY_RUST_PROXY_PORT must be an integer in 1..65535"
-        );
-    }
-
-    #[test]
-    fn environment_names_share_the_product_prefix() {
-        assert_eq!(name("HOME"), format!("{ENVIRONMENT_PREFIX}_HOME"));
-        assert_eq!(runtime_environment().len(), 20);
-        let declared: Vec<String> = ENVIRONMENT_KEYS
-            .iter()
-            .map(|(field, _)| environment_key(field))
-            .collect();
-        assert_eq!(declared, runtime_environment());
-    }
-}
+mod tests;

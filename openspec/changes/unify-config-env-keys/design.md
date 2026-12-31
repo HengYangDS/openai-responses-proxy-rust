@@ -20,11 +20,11 @@ Twenty configuration environment variables exist. Each is named by its own `*_en
 
 ## Decisions
 
-`ENVIRONMENT_KEYS: [(&str, &str); 20]` in `runtime/src/config.rs` lists `(field, suffix)`. The field is the name used by the native runtime configuration JSON for the fifteen validated settings (`proxy_log_max_bytes`, ...); the five derived values use `install_dir`, `log_dir`, `port`, `proxy_log` and `watchdog_log`.
+`ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20]` in `runtime/src/config.rs` lists `(field, suffix, source)`. The field is the name used by the native runtime configuration JSON for the fifteen validated settings (`proxy_log_max_bytes`, ...); the five derived values use `install_dir`, `log_dir`, `port`, `proxy_log` and `watchdog_log` and their `EnvironmentValue` variant says how `project()` computes them.
 
 `environment_key(field)` looks the field up and returns the prefixed name. Unknown fields panic, because every caller passes a static literal; no user input reaches it.
 
-`runtime_environment()` maps the table to prefixed names. `runtime_spec::project()` iterates the table: `install_dir` and `log_dir` become the two root paths, `port` becomes its text, `proxy_log` and `watchdog_log` join the log directory, and every other field is copied from the configuration JSON by its own name. A projection test asserts the result has exactly the table's keys.
+`runtime_environment()` maps the table to prefixed names. `runtime_spec::project()` iterates the table and matches on the source value exhaustively, so renaming a table field is a compile error rather than a silent `"null"`. The schema field list that `runtime_spec::read()` validates is derived from the same table by excluding the two log-path entries, so the configuration JSON schema has one declaration too.
 
 ## Risks / Trade-offs
 

@@ -16,26 +16,18 @@ use super::owned_files;
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
 pub const SCHEMA_VERSION: i64 = 1;
 
-const FIELDS: [&str; 18] = [
-    "install_dir",
-    "log_dir",
-    "port",
-    "proxy_log_max_bytes",
-    "proxy_log_backup_count",
-    "watchdog_log_max_bytes",
-    "watchdog_log_backup_count",
-    "upstream_timeout",
-    "upstream_read_timeout",
-    "watchdog_interval",
-    "watchdog_max_backoff",
-    "response_failed_compaction_budget",
-    "response_failed_max_stages",
-    "request_body_max_bytes",
-    "request_body_timeout",
-    "sse_buffer_max_bytes",
-    "catalog_timeout",
-    "catalog_max_bytes",
-];
+fn schema_fields() -> Vec<&'static str> {
+    config::ENVIRONMENT_KEYS
+        .iter()
+        .filter(|(_, _, value)| {
+            !matches!(
+                value,
+                config::EnvironmentValue::ProxyLog | config::EnvironmentValue::WatchdogLog
+            )
+        })
+        .map(|(field, _, _)| *field)
+        .collect()
+}
 
 pub fn path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(FILENAME)
@@ -125,14 +117,22 @@ fn project(value: &Value) -> errors::Result<Map<String, Value>> {
         ));
     };
     let mut result = Map::new();
-    for (field, _) in config::ENVIRONMENT_KEYS {
-        let value = match field {
-            "install_dir" => Value::String(install_dir.clone()),
-            "log_dir" => Value::String(log_dir.clone()),
-            "port" => Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null))),
-            "proxy_log" => Value::String(config::posix_join(&log_dir, "proxy.log")),
-            "watchdog_log" => Value::String(config::posix_join(&log_dir, "watchdog.log")),
-            _ => Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null))),
+    for (field, _, source) in config::ENVIRONMENT_KEYS {
+        let value = match source {
+            config::EnvironmentValue::InstallDir => Value::String(install_dir.clone()),
+            config::EnvironmentValue::LogDir => Value::String(log_dir.clone()),
+            config::EnvironmentValue::Port => {
+                Value::String(encoded::value_text(map.get("port").unwrap_or(&Value::Null)))
+            }
+            config::EnvironmentValue::ProxyLog => {
+                Value::String(config::posix_join(&log_dir, "proxy.log"))
+            }
+            config::EnvironmentValue::WatchdogLog => {
+                Value::String(config::posix_join(&log_dir, "watchdog.log"))
+            }
+            config::EnvironmentValue::Setting => {
+                Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null)))
+            }
         };
         result.insert(config::environment_key(field), value);
     }
@@ -159,7 +159,7 @@ fn read(target: &Path) -> errors::Result<Value> {
             "native runtime configuration schema is unsupported; remove the installation with the release that wrote it, then install this release",
         ));
     };
-    let mut required: Vec<&str> = FIELDS.to_vec();
+    let mut required = schema_fields();
     required.push("schema_version");
     let schema = map.get("schema_version").cloned().unwrap_or(Value::Null);
     let keys_match =
@@ -289,7 +289,6 @@ pub fn normalized_path(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeSet;
 
     #[test]
     fn from_executable_rejects_a_path_outside_the_payload_layout() {
@@ -334,8 +333,18 @@ mod tests {
                 .and_then(Value::as_str),
             Some("/var/log/proxy/proxy.log")
         );
-        let keys: BTreeSet<String> = projected.keys().cloned().collect();
-        let expected: BTreeSet<String> = config::runtime_environment().into_iter().collect();
-        assert_eq!(keys, expected);
+        let port = projected
+            .get(&config::environment_key("port"))
+            .and_then(Value::as_str);
+        assert_eq!(port, Some("8792"));
+        let timeout = projected
+            .get(&config::environment_key("upstream_timeout"))
+            .and_then(Value::as_str);
+        assert_eq!(timeout, Some("900.0"));
+        let stages = projected
+            .get(&config::environment_key("response_failed_max_stages"))
+            .and_then(Value::as_str);
+        assert_eq!(stages, Some("3"));
+        assert_eq!(projected.len(), config::ENVIRONMENT_KEYS.len());
     }
 }

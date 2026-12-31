@@ -6,8 +6,8 @@ Every configuration field's environment key is declared three times: as a one-li
 
 ## What Changes
 
-- Replace the 20 `*_env()` accessors and the `runtime_environment()` suffix list with one `ENVIRONMENT_KEYS` table of `(configuration field, environment suffix)` pairs and `environment_key(field)` in `runtime/src/config.rs`.
-- Derive `runtime_environment()` and `runtime_spec::project()` from the table, and move the remaining callers in `lifecycle` and `relay` to `environment_key`.
+- Replace the 20 `*_env()` accessors and the `runtime_environment()` suffix list with one `ENVIRONMENT_KEYS` table of `(configuration field, environment suffix, value source)` rows and `environment_key(field)` in `runtime/src/config.rs`.
+- Derive `runtime_environment()`, the `runtime_spec` schema field list and `runtime_spec::project()` from the table, and move the remaining callers in `lifecycle` and `relay` to `environment_key`.
 
 ## Capabilities
 
