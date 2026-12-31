@@ -203,7 +203,7 @@ fn sign_checksums(key: &Path, checksums: &Path) {
             "-f",
             key.to_str().unwrap(),
             "-n",
-            "openai-responses-proxy-rust-release",
+            identity::RELEASE_NAMESPACE,
             checksums.to_str().unwrap(),
         ],
         None,
@@ -251,7 +251,9 @@ fn admit_accepts_a_signed_archive_and_refuses_an_unauthorized_key() {
     let key = directory.join("key");
     let public = write_signing_key(&key);
     let anchor_text = format!(
-        "openai-responses-proxy-rust-release namespaces=\"openai-responses-proxy-rust-release\" {public}\n"
+        "{} namespaces=\"{}\" {public}\n",
+        identity::RELEASE_NAMESPACE,
+        identity::RELEASE_NAMESPACE
     );
     let anchor = directory.join("allowed-signers");
     std::fs::write(&anchor, &anchor_text).unwrap();
@@ -272,6 +274,8 @@ fn admit_accepts_a_signed_archive_and_refuses_an_unauthorized_key() {
     );
     assert_eq!(admitted.serving_files, vec![path]);
     assert_eq!(admitted.files.len(), 1);
+    assert_eq!(admitted.files[0].sha256, sha256_bytes(content));
+    assert_eq!(admitted.files[0].mode, "100755");
 
     let stranger = directory.join("stranger");
     write_signing_key(&stranger);

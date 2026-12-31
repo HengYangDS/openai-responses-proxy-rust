@@ -26,5 +26,5 @@ The CLI tests add `doctor_reports_the_missing_installation_and_fails` (non-zero 
 
 ## Risks / Trade-offs
 
-- `ssh-keygen` must exist on the test host; it is already required by `verify_signature` and the existing admit test runs `ssh-keygen` for the invalid-signature path.
+- `ssh-keygen` must exist on the test host; `verify_signature` already requires it, and the test resolves it through the same trusted system directories.
 - The admit test writes to a unique temp directory and removes it after.
