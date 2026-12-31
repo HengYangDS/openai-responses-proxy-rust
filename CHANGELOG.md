@@ -13,13 +13,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 - SSE events are written once per upstream chunk under one write-deadline window; raw events and payload `response` objects are borrowed instead of cloned, and the protocol SSE helpers take references.
 - Request JSON whose encoded `Value` would exceed an estimated 64 MiB is rejected with `413` and code `request_expansion_rejected`; the default `REQUEST_BODY_MAX_BYTES` is now 16 MiB (range unchanged).
 - Relay settings are stored as `Arc<Settings>`, so each accessor clones a pointer instead of the settings.
-- Log lines carry a UTC timestamp and level; `/healthz` returns 503 unless accepting; the CLI accepts `--help` only as the first option, rejects duplicate options and names a missing required option.
-- Release packaging pins Rust 1.100.1 with rustfmt and clippy components through mise, enables thin LTO, a single codegen unit and symbol stripping, and guards the package task on a clean tree, the `v$VERSION` tag, signing, path remapping and fixed tar ownership. The compatibility page states macOS 11 and glibc 2.34.
+- Log lines carry a UTC timestamp and level; relay operational log lines are written only to the configured log file and are no longer mirrored to stderr; `/healthz` returns 503 unless accepting; the CLI accepts `--help` only as the first option, rejects duplicate options and names a missing required option.
+- Release packaging pins Rust 1.100.1 with rustfmt and clippy components through mise, enables thin LTO, a single codegen unit and symbol stripping, and guards the package task on a clean tree, the `v$VERSION` tag, signing, path remapping and fixed tar ownership. The compatibility page states macOS 11 and glibc 2.34. `serde_json`'s `unbounded_depth` feature is removed and `rustls` features are listed explicitly, with no behaviour change.
 - The crate roots no longer re-export dependency crates under short aliases, and `unreachable_pub` is denied workspace-wide.
 
 ### Fixed
 
-- Listener tests pick ports with retry and recheck child liveness after connect, and the relay admission and settings tests are serialized, removing the port-race and test-race flakes.
+- Listener test timeouts have more headroom and each harness request is sent in one write; listener tests retry ports and recheck child liveness after connect; drain and refusal tests are deterministic; and relay admission and settings tests are serialized, removing the intermittent Proof failures.
 
 ## [0.3.4] - 2026-12-30
 

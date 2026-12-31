@@ -9,7 +9,7 @@
 - Set `VERSION` and the Cargo workspace version to `0.3.5`, and refresh the workspace package versions in `Cargo.lock`.
 - Record the changes under a `0.3.5` changelog entry dated 2026-12-31 and keep an empty Unreleased section.
 - Update the distribution page to name the `v0.3.5` packages.
-- Tag the accepted head `v0.3.5` with the repository signing key, build and sign the `macos-arm64` and `linux-x86_64` packages, and upload them to the GitHub release.
+- Tag the release commit that carries the `0.3.5` version bump with `v0.3.5` using the repository signing key, build and sign the `macos-arm64` and `linux-x86_64` packages, and upload them to the GitHub release.
 
 Out of scope: new features.
 
