@@ -2,7 +2,7 @@
 
 ## Context
 
-`.config/ci/parameters.toml` declares `[supply] mise_version` and `checks = { github = [] }`. The ETHOS verification model renders the declared commands as a `Check locked supply` step after `Acquire locked product supply` and before `Prepare owned evidence directory` and `Execute installed verification`. The gates declare offline network policy and locked Cargo commands.
+Before this change, `.config/ci/parameters.toml` declared `[supply] mise_version` and `checks = { github = [] }`. The ETHOS verification model renders the declared commands as a `Check locked supply` step after `Acquire locked product supply` and before `Prepare owned evidence directory` and `Execute installed verification`. The gates declare offline network policy and locked Cargo commands, except `rust-format`, which runs `cargo fmt --check` without `--locked` and needs no network.
 
 ## Goals / Non-Goals
 
