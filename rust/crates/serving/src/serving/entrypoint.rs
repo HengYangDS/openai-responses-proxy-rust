@@ -199,14 +199,22 @@ fn install_signal_shutdown(server: &Arc<ResilientProxyServer>) {
     use signal_hook::iterator::Signals;
 
     let Ok(mut signals) = Signals::new([SIGINT, SIGTERM]) else {
+        log_line("event=signal_handler_unavailable");
         return;
     };
     let server = Arc::clone(server);
-    let _ = std::thread::Builder::new()
+    if std::thread::Builder::new()
         .name("responses-proxy-signals".to_string())
         .spawn(move || {
             if signals.forever().next().is_some() {
                 server.server_close();
             }
-        });
+        })
+        .is_err()
+    {
+        log_line("event=signal_thread_unavailable");
+    }
 }
+
+#[cfg(not(unix))]
+fn install_signal_shutdown(_: &Arc<ResilientProxyServer>) {}

@@ -27,4 +27,4 @@ The integration test starts a listener fixture, sends SIGTERM through `kill`, wa
 ## Risks / Trade-offs
 
 - On SIGTERM during an active request, the process waits for the drain to finish (bounded by `DRAIN_TIMEOUT_SECONDS`, 10 seconds) instead of exiting at once.
-- Signal registration happens on a dedicated thread; a signal arriving before registration completes uses the default termination disposition.
+- Signal registration happens on the calling thread before `serve_forever()`; the dedicated thread only waits on the registered signals, and a signal arriving between registration and the thread's first wait stays queued in the signal-hook pipe.
