@@ -5,7 +5,7 @@ timeout_minutes = 60
 
 [supply]
 mise_version = "2026.12.15"
-checks = { github = [] }
+checks = { github = ["mise exec --locked -- cargo fetch --locked --manifest-path rust/Cargo.toml"] }
 
 [github]
 runners = ["ubuntu-latest"]

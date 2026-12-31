@@ -28,13 +28,15 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28
         with:
           version: 2026.12.15
           install: false
           cache: false
       - name: Acquire locked product supply
         run: mise install --locked --jobs=1
+      - name: Check locked supply
+        run: mise exec --locked -- cargo fetch --locked --manifest-path rust/Cargo.toml
       - name: Prepare owned evidence directory
         shell: bash
         run: mkdir -p build/evidence/ci
