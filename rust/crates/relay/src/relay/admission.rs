@@ -279,6 +279,14 @@ mod tests {
     }
 
     #[test]
+    fn local_client_admission_reads_a_plain_object_header_map() {
+        let admitted = json!({"host": "127.0.0.1:8793", "accept": "application/json"});
+        assert!(is_local_client("127.0.0.1", &admitted).unwrap());
+        let browser = json!({"host": "127.0.0.1:8793", "sec-fetch-site": "same-origin"});
+        assert!(!is_local_client("127.0.0.1", &browser).unwrap());
+    }
+
+    #[test]
     fn local_client_admission_keeps_value_and_address_rules() {
         assert!(
             !is_local_client("127.0.0.1", &encoded_headers(&[("host", "example.com")])).unwrap()

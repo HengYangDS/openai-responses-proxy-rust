@@ -25,4 +25,4 @@
 
 ## Risks / Trade-offs
 
-- `header_entry` reports an error for a non-string header key where the old `contains` ignored it. Real handler headers always have string names; a malformed encoded dict now returns the existing attribute error instead of silently admitting the request.
+- `header_entry` reports an error for a non-string header key where the old `contains` and `dict_get_opt` skipped it, and the error depends on entry order. Production headers always have string names: the serving layer builds the handler header map as a plain object from string keys, and upstream response headers are parsed the same way. A malformed fixture dict now returns the existing attribute error instead of being ignored.

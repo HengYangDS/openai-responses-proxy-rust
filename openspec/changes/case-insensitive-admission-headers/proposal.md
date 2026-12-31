@@ -2,7 +2,7 @@
 
 ## Why
 
-The local-client admission check matches HTTP header names case-sensitively: `is_local_client` looks up `Host` with `encoded::dict_get_opt` and scans `Origin` and `Sec-Fetch-*` with `encoded::contains`, and both compare names byte for byte. codex CLI 0.180.0 sends lowercase header names (`host: 127.0.0.1:8793`), so the installed proxy refused it with `403 local_client_required` (observed 2026-12-31 on generation 867a472834c17ca91028eea7846152e6, port 8793). The same defect lets a browser header spelled in lowercase pass the browser check.
+The local-client admission check matches HTTP header names case-sensitively: `is_local_client` looks up `Host` with `encoded::dict_get_opt` and scans `Origin` and `Sec-Fetch-*` with `encoded::contains`, and both compare names byte for byte. codex CLI 0.180.0 sends lowercase header names (`host: 127.0.0.1:8793`), so the proxy refuses it with `403 local_client_required`. The same defect lets a browser header spelled in lowercase pass the browser check.
 
 ## What Changes
 
