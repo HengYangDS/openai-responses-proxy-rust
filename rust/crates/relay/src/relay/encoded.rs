@@ -135,39 +135,6 @@ pub(crate) fn dict_get_opt(value: &Value, key: &str) -> errors::Result<Option<Va
         .map(|(_, v)| v))
 }
 
-/// Membership of `name` in an encoded container value.
-pub(crate) fn contains(value: &Value, name: &str) -> errors::Result<bool> {
-    if let Some(entries) = dict_entries(value) {
-        let wanted = Value::String(name.to_string());
-        return Ok(entries.iter().any(|(k, _)| value_eq(k, &wanted)));
-    }
-    match value {
-        Value::String(_) => Ok(str_text(value).is_some_and(|text| text.contains(name))),
-        Value::Array(items) => {
-            let wanted = Value::String(name.to_string());
-            Ok(items.iter().any(|item| value_eq(item, &wanted)))
-        }
-        Value::Object(map) if map.len() == 1 => {
-            let entry = map.iter().next().map(|(k, v)| (k.as_str(), v));
-            match entry {
-                Some(("$tuple" | "$set", Value::Array(items))) => {
-                    let wanted = Value::String(name.to_string());
-                    Ok(items.iter().any(|item| value_eq(item, &wanted)))
-                }
-                _ => Err(not_iterable(value)),
-            }
-        }
-        _ => Err(not_iterable(value)),
-    }
-}
-
-fn not_iterable(value: &Value) -> errors::ProductError {
-    errors::labelled(
-        errors::INVALID_TYPE,
-        &format!("value of type '{}' is not iterable", type_name(value)),
-    )
-}
-
 pub(crate) fn dict_items(value: &Value) -> errors::Result<Vec<(Value, Value)>> {
     dict_entries(value).ok_or_else(|| attr_error(value, "items"))
 }
