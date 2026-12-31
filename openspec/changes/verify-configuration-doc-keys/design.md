@@ -8,7 +8,7 @@
 
 **Goals:**
 
-- Fail the runtime tests when a documented key is missing from the table or a table key is missing from the reference.
+- Fail the runtime tests when a code key is missing from the reference or a reference key is missing from the code.
 
 **Non-Goals:**
 
@@ -24,4 +24,4 @@ The test includes `docs/reference/configuration.md` at compile time, splits it o
 ## Risks / Trade-offs
 
 - `include_str!` makes the test binary depend on the Markdown file; editing the reference recompiles the runtime tests, which is negligible.
-- Renaming the product prefix would require updating the literal in the test; `identity::ENVIRONMENT_PREFIX` is used instead so the literal does not repeat.
+- The test builds the prefix from `ENVIRONMENT_PREFIX` (re-imported into `config`), so the product prefix is not repeated as a literal.
