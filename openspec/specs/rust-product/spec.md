@@ -12,6 +12,8 @@ and safety boundaries, and its test suite proves that contract.
 The proxy SHALL serve `/<scheme>/<authority>/<base path>/responses` and
 `/<scheme>/<authority>/<base path>/models` on a loopback listener whose default port is `8792`,
 and SHALL read product-scoped settings from `OPENAI_RESPONSES_PROXY_` environment variables.
+Admission SHALL match HTTP header names case-insensitively, while header values keep their
+literal meaning.
 
 #### Scenario: Responses request enters the proxy
 
@@ -22,9 +24,16 @@ and SHALL read product-scoped settings from `OPENAI_RESPONSES_PROXY_` environmen
 
 #### Scenario: Non-local data request is refused
 
-- **WHEN** a data request carries `Origin`, `Sec-Fetch-*`, or a non-loopback `Host`
+- **WHEN** a data request carries `Origin`, `Sec-Fetch-*`, or a non-loopback `Host`, in any
+  letter case of the header name
 - **THEN** the proxy refuses it with the JSON error `local_client_required` and performs no
   upstream I/O
+
+#### Scenario: Header names are matched case-insensitively
+
+- **WHEN** a loopback client sends a request with a `Host` header in lowercase, mixed case or
+  uppercase naming a loopback host, and no `Origin` or `Sec-Fetch-*` header in any letter case
+- **THEN** the proxy admits the request to the upstream origin
 
 ### Requirement: Single binary
 
