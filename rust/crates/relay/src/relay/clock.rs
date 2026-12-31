@@ -32,12 +32,14 @@ pub(crate) fn wall_seconds() -> f64 {
 
 /// Freezes `monotonic()` on this thread until the guard drops.
 #[cfg(test)]
-pub(crate) struct FrozenClock;
+pub(crate) struct FrozenClock {
+    previous: Option<f64>,
+}
 
 #[cfg(test)]
 pub(crate) fn freeze(start: f64) -> FrozenClock {
-    FROZEN.with(|cell| cell.set(Some(start)));
-    FrozenClock
+    let previous = FROZEN.with(|cell| cell.replace(Some(start)));
+    FrozenClock { previous }
 }
 
 #[cfg(test)]
@@ -50,6 +52,7 @@ impl FrozenClock {
 #[cfg(test)]
 impl Drop for FrozenClock {
     fn drop(&mut self) {
-        FROZEN.with(|cell| cell.set(None));
+        let previous = self.previous;
+        FROZEN.with(|cell| cell.set(previous));
     }
 }

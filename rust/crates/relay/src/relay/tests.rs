@@ -131,7 +131,6 @@ impl ScriptedUpstream {
                 let _ = stream.flush();
                 std::thread::sleep(Duration::from_millis(1));
             }
-            std::thread::sleep(Duration::from_millis(200));
         });
         Self { port, thread }
     }
@@ -255,7 +254,9 @@ fn sse_relay_reassembles_a_byte_at_a_time_upstream_stream() {
     assert_eq!(result.terminal.as_deref(), Some("response.completed"));
     assert_eq!(result.events, 2);
     assert!(result.wrote_downstream);
+    assert!(result.error.is_none(), "{:?}", result.error);
     let relayed = transport.text();
+    assert_eq!(relayed.matches("data: ").count(), 2, "{relayed}");
     assert!(relayed.contains("response.created"), "{relayed}");
     assert!(relayed.contains("response.completed"), "{relayed}");
 }
