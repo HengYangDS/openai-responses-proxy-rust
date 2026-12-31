@@ -2,11 +2,11 @@
 
 ## Why
 
-The repository has no dependency update configuration, so Cargo and GitHub Actions pins receive no automated update pull requests. Committee P1 supply-chain and CI hardening.
+The repository has no dependency update configuration, so Cargo dependencies receive no automated update pull requests. Committee P1 supply-chain and CI hardening.
 
 ## What Changes
 
-- Add `.github/dependabot.yml` with weekly update entries for the `github-actions` ecosystem at the repository root and the `cargo` ecosystem under `rust/`.
+- Add `.github/dependabot.yml` with a weekly Cargo update entry for `rust/` targeting the `dev` accepted branch.
 
 ## Capabilities
 
