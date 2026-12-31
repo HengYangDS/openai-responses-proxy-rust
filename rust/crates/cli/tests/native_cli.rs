@@ -69,3 +69,35 @@ fn install_refuses_missing_asset_and_trust_anchor_paths() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn doctor_reports_the_missing_installation_and_fails() {
+    let root = isolated_root("doctor");
+    let output = isolated_binary(&root, &["doctor", "--json"]);
+    assert!(
+        !output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["ok"], false);
+    assert_eq!(value["state"], "not_installed");
+    assert_eq!(value["checks"]["installation"]["status"], "failed");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn uninstall_reports_not_installed_for_an_empty_home() {
+    let root = isolated_root("uninstall");
+    let output = isolated_binary(&root, &["uninstall", "--json"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["state"], "not_installed");
+    assert_eq!(value["stopped"], 0);
+    assert_eq!(value["command_removed"], false);
+    let _ = std::fs::remove_dir_all(&root);
+}

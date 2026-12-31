@@ -177,3 +177,107 @@ fn checksum_manifest_rejects_unknown_lines() {
         assert!(parse_checksums(bad.as_bytes()).is_err(), "{bad}");
     }
 }
+
+fn write_signing_key(key: &Path) -> String {
+    let ssh_keygen = system_tools::posix_tool("ssh-keygen").unwrap();
+    let output = system_tools::run_bounded(
+        &ssh_keygen,
+        &["-q", "-t", "ed25519", "-N", "", "-f", key.to_str().unwrap()],
+        None,
+        Duration::from_secs(10),
+        "test ssh-keygen keygen",
+    )
+    .unwrap();
+    assert!(output.code == 0, "{}", output.stderr_text());
+    let public = std::fs::read_to_string(key.with_extension("pub")).unwrap();
+    public.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn sign_checksums(key: &Path, checksums: &Path) {
+    let ssh_keygen = system_tools::posix_tool("ssh-keygen").unwrap();
+    let output = system_tools::run_bounded(
+        &ssh_keygen,
+        &[
+            "-Y",
+            "sign",
+            "-f",
+            key.to_str().unwrap(),
+            "-n",
+            "openai-responses-proxy-rust-release",
+            checksums.to_str().unwrap(),
+        ],
+        None,
+        Duration::from_secs(10),
+        "test ssh-keygen sign",
+    )
+    .unwrap();
+    assert!(output.code == 0, "{}", output.stderr_text());
+}
+
+#[test]
+fn admit_accepts_a_signed_archive_and_refuses_an_unauthorized_key() {
+    let directory = std::env::temp_dir().join(format!("orpr-admit-ok-{}", encoded::uuid_hex32()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let platform = host_platform().unwrap();
+    let content = b"#!/bin/sh\nexit 0\n";
+    let (document, path) = archive_document(content);
+    let prefix = format!("{}-0.1.0-{platform}", identity::PRODUCT_SLUG);
+    let mut tar = Vec::new();
+    tar.extend(tar_entry(&format!("{prefix}/{path}"), content, 0o755, b'0'));
+    tar.extend(vec![0u8; 1024]);
+    let archive_bytes = gzip_tar(&tar);
+    let archive_name = format!("{}-0.1.0-{platform}.tar.gz", identity::PRODUCT_SLUG);
+    let manifest_name = format!("{}-{platform}.manifest.json", identity::PRODUCT_SLUG);
+    let manifest = json!({
+        "schema_version": 1,
+        "product": identity::PRODUCT_SLUG,
+        "version": "0.1.0",
+        "platform": platform,
+        "archive": archive_name,
+        "archive_sha256": sha256_bytes(&archive_bytes),
+        "files": document["files"],
+    });
+    let archive = directory.join(&archive_name);
+    std::fs::write(&archive, &archive_bytes).unwrap();
+    let manifest_bytes = serde_json::to_vec(&manifest).unwrap();
+    std::fs::write(directory.join(&manifest_name), &manifest_bytes).unwrap();
+    let checksums_text = format!(
+        "{}  {archive_name}\n{}  {manifest_name}\n",
+        sha256_bytes(&archive_bytes),
+        sha256_bytes(&manifest_bytes),
+    );
+    let checksums = directory.join("SHA256SUMS");
+    std::fs::write(&checksums, &checksums_text).unwrap();
+    let key = directory.join("key");
+    let public = write_signing_key(&key);
+    let anchor_text = format!(
+        "openai-responses-proxy-rust-release namespaces=\"openai-responses-proxy-rust-release\" {public}\n"
+    );
+    let anchor = directory.join("allowed-signers");
+    std::fs::write(&anchor, &anchor_text).unwrap();
+    sign_checksums(&key, &checksums);
+
+    let admitted = admit(&archive, &anchor).unwrap();
+    assert_eq!(admitted.version, "0.1.0");
+    assert_eq!(admitted.platform, platform);
+    assert_eq!(admitted.archive, archive_name);
+    assert_eq!(admitted.archive_sha256, sha256_bytes(&archive_bytes));
+    assert_eq!(
+        admitted.checksum_manifest_sha256,
+        sha256_bytes(checksums_text.as_bytes())
+    );
+    assert_eq!(
+        admitted.trust_anchor_sha256,
+        sha256_bytes(anchor_text.as_bytes())
+    );
+    assert_eq!(admitted.serving_files, vec![path]);
+    assert_eq!(admitted.files.len(), 1);
+
+    let stranger = directory.join("stranger");
+    write_signing_key(&stranger);
+    std::fs::remove_file(checksums.with_extension("sig")).unwrap();
+    sign_checksums(&stranger, &checksums);
+    let error = admit(&archive, &anchor).unwrap_err();
+    assert!(error.to_string().contains("signature"), "{error}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
