@@ -26,5 +26,5 @@
 ## Risks / Trade-offs
 
 - Generated notices grow with the bundled dependency graph (about 225 KB of text on this lockfile); the archive grows by the combined license texts.
-- The output depends on crate sources in the cargo cache; generation follows `cargo fetch --locked` and uses `--fail`, so a crate whose license cannot be read or synthesized fails the release instead of receiving generic text.
+- The output depends on crate sources in the cargo cache; generation follows `cargo fetch --locked` and uses `--fail`, which fails the release when a license expression cannot be read, synthesized, or clarified or an identifier is outside `accepted`. With `--offline`, a crate that declares a license but ships no license file still falls back to the generic license text without its copyright line; that remains a residual risk.
 - `cargo-about` is installed through the mise GitHub backend rather than the aqua registry used by the other tools; the resolved version and asset URLs are recorded in `.config/mise/mise.lock`.
