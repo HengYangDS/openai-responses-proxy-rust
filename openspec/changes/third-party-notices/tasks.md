@@ -5,4 +5,4 @@
 - [x] 1.3 Generate `THIRD_PARTY_NOTICES` in the `release-package` task, copy it into each archive root, and add its digest to the platform manifest.
 - [x] 1.4 Extend lifecycle archive admission to accept `THIRD_PARTY_NOTICES` beside `LICENSE`, require listed metadata files with mode `0644`, and add regression tests.
 - [x] 1.5 Update the release, install, distribution and governance docs.
-- [ ] 1.6 Verify format, tests, docs gate and independent review.
+- [x] 1.6 Verify format, tests, docs gate and independent review.
