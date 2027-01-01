@@ -303,7 +303,7 @@ fn read_chunk_reports_the_deadline_when_the_body_arrives_after_it_passes() {
             )
             .unwrap();
         stream.flush().unwrap();
-        std::thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(Duration::from_millis(500));
         let _ = stream.write_all(b"data: x\n\n");
         let _ = stream.flush();
     });
@@ -319,7 +319,7 @@ fn read_chunk_reports_the_deadline_when_the_body_arrives_after_it_passes() {
     let advancer = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(30));
         frozen.advance(20.0);
-        std::thread::sleep(Duration::from_millis(500));
+        std::thread::sleep(Duration::from_millis(800));
     });
     let error = upstream::read_chunk(&response, 1010.0, 8192, None)
         .expect_err("deadline passed during the body read");
