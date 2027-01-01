@@ -22,5 +22,5 @@ None.
 
 ## Impact
 
-- `rust/crates/protocol/src/protocol/json.rs`, `rust/crates/protocol/src/protocol/json/encoding.rs`, `rust/crates/protocol/src/protocol/json/tests.rs`, `rust/crates/protocol/src/protocol.rs`, `rust/crates/protocol/src/replay/projection.rs`, `rust/crates/protocol/src/protocol/properties.rs`, `rust/crates/relay/src/relay/telemetry.rs`.
+- `rust/crates/protocol/src/protocol/json.rs`, `rust/crates/protocol/src/protocol/json/encoding.rs`, `rust/crates/protocol/src/protocol/json/tests.rs`, `rust/crates/protocol/src/protocol.rs`, `rust/crates/protocol/src/replay/projection.rs`, `rust/crates/protocol/src/recovery/json.rs`, `rust/crates/protocol/src/protocol/properties.rs`, `rust/crates/relay/src/relay/telemetry.rs`.
 - Internal Rust API only; JSON acceptance and rejection behavior is unchanged.

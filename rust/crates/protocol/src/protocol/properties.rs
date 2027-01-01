@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::json::{estimated_value_bytes, parse_json};
+use super::json::{decode_json_bytes, estimated_value_bytes, parse_json};
 use super::*;
 
 fn json_alphabet_char() -> impl Strategy<Value = char> {
@@ -49,6 +49,9 @@ proptest! {
     #[test]
     fn arbitrary_bytes_never_panic_the_json_reader(bytes in prop::collection::vec(any::<u8>(), 0..128)) {
         let _ = parse_json_bytes(&bytes);
+        if let Some(chars) = decode_json_bytes(&bytes) {
+            let _ = parse_json(&chars);
+        }
     }
 
     #[test]

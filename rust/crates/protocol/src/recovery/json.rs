@@ -1,14 +1,11 @@
 //! JSON decoding and encoding over encoded values.
 
 use crate::protocol::encode::encode_value;
-use crate::protocol::json::{
-    JVal, MAX_EXPANDED_REQUEST_BYTES, decode_json_bytes, parse_json_bounded,
-};
+use crate::protocol::json::{JVal, MAX_EXPANDED_REQUEST_BYTES, parse_json_bytes_bounded};
 use serde_json::{Map, Value, json};
 
 fn parse(raw: &[u8]) -> Option<JVal> {
-    let chars = decode_json_bytes(raw)?;
-    parse_json_bounded(&chars, MAX_EXPANDED_REQUEST_BYTES).ok()
+    parse_json_bytes_bounded(raw, MAX_EXPANDED_REQUEST_BYTES).ok()
 }
 
 /// Decodes JSON bytes into an encoded value; None on any decoding failure.
