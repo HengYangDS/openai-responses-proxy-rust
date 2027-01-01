@@ -29,4 +29,4 @@ with `SBOM="$PRODUCT-$VERSION-sbom.cdx.json"`. The checksum list includes the SB
 
 - Syft output can embed a serial number or timestamp, so rebuilding the same tag may produce a different SBOM hash; the release keeps the signed copy from the tagged run.
 - The SBOM reflects `rust/Cargo.lock` (including crates for all targets in the lockfile) rather than only the running binary.
-- `release-package` now depends on the pinned syft binary, which mise installs with the locked toolchain.
+- `release-package` now depends on the pinned Syft binary, which mise installs with the locked toolchain.
