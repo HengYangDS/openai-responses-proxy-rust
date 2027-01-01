@@ -9,7 +9,7 @@ material_paths = [
 ]
 
 [proof]
-code_correctness_gates = ["rust-format", "rust-lint", "rust-test", "rust-layout"]
+code_correctness_gates = ["rust-format", "rust-lint", "rust-test", "rust-layout", "rust-doc"]
 
 [[proof.gates]]
 id = "rust-format"
@@ -103,8 +103,6 @@ id = "rust-doc"
 kind = "static"
 timeout_seconds = 600
 command = [
-  "env",
-  "RUSTDOCFLAGS=-D warnings",
   "cargo",
   "doc",
   "--manifest-path",
@@ -112,6 +110,9 @@ command = [
   "--workspace",
   "--no-deps",
   "--locked",
+  "--offline",
+  "--config",
+  'build.rustdocflags=["-D", "warnings"]',
 ]
 dimensions = ["static-analysis"]
 execution_mode = "subprocess"

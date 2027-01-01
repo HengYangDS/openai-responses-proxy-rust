@@ -43,10 +43,12 @@ The workspace targets Rust edition 2024 with a floor of `rust-version = "1.100"`
 cargo fmt --manifest-path rust/Cargo.toml --all --check
 cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --locked -- -D warnings
 cargo test --manifest-path rust/Cargo.toml --workspace --locked
+cargo doc --manifest-path rust/Cargo.toml --workspace --no-deps --locked --offline --config 'build.rustdocflags=["-D", "warnings"]'
 ethos prove --gate rust-format --json
 ethos prove --gate rust-lint --json
 ethos prove --gate rust-test --json
 ethos prove --gate rust-layout --json
+ethos prove --gate rust-doc --json
 ```
 
 `mise run check` checks repository formatting through ETHOS; `mise run fix` applies it in a Work Lane. Both need the `ethos` CLI on `PATH`.
