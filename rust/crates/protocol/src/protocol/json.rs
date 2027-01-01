@@ -20,8 +20,69 @@ pub enum ParseFailure {
     ExpansionLimit,
 }
 
+/// The parser source: validated UTF-8 text or decoded code points.
+enum Source<'a> {
+    Text(&'a str),
+    Chars(&'a [char]),
+}
+
+impl Source<'_> {
+    fn len(&self) -> usize {
+        match self {
+            Self::Text(text) => text.len(),
+            Self::Chars(chars) => chars.len(),
+        }
+    }
+
+    fn peek(&self, at: usize) -> Option<char> {
+        match self {
+            Self::Text(text) => text.get(at..)?.chars().next(),
+            Self::Chars(chars) => chars.get(at).copied(),
+        }
+    }
+
+    fn peek_nth(&self, at: usize, n: usize) -> Option<char> {
+        match self {
+            Self::Text(text) => text.get(at..)?.chars().nth(n),
+            Self::Chars(chars) => chars.get(at.checked_add(n)?).copied(),
+        }
+    }
+
+    fn advance(&self, at: usize, c: char) -> usize {
+        match self {
+            Self::Text(_) => at + c.len_utf8(),
+            Self::Chars(_) => at + 1,
+        }
+    }
+
+    fn starts_with(&self, at: usize, word: &str) -> bool {
+        match self {
+            Self::Text(text) => text.get(at..).is_some_and(|rest| rest.starts_with(word)),
+            Self::Chars(chars) => word
+                .chars()
+                .enumerate()
+                .all(|(n, c)| at.checked_add(n).and_then(|p| chars.get(p)).copied() == Some(c)),
+        }
+    }
+
+    fn slice(&self, start: usize, end: usize) -> String {
+        match self {
+            Self::Text(text) => text.get(start..end).unwrap_or_default().to_string(),
+            Self::Chars(chars) => chars
+                .get(start..end)
+                .map(|slice| slice.iter().collect())
+                .unwrap_or_default(),
+        }
+    }
+}
+
+mod encoding;
+
+pub use encoding::decode_json_bytes;
+use encoding::utf8_payload;
+
 struct Parser<'a> {
-    chars: &'a [char],
+    source: Source<'a>,
     i: usize,
     budget: Option<usize>,
     spent: usize,
@@ -29,17 +90,42 @@ struct Parser<'a> {
 }
 
 pub fn parse_json(chars: &[char]) -> Option<JVal> {
-    parse_with_budget(chars, None).ok()
+    parse_source(Source::Chars(chars), None).ok()
 }
 
-/// Parse JSON while charging the same estimate as [`estimated_value_bytes`] as nodes are built.
+/// Parse decoded JSON while charging the same estimate as [`estimated_value_bytes`] as nodes
+/// are built.
 pub fn parse_json_bounded(chars: &[char], max_expanded_bytes: usize) -> Result<JVal, ParseFailure> {
-    parse_with_budget(chars, Some(max_expanded_bytes))
+    parse_source(Source::Chars(chars), Some(max_expanded_bytes))
 }
 
-fn parse_with_budget(chars: &[char], budget: Option<usize>) -> Result<JVal, ParseFailure> {
+/// Decode JSON bytes and parse them; UTF-8 is read directly without a character buffer.
+pub fn parse_json_bytes(bytes: &[u8]) -> Option<JVal> {
+    parse_bytes(bytes, None).ok()
+}
+
+/// Parse JSON bytes while charging the same estimate as [`estimated_value_bytes`] as nodes
+/// are built.
+pub fn parse_json_bytes_bounded(
+    bytes: &[u8],
+    max_expanded_bytes: usize,
+) -> Result<JVal, ParseFailure> {
+    parse_bytes(bytes, Some(max_expanded_bytes))
+}
+
+fn parse_bytes(bytes: &[u8], budget: Option<usize>) -> Result<JVal, ParseFailure> {
+    if let Some(text) = utf8_payload(bytes) {
+        let text = std::str::from_utf8(text).map_err(|_| ParseFailure::Invalid)?;
+        return parse_source(Source::Text(text), budget);
+    }
+    let chars = decode_json_bytes(bytes).ok_or(ParseFailure::Invalid)?;
+    parse_source(Source::Chars(&chars), budget)
+}
+
+fn parse_source(source: Source<'_>, budget: Option<usize>) -> Result<JVal, ParseFailure> {
+    let len = source.len();
     let mut parser = Parser {
-        chars,
+        source,
         i: 0,
         budget,
         spent: 0,
@@ -51,7 +137,7 @@ fn parse_with_budget(chars: &[char], budget: Option<usize>) -> Result<JVal, Pars
         None => return Err(ParseFailure::Invalid),
     };
     parser.skip_ws();
-    if parser.i == chars.len() {
+    if parser.i == len {
         Ok(value)
     } else {
         Err(ParseFailure::Invalid)
@@ -95,18 +181,18 @@ pub fn estimated_value_bytes(value: &JVal) -> usize {
 
 impl Parser<'_> {
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.i).copied()
+        self.source.peek(self.i)
     }
 
     fn bump(&mut self) -> Option<char> {
         let c = self.peek()?;
-        self.i += 1;
+        self.i = self.source.advance(self.i, c);
         Some(c)
     }
 
     fn skip_ws(&mut self) {
         while matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r')) {
-            self.i += 1;
+            self.bump();
         }
     }
 
@@ -156,10 +242,10 @@ impl Parser<'_> {
             'n' => self.literal("null", JVal::Null),
             'N' => self.literal("NaN", JVal::Float(f64::NAN)),
             'I' => self.literal("Infinity", JVal::Float(f64::INFINITY)),
-            '-' if self.chars.get(self.i..self.i + 9)
-                == Some(&"-Infinity".chars().collect::<Vec<_>>()[..]) =>
-            {
-                self.i += 9;
+            '-' if self.source.starts_with(self.i, "-Infinity") => {
+                for _ in 0.."-Infinity".len() {
+                    self.bump();
+                }
                 Some(JVal::Float(f64::NEG_INFINITY))
             }
             '-' | '0'..='9' => self.number(),
@@ -170,7 +256,7 @@ impl Parser<'_> {
     fn number(&mut self) -> Option<JVal> {
         let start = self.i;
         if self.peek() == Some('-') {
-            self.i += 1;
+            self.bump();
         }
         match self.bump() {
             Some('0') => {
@@ -180,7 +266,7 @@ impl Parser<'_> {
             }
             Some('1'..='9') => {
                 while matches!(self.peek(), Some('0'..='9')) {
-                    self.i += 1;
+                    self.bump();
                 }
             }
             _ => return None,
@@ -188,28 +274,28 @@ impl Parser<'_> {
         let mut is_float = false;
         if self.peek() == Some('.') {
             is_float = true;
-            self.i += 1;
+            self.bump();
             if !matches!(self.bump(), Some('0'..='9')) {
                 return None;
             }
             while matches!(self.peek(), Some('0'..='9')) {
-                self.i += 1;
+                self.bump();
             }
         }
         if matches!(self.peek(), Some('e' | 'E')) {
             is_float = true;
-            self.i += 1;
+            self.bump();
             if matches!(self.peek(), Some('+' | '-')) {
-                self.i += 1;
+                self.bump();
             }
             if !matches!(self.bump(), Some('0'..='9')) {
                 return None;
             }
             while matches!(self.peek(), Some('0'..='9')) {
-                self.i += 1;
+                self.bump();
             }
         }
-        let token: String = self.chars[start..self.i].iter().collect();
+        let token = self.source.slice(start, self.i);
         if is_float {
             return token.parse::<f64>().ok().map(JVal::Float);
         }
@@ -232,7 +318,9 @@ impl Parser<'_> {
     }
 
     fn string(&mut self) -> Option<Vec<u32>> {
-        self.i += 1;
+        if self.bump() != Some('"') {
+            return None;
+        }
         let mut out = Vec::new();
         loop {
             match self.bump()? {
@@ -249,8 +337,8 @@ impl Parser<'_> {
                     'u' => {
                         let high = self.hex4()?;
                         let paired = (0xD800..=0xDBFF).contains(&high) // UTF-16 surrogate range of RFC 8259 \u escapes
-                            && self.chars.get(self.i) == Some(&'\\')
-                            && self.chars.get(self.i + 1) == Some(&'u');
+                            && self.source.peek(self.i) == Some('\\')
+                            && self.source.peek_nth(self.i, 1) == Some('u');
                         if paired {
                             self.i += 2;
                             let low = self.hex4()?;
@@ -277,7 +365,7 @@ impl Parser<'_> {
     }
 
     fn object(&mut self, depth: usize) -> Option<JVal> {
-        self.i += 1;
+        self.bump();
         let mut entries: Vec<(Vec<u32>, JVal)> = Vec::new();
         self.skip_ws();
         if self.peek() == Some('}') {
@@ -310,7 +398,7 @@ impl Parser<'_> {
     }
 
     fn array(&mut self, depth: usize) -> Option<JVal> {
-        self.i += 1;
+        self.bump();
         let mut items = Vec::new();
         self.skip_ws();
         if self.peek() == Some(']') {
@@ -326,172 +414,5 @@ impl Parser<'_> {
                 _ => return None,
             }
         }
-    }
-}
-
-/// Decode JSON bytes after detecting UTF-8, UTF-16 or UTF-32 from the BOM or NUL pattern.
-pub fn decode_json_bytes(bytes: &[u8]) -> Option<Vec<char>> {
-    if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {
-        return utf32(&bytes[4..], true);
-    }
-    if bytes.starts_with(&[0xFF, 0xFE, 0, 0]) {
-        return utf32(&bytes[4..], false);
-    }
-    if bytes.starts_with(&[0xFE, 0xFF]) {
-        return utf16(&bytes[2..], true);
-    }
-    if bytes.starts_with(&[0xFF, 0xFE]) {
-        return utf16(&bytes[2..], false);
-    }
-    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        return utf8(&bytes[3..]);
-    }
-    if bytes.len() >= 4 {
-        if bytes[0] == 0 {
-            return if bytes[1] != 0 {
-                utf16(bytes, true)
-            } else {
-                utf32(bytes, true)
-            };
-        }
-        if bytes[1] == 0 {
-            return if bytes[2] != 0 || bytes[3] != 0 {
-                utf16(bytes, false)
-            } else {
-                utf32(bytes, false)
-            };
-        }
-    } else if bytes.len() == 2 {
-        if bytes[0] == 0 {
-            return utf16(bytes, true);
-        }
-        if bytes[1] == 0 {
-            return utf16(bytes, false);
-        }
-    }
-    utf8(bytes)
-}
-
-fn utf8(bytes: &[u8]) -> Option<Vec<char>> {
-    std::str::from_utf8(bytes).ok().map(|s| s.chars().collect())
-}
-
-fn utf16(bytes: &[u8], big_endian: bool) -> Option<Vec<char>> {
-    if !bytes.len().is_multiple_of(2) {
-        return None;
-    }
-    let (chunks, _) = bytes.as_chunks::<2>();
-    let mut units = chunks.iter().map(|pair| {
-        if big_endian {
-            u16::from_be_bytes(*pair)
-        } else {
-            u16::from_le_bytes(*pair)
-        }
-    });
-    let mut out = Vec::with_capacity(chunks.len());
-    while let Some(unit) = units.next() {
-        let point = if (0xD800..=0xDBFF).contains(&unit) {
-            let low = units.next()?;
-            if !(0xDC00..=0xDFFF).contains(&low) {
-                return None;
-            }
-            0x10000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00)
-        } else if (0xDC00..=0xDFFF).contains(&unit) {
-            return None;
-        } else {
-            u32::from(unit)
-        };
-        out.push(char::from_u32(point)?);
-    }
-    Some(out)
-}
-
-fn utf32(bytes: &[u8], big_endian: bool) -> Option<Vec<char>> {
-    if !bytes.len().is_multiple_of(4) {
-        return None;
-    }
-    let (quads, _) = bytes.as_chunks::<4>();
-    quads
-        .iter()
-        .map(|quad| {
-            let point = if big_endian {
-                u32::from_be_bytes(*quad)
-            } else {
-                u32::from_le_bytes(*quad)
-            };
-            char::from_u32(point)
-        })
-        .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bounded_parser_accepts_exactly_the_limit() {
-        let chars = decode_json_bytes(br#"{"a":["bb",true]}"#).unwrap();
-        let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
-        assert!(parse_json_bounded(&chars, estimate).is_ok());
-        assert_eq!(
-            parse_json_bounded(&chars, estimate - 1).unwrap_err(),
-            ParseFailure::ExpansionLimit
-        );
-    }
-
-    #[test]
-    fn bounded_parser_stops_over_budget_arrays_during_parsing() {
-        let raw = format!("[{}]x", "0,".repeat(10_000).trim_end_matches(','));
-        let chars = decode_json_bytes(raw.as_bytes()).unwrap();
-        assert_eq!(
-            parse_json_bounded(&chars, 1024).unwrap_err(),
-            ParseFailure::ExpansionLimit
-        );
-    }
-
-    #[test]
-    fn bounded_parser_charges_replaced_duplicate_keys() {
-        let chars = decode_json_bytes(br#"{"a":0,"a":1}"#).unwrap();
-        let final_estimate = NODE_BYTES * 3 + 1;
-        let spent = NODE_BYTES * 5 + 2;
-        assert_eq!(
-            parse_json_bounded(&chars, final_estimate).unwrap_err(),
-            ParseFailure::ExpansionLimit
-        );
-        assert!(parse_json_bounded(&chars, spent).is_ok());
-    }
-
-    #[test]
-    fn bounded_parser_matches_the_estimate_for_every_shape() {
-        for raw in [
-            "0",
-            "-Infinity",
-            "1.5",
-            "true",
-            "null",
-            "\"\\ud800\"",
-            "\"caf\\u00e9\"",
-            "[]",
-            "{}",
-            "{\"a\":[true,false,null]}",
-        ] {
-            let chars = decode_json_bytes(raw.as_bytes()).unwrap();
-            let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
-            assert!(parse_json_bounded(&chars, estimate).is_ok(), "{raw}");
-            assert_eq!(
-                parse_json_bounded(&chars, estimate - 1).unwrap_err(),
-                ParseFailure::ExpansionLimit,
-                "{raw}"
-            );
-        }
-    }
-
-    #[test]
-    fn bounded_parser_reports_invalid_syntax() {
-        let chars = decode_json_bytes(br#"{"a":}"#).unwrap();
-        assert_eq!(
-            parse_json_bounded(&chars, MAX_EXPANDED_REQUEST_BYTES).unwrap_err(),
-            ParseFailure::Invalid
-        );
     }
 }

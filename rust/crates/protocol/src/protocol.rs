@@ -13,7 +13,7 @@ pub mod json;
 mod request_id;
 
 use encode::encode_value;
-use json::{JVal, decode_json_bytes, parse_json};
+use json::{JVal, parse_json_bytes};
 use request_id::{as_dict, find_request_id, string_points};
 
 fn invalid_event() -> errors::ProductError {
@@ -122,8 +122,7 @@ pub fn sse_event_data(raw_event: &[u8]) -> errors::Result<Value> {
     if data.is_empty() || data == b"[DONE]" {
         return Ok(Value::Null);
     }
-    let chars = decode_json_bytes(&data).ok_or_else(invalid_event)?;
-    let parsed = parse_json(&chars).ok_or_else(invalid_event)?;
+    let parsed = parse_json_bytes(&data).ok_or_else(invalid_event)?;
     Ok(encode_value(&parsed))
 }
 
@@ -223,8 +222,7 @@ pub fn event_type_label(event_type: &Value) -> errors::Result<String> {
 }
 
 pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
-    let chars = decode_json_bytes(&raw_response).ok_or_else(invalid_body)?;
-    let payload = parse_json(&chars).ok_or_else(invalid_body)?;
+    let payload = parse_json_bytes(&raw_response).ok_or_else(invalid_body)?;
     let JVal::Object(entries) = &payload else {
         return Err(errors::labelled(
             errors::INVALID_TYPE,

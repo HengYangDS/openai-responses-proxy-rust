@@ -89,8 +89,7 @@ fn empty_dependencies() -> Value {
 }
 
 fn finite_loads(raw: &[u8], max_expanded_bytes: usize) -> Result<Value, &'static str> {
-    let chars = crate::protocol::json::decode_json_bytes(raw).ok_or("invalid_json")?;
-    let parsed = crate::protocol::json::parse_json_bounded(&chars, max_expanded_bytes).map_err(
+    let parsed = crate::protocol::json::parse_json_bytes_bounded(raw, max_expanded_bytes).map_err(
         |failure| match failure {
             crate::protocol::json::ParseFailure::Invalid => "invalid_json",
             crate::protocol::json::ParseFailure::ExpansionLimit => "request_expansion_limit",

@@ -1,0 +1,149 @@
+use crate::protocol::encode::encode_value;
+
+use super::*;
+
+    use crate::protocol::encode::encode_value;
+
+    use super::*;
+
+    #[test]
+    fn bounded_parser_accepts_exactly_the_limit() {
+        let chars = decode_json_bytes(br#"{"a":["bb",true]}"#).unwrap();
+        let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
+        assert!(parse_json_bounded(&chars, estimate).is_ok());
+        assert_eq!(
+            parse_json_bounded(&chars, estimate - 1).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+    }
+
+    #[test]
+    fn bounded_parser_stops_over_budget_arrays_during_parsing() {
+        let raw = format!("[{}]x", "0,".repeat(10_000).trim_end_matches(','));
+        let chars = decode_json_bytes(raw.as_bytes()).unwrap();
+        assert_eq!(
+            parse_json_bounded(&chars, 1024).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+    }
+
+    #[test]
+    fn bounded_parser_charges_replaced_duplicate_keys() {
+        let chars = decode_json_bytes(br#"{"a":0,"a":1}"#).unwrap();
+        let final_estimate = NODE_BYTES * 3 + 1;
+        let spent = NODE_BYTES * 5 + 2;
+        assert_eq!(
+            parse_json_bounded(&chars, final_estimate).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+        assert!(parse_json_bounded(&chars, spent).is_ok());
+    }
+
+    #[test]
+    fn bounded_parser_matches_the_estimate_for_every_shape() {
+        for raw in [
+            "0",
+            "-Infinity",
+            "1.5",
+            "true",
+            "null",
+            "\"\\ud800\"",
+            "\"caf\\u00e9\"",
+            "[]",
+            "{}",
+            "{\"a\":[true,false,null]}",
+        ] {
+            let chars = decode_json_bytes(raw.as_bytes()).unwrap();
+            let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
+            assert!(parse_json_bounded(&chars, estimate).is_ok(), "{raw}");
+            assert_eq!(
+                parse_json_bounded(&chars, estimate - 1).unwrap_err(),
+                ParseFailure::ExpansionLimit,
+                "{raw}"
+            );
+        }
+    }
+
+    #[test]
+    fn bounded_parser_reports_invalid_syntax() {
+        let chars = decode_json_bytes(br#"{"a":}"#).unwrap();
+        assert_eq!(
+            parse_json_bounded(&chars, MAX_EXPANDED_REQUEST_BYTES).unwrap_err(),
+            ParseFailure::Invalid
+        );
+    }
+
+    #[test]
+    fn byte_parser_accepts_utf8_utf16_and_utf32_like_the_decoder() {
+        let plain = br#"{"a":[1,"x"]}"#;
+        let expected = encode_value(&parse_json_bytes(plain).unwrap());
+        let mut utf8_bom = vec![0xEF, 0xBB, 0xBF];
+        utf8_bom.extend_from_slice(plain);
+        assert_eq!(
+            encode_value(&parse_json_bytes(&utf8_bom).unwrap()),
+            expected
+        );
+
+        let utf16_le: Vec<u8> = plain
+            .iter()
+            .flat_map(|&b| u16::from(b).to_le_bytes())
+            .collect();
+        let mut utf16_bom = vec![0xFF, 0xFE];
+        utf16_bom.extend_from_slice(&utf16_le);
+        assert_eq!(
+            encode_value(&parse_json_bytes(&utf16_bom).unwrap()),
+            expected
+        );
+        assert_eq!(
+            encode_value(&parse_json_bytes(&utf16_le).unwrap()),
+            expected
+        );
+
+        let utf32_be: Vec<u8> = plain
+            .iter()
+            .flat_map(|&b| u32::from(b).to_be_bytes())
+            .collect();
+        let mut utf32_bom = vec![0x00, 0x00, 0xFE, 0xFF];
+        utf32_bom.extend_from_slice(&utf32_be);
+        assert_eq!(
+            encode_value(&parse_json_bytes(&utf32_bom).unwrap()),
+            expected
+        );
+        assert_eq!(
+            encode_value(&parse_json_bytes(&utf32_be).unwrap()),
+            expected
+        );
+    }
+
+    #[test]
+    fn byte_parser_rejects_invalid_utf8_and_matches_the_slice_parser() {
+        assert!(parse_json_bytes(&[0x22, 0xFF, 0x22]).is_none());
+        assert_eq!(
+            parse_json_bytes_bounded(&[0xC3, 0x28], 1024).unwrap_err(),
+            ParseFailure::Invalid
+        );
+        for raw in [
+            br#"0"#.as_slice(),
+            br#"-Infinity"#,
+            br#"1.5"#,
+            br#"true"#,
+            br#"null"#,
+            br#""\ud800""#,
+            br#"{"a":0,"a":1}"#,
+            br#"{"a":["bb",true]}"#,
+        ] {
+            let bytes = parse_json_bytes(raw).unwrap();
+            let chars = decode_json_bytes(raw).unwrap();
+            let sliced = parse_json(&chars).unwrap();
+            assert_eq!(encode_value(&bytes), encode_value(&sliced));
+            assert!(parse_json_bytes_bounded(raw, 1 << 20).is_ok());
+            assert_eq!(
+                parse_json_bytes_bounded(raw, 1).unwrap_err(),
+                ParseFailure::ExpansionLimit
+            );
+            assert_eq!(
+                parse_json_bounded(&chars, 1).unwrap_err(),
+                ParseFailure::ExpansionLimit
+            );
+        }
+    }

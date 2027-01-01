@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard};
 
 use openai_responses_proxy_rust_protocol::protocol::encode::encode_value;
-use openai_responses_proxy_rust_protocol::protocol::json::{decode_json_bytes, parse_json};
+use openai_responses_proxy_rust_protocol::protocol::json::parse_json_bytes;
 use serde_json::{Map, Value, json};
 
 use super::clock;
@@ -147,8 +147,7 @@ pub(crate) fn record_sanitization(metrics: &SanitizationMetrics) {
 }
 
 fn json_loads(payload: &[u8]) -> Option<Value> {
-    let chars = decode_json_bytes(payload)?;
-    let value = parse_json(&chars)?;
+    let value = parse_json_bytes(payload)?;
     Some(encode_value(&value))
 }
 

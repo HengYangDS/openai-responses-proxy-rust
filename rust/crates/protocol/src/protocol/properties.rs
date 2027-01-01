@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::json::estimated_value_bytes;
+use super::json::{estimated_value_bytes, parse_json};
 use super::*;
 
 fn json_alphabet_char() -> impl Strategy<Value = char> {
@@ -48,9 +48,7 @@ fn value_nodes(value: &Value) -> usize {
 proptest! {
     #[test]
     fn arbitrary_bytes_never_panic_the_json_reader(bytes in prop::collection::vec(any::<u8>(), 0..128)) {
-        if let Some(chars) = decode_json_bytes(&bytes) {
-            let _ = parse_json(&chars);
-        }
+        let _ = parse_json_bytes(&bytes);
     }
 
     #[test]
@@ -80,8 +78,7 @@ proptest! {
     #[test]
     fn generated_json_round_trips_and_bounds_the_estimate(value in json_value()) {
         let bytes = serde_json::to_vec(&value).unwrap();
-        let chars = decode_json_bytes(&bytes).unwrap();
-        let parsed = parse_json(&chars).unwrap();
+        let parsed = parse_json_bytes(&bytes).unwrap();
         prop_assert_eq!(encode_value(&parsed), value.clone());
         let floor = size_of::<Value>().saturating_mul(value_nodes(&value));
         prop_assert!(estimated_value_bytes(&parsed) >= floor);
