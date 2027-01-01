@@ -4,32 +4,130 @@ use std::fmt;
 
 use serde_json::{Map, Value, json};
 
-pub const INVALID_VALUE: &str = "InvalidValueError";
-pub const INVALID_TYPE: &str = "InvalidTypeError";
-pub const MISSING_ATTRIBUTE: &str = "MissingAttributeError";
-pub const INDEX_OUT_OF_RANGE: &str = "IndexOutOfRangeError";
-pub const MISSING_KEY: &str = "MissingKeyError";
-pub const OUT_OF_RANGE: &str = "OutOfRangeError";
-pub const IO: &str = "IoError";
-pub const CLIENT_CLOSED: &str = "ClientClosedError";
-pub const RUNTIME_STATE: &str = "RuntimeStateError";
-pub const TIMED_OUT: &str = "TimedOutError";
-pub const ENCODING: &str = "EncodingError";
-pub const INVALID_JSON: &str = "InvalidJsonError";
-pub const UPSTREAM_TRANSPORT: &str = "UpstreamTransportError";
-pub const UPSTREAM_HTTP: &str = "UpstreamHttpError";
-pub const INCOMPLETE_RESPONSE: &str = "IncompleteResponseError";
-pub const STREAM_BUFFER_LIMIT: &str = "StreamBufferLimitError";
-pub const INSTALL: &str = "InstallError";
-pub const PAYLOAD_DIGEST: &str = "PayloadDigestError";
-pub const RESPONSE_VALIDATION: &str = "ResponseValidationError";
-pub const PROJECTION_REJECTED: &str = "ProjectionRejectedError";
-pub const EXCHANGE_DEADLINE: &str = "ExchangeDeadlineError";
-pub const DOWNSTREAM_DEADLINE: &str = "DownstreamDeadlineError";
-pub const UPSTREAM_OUTCOME_UNKNOWN: &str = "UpstreamOutcomeUnknownError";
-pub const RESPONSE_SIZE: &str = "ResponseSizeError";
-pub const READ_TIMEOUT_UNAVAILABLE: &str = "ReadTimeoutUnavailableError";
-pub const CONFIGURATION: &str = "ConfigurationError";
+/// The closed set of product error classes; each maps to its wire name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorClass {
+    /// A value failed validation.
+    InvalidValue,
+    /// A value has an unsupported type.
+    InvalidType,
+    /// An encoded object lacks a required attribute.
+    MissingAttribute,
+    /// An index is outside the available range.
+    IndexOutOfRange,
+    /// A dictionary lookup lacks the key.
+    MissingKey,
+    /// A number is outside its accepted range.
+    OutOfRange,
+    /// A filesystem or stream operation failed.
+    Io,
+    /// The downstream client closed the connection.
+    ClientClosed,
+    /// The process is in an unexpected runtime state.
+    RuntimeState,
+    /// An operation exceeded its deadline.
+    TimedOut,
+    /// A value could not be encoded.
+    Encoding,
+    /// A JSON document could not be parsed.
+    InvalidJson,
+    /// An upstream transport operation failed.
+    UpstreamTransport,
+    /// The upstream returned an HTTP error.
+    UpstreamHttp,
+    /// An upstream response ended before its declared length.
+    IncompleteResponse,
+    /// Pending stream data exceeded its byte budget.
+    StreamBufferLimit,
+    /// Installation or upgrade failed.
+    Install,
+    /// An installed payload digest did not match.
+    PayloadDigest,
+    /// A response body failed validation.
+    ResponseValidation,
+    /// A request could not be projected safely.
+    ProjectionRejected,
+    /// An upstream exchange exceeded its deadline.
+    ExchangeDeadline,
+    /// A downstream write exceeded its deadline.
+    DownstreamDeadline,
+    /// An upstream attempt may have been applied.
+    UpstreamOutcomeUnknown,
+    /// A response exceeded its byte limit.
+    ResponseSize,
+    /// A read timeout could not be configured.
+    ReadTimeoutUnavailable,
+    /// Runtime configuration is invalid.
+    Configuration,
+}
+
+impl ErrorClass {
+    /// The exact class name used in wire errors.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidValue => "InvalidValueError",
+            Self::InvalidType => "InvalidTypeError",
+            Self::MissingAttribute => "MissingAttributeError",
+            Self::IndexOutOfRange => "IndexOutOfRangeError",
+            Self::MissingKey => "MissingKeyError",
+            Self::OutOfRange => "OutOfRangeError",
+            Self::Io => "IoError",
+            Self::ClientClosed => "ClientClosedError",
+            Self::RuntimeState => "RuntimeStateError",
+            Self::TimedOut => "TimedOutError",
+            Self::Encoding => "EncodingError",
+            Self::InvalidJson => "InvalidJsonError",
+            Self::UpstreamTransport => "UpstreamTransportError",
+            Self::UpstreamHttp => "UpstreamHttpError",
+            Self::IncompleteResponse => "IncompleteResponseError",
+            Self::StreamBufferLimit => "StreamBufferLimitError",
+            Self::Install => "InstallError",
+            Self::PayloadDigest => "PayloadDigestError",
+            Self::ResponseValidation => "ResponseValidationError",
+            Self::ProjectionRejected => "ProjectionRejectedError",
+            Self::ExchangeDeadline => "ExchangeDeadlineError",
+            Self::DownstreamDeadline => "DownstreamDeadlineError",
+            Self::UpstreamOutcomeUnknown => "UpstreamOutcomeUnknownError",
+            Self::ResponseSize => "ResponseSizeError",
+            Self::ReadTimeoutUnavailable => "ReadTimeoutUnavailableError",
+            Self::Configuration => "ConfigurationError",
+        }
+    }
+}
+
+impl fmt::Display for ErrorClass {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+pub const INVALID_VALUE: ErrorClass = ErrorClass::InvalidValue;
+pub const INVALID_TYPE: ErrorClass = ErrorClass::InvalidType;
+pub const MISSING_ATTRIBUTE: ErrorClass = ErrorClass::MissingAttribute;
+pub const INDEX_OUT_OF_RANGE: ErrorClass = ErrorClass::IndexOutOfRange;
+pub const MISSING_KEY: ErrorClass = ErrorClass::MissingKey;
+pub const OUT_OF_RANGE: ErrorClass = ErrorClass::OutOfRange;
+pub const IO: ErrorClass = ErrorClass::Io;
+pub const CLIENT_CLOSED: ErrorClass = ErrorClass::ClientClosed;
+pub const RUNTIME_STATE: ErrorClass = ErrorClass::RuntimeState;
+pub const TIMED_OUT: ErrorClass = ErrorClass::TimedOut;
+pub const ENCODING: ErrorClass = ErrorClass::Encoding;
+pub const INVALID_JSON: ErrorClass = ErrorClass::InvalidJson;
+pub const UPSTREAM_TRANSPORT: ErrorClass = ErrorClass::UpstreamTransport;
+pub const UPSTREAM_HTTP: ErrorClass = ErrorClass::UpstreamHttp;
+pub const INCOMPLETE_RESPONSE: ErrorClass = ErrorClass::IncompleteResponse;
+pub const STREAM_BUFFER_LIMIT: ErrorClass = ErrorClass::StreamBufferLimit;
+pub const INSTALL: ErrorClass = ErrorClass::Install;
+pub const PAYLOAD_DIGEST: ErrorClass = ErrorClass::PayloadDigest;
+pub const RESPONSE_VALIDATION: ErrorClass = ErrorClass::ResponseValidation;
+pub const PROJECTION_REJECTED: ErrorClass = ErrorClass::ProjectionRejected;
+pub const EXCHANGE_DEADLINE: ErrorClass = ErrorClass::ExchangeDeadline;
+pub const DOWNSTREAM_DEADLINE: ErrorClass = ErrorClass::DownstreamDeadline;
+pub const UPSTREAM_OUTCOME_UNKNOWN: ErrorClass = ErrorClass::UpstreamOutcomeUnknown;
+pub const RESPONSE_SIZE: ErrorClass = ErrorClass::ResponseSize;
+pub const READ_TIMEOUT_UNAVAILABLE: ErrorClass = ErrorClass::ReadTimeoutUnavailable;
+pub const CONFIGURATION: ErrorClass = ErrorClass::Configuration;
 
 /// A product result carrying a [`ProductError`].
 pub type Result<T> = std::result::Result<T, ProductError>;
@@ -42,11 +140,11 @@ pub struct ProductError(Box<Repr>);
 enum Repr {
     Plain(String),
     Labelled {
-        class: String,
+        class: ErrorClass,
         message: String,
     },
     Encoded {
-        class: String,
+        class: ErrorClass,
         message: String,
         args: Option<Value>,
         filename: Option<String>,
@@ -60,66 +158,38 @@ impl ProductError {
     }
 
     /// The error text `"<class>: <message>"`.
-    pub fn labelled(class: &str, message: impl Into<String>) -> Self {
+    pub fn labelled(class: ErrorClass, message: impl Into<String>) -> Self {
         Self(Box::new(Repr::Labelled {
-            class: class.to_string(),
+            class,
             message: message.into(),
         }))
     }
 
     /// The encoded JSON error `{"$error": {"type": class, "message": message, "args": args}}`.
-    pub fn encoded(class: &str, message: impl Into<String>, args: Option<Value>) -> Self {
+    pub fn encoded(class: ErrorClass, message: impl Into<String>, args: Option<Value>) -> Self {
         Self::encoded_with_filename(class, message, args, None)
     }
 
     /// An encoded error that also carries the `filename` field of an OS error.
     pub fn encoded_with_filename(
-        class: &str,
+        class: ErrorClass,
         message: impl Into<String>,
         args: Option<Value>,
         filename: Option<String>,
     ) -> Self {
         Self(Box::new(Repr::Encoded {
-            class: class.to_string(),
+            class,
             message: message.into(),
             args,
             filename,
         }))
     }
 
-    /// Parses a wire error text back into a typed error.
-    ///
-    /// A `$error` object keeps `type`, `message`, `args` and `filename`; other fields are
-    /// dropped. Text of the form `"<class>: <message>"` becomes labelled; anything else is plain.
-    pub fn parse(text: &str) -> Self {
-        if let Ok(value) = serde_json::from_str::<Value>(text)
-            && let Some(error) = value.get("$error")
-            && let Some(class) = error.get("type").and_then(Value::as_str)
-        {
-            let message = error
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let args = error.get("args").cloned();
-            let filename = error
-                .get("filename")
-                .and_then(Value::as_str)
-                .map(str::to_string);
-            return Self::encoded_with_filename(class, message, args, filename);
-        }
-        if let Some((class, rest)) = text.split_once(':')
-            && let Some(message) = rest.strip_prefix(' ')
-        {
-            return Self::labelled(class, message);
-        }
-        Self::plain(text)
-    }
-
     /// The class label: the encoded `$error.type`, the text before the first colon, or the whole text.
     pub fn class(&self) -> &str {
         match self.0.as_ref() {
             Repr::Plain(text) => text.split_once(':').map_or(text, |(kind, _)| kind),
-            Repr::Labelled { class, .. } | Repr::Encoded { class, .. } => class,
+            Repr::Labelled { class, .. } | Repr::Encoded { class, .. } => class.as_str(),
         }
     }
 
@@ -135,7 +205,7 @@ impl ProductError {
     }
 
     /// The message when the error carries the given class.
-    pub fn message_of(&self, class: &str) -> Option<&str> {
+    pub fn message_of(&self, class: ErrorClass) -> Option<&str> {
         match self.0.as_ref() {
             Repr::Labelled {
                 class: own,
@@ -145,16 +215,16 @@ impl ProductError {
                 class: own,
                 message,
                 ..
-            } if own == class => Some(message),
+            } if *own == class => Some(message),
             _ => None,
         }
     }
 
     /// Whether the error carries the given class label.
-    pub fn is_class(&self, class: &str) -> bool {
+    pub fn is_class(&self, class: ErrorClass) -> bool {
         match self.0.as_ref() {
             Repr::Plain(_) => false,
-            Repr::Labelled { class: own, .. } | Repr::Encoded { class: own, .. } => own == class,
+            Repr::Labelled { class: own, .. } | Repr::Encoded { class: own, .. } => *own == class,
         }
     }
 
@@ -179,7 +249,7 @@ impl ProductError {
                 filename,
             } => {
                 let mut error = Map::new();
-                error.insert("type".to_string(), json!(class));
+                error.insert("type".to_string(), json!(class.as_str()));
                 error.insert("message".to_string(), json!(message));
                 if let Some(args) = args {
                     error.insert("args".to_string(), args.clone());
@@ -243,7 +313,7 @@ pub fn plain(text: impl Into<String>) -> ProductError {
 }
 
 /// The error text `"<class>: <message>"`.
-pub fn labelled(class: &str, message: &str) -> ProductError {
+pub fn labelled(class: ErrorClass, message: &str) -> ProductError {
     ProductError::labelled(class, message)
 }
 
@@ -270,7 +340,7 @@ mod tests {
         assert!(!plain.is_class(INVALID_VALUE));
 
         let labelled = ProductError::labelled(INVALID_VALUE, "bad");
-        assert_eq!(labelled.class(), INVALID_VALUE);
+        assert_eq!(labelled.class(), INVALID_VALUE.as_str());
         assert_eq!(labelled.message(), "bad");
         assert!(labelled.is_class(INVALID_VALUE));
         assert!(!labelled.is_class(INVALID_TYPE));
@@ -285,7 +355,7 @@ mod tests {
             "upstream transport error: no host given",
             Some(json!(["no host given"])),
         );
-        assert_eq!(encoded.class(), UPSTREAM_TRANSPORT);
+        assert_eq!(encoded.class(), UPSTREAM_TRANSPORT.as_str());
         assert_eq!(encoded.message(), "upstream transport error: no host given");
         assert_eq!(encoded.args(), Some(&json!(["no host given"])));
         assert_eq!(
@@ -305,35 +375,39 @@ mod tests {
     }
 
     #[test]
-    fn parse_round_trips_every_form() {
-        let plain = ProductError::plain("plain failure");
-        assert_eq!(ProductError::parse(&plain.to_string()), plain);
-
-        let labelled = ProductError::labelled(INVALID_VALUE, "bad: worse");
-        assert_eq!(ProductError::parse(&labelled.to_string()), labelled);
-
-        let encoded = ProductError::encoded(UPSTREAM_TRANSPORT, "no host", Some(json!([1, "x"])));
-        assert_eq!(ProductError::parse(&encoded.to_string()), encoded);
-
-        let with_filename = ProductError::encoded_with_filename(
-            IO,
-            "cannot open",
-            Some(json!([2, "No such file"])),
-            Some("/tmp/x".to_string()),
-        );
-        let parsed = ProductError::parse(&with_filename.to_string());
-        assert_eq!(parsed, with_filename);
-        assert_eq!(parsed.to_string(), with_filename.to_string());
-    }
-
-    #[test]
-    fn plain_text_with_colons_keeps_the_whole_message() {
-        let error = ProductError::parse("a:b: c");
-        assert_eq!(error, "a:b: c");
-        assert_eq!(error.class(), "a");
-        assert_eq!(error.message(), "a:b: c");
-        assert!(!error.is_class("a"));
-        assert_eq!(error.message_of("a"), None);
+    fn error_classes_keep_their_wire_names() {
+        let cases = [
+            (INVALID_VALUE, "InvalidValueError"),
+            (INVALID_TYPE, "InvalidTypeError"),
+            (MISSING_ATTRIBUTE, "MissingAttributeError"),
+            (INDEX_OUT_OF_RANGE, "IndexOutOfRangeError"),
+            (MISSING_KEY, "MissingKeyError"),
+            (OUT_OF_RANGE, "OutOfRangeError"),
+            (IO, "IoError"),
+            (CLIENT_CLOSED, "ClientClosedError"),
+            (RUNTIME_STATE, "RuntimeStateError"),
+            (TIMED_OUT, "TimedOutError"),
+            (ENCODING, "EncodingError"),
+            (INVALID_JSON, "InvalidJsonError"),
+            (UPSTREAM_TRANSPORT, "UpstreamTransportError"),
+            (UPSTREAM_HTTP, "UpstreamHttpError"),
+            (INCOMPLETE_RESPONSE, "IncompleteResponseError"),
+            (STREAM_BUFFER_LIMIT, "StreamBufferLimitError"),
+            (INSTALL, "InstallError"),
+            (PAYLOAD_DIGEST, "PayloadDigestError"),
+            (RESPONSE_VALIDATION, "ResponseValidationError"),
+            (PROJECTION_REJECTED, "ProjectionRejectedError"),
+            (EXCHANGE_DEADLINE, "ExchangeDeadlineError"),
+            (DOWNSTREAM_DEADLINE, "DownstreamDeadlineError"),
+            (UPSTREAM_OUTCOME_UNKNOWN, "UpstreamOutcomeUnknownError"),
+            (RESPONSE_SIZE, "ResponseSizeError"),
+            (READ_TIMEOUT_UNAVAILABLE, "ReadTimeoutUnavailableError"),
+            (CONFIGURATION, "ConfigurationError"),
+        ];
+        for (class, name) in cases {
+            assert_eq!(class.as_str(), name);
+            assert_eq!(class.to_string(), name);
+        }
     }
 
     #[test]

@@ -202,6 +202,10 @@ pub(crate) fn truthy(value: &Value) -> bool {
     }
 }
 
-pub(crate) fn error_json(kind: &str, message: &str, args: Option<Value>) -> errors::ProductError {
+pub(crate) fn error_json(
+    kind: errors::ErrorClass,
+    message: &str,
+    args: Option<Value>,
+) -> errors::ProductError {
     errors::ProductError::encoded(kind, message, args)
 }

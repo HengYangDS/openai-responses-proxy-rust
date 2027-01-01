@@ -27,7 +27,7 @@ fn invalid_body() -> errors::ProductError {
 pub fn validation_reason(error: Value) -> errors::Result<String> {
     if let Value::Object(map) = &error
         && map.len() == 2
-        && matches!(map.get("$object"), Some(Value::String(n)) if n == errors::RESPONSE_VALIDATION)
+        && matches!(map.get("$object"), Some(Value::String(n)) if n == errors::RESPONSE_VALIDATION.as_str())
         && let Some(Value::Object(attrs)) = map.get("attrs")
         && let Some(Value::String(reason)) = attrs.get("reason")
     {
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn validation_reason_reads_only_the_owned_class() {
-        assert_eq!(validation_reason(json!({"$object": errors::RESPONSE_VALIDATION, "attrs": {"reason": "invalid_responses_event"}})).unwrap(), "invalid_responses_event");
+        assert_eq!(validation_reason(json!({"$object": errors::RESPONSE_VALIDATION.as_str(), "attrs": {"reason": "invalid_responses_event"}})).unwrap(), "invalid_responses_event");
         assert_eq!(
             validation_reason(json!({"reason": "invalid_responses_event"})).unwrap(),
             "unknown"

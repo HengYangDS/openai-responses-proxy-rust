@@ -266,7 +266,7 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<Stri
 
 pub fn os_error_json(
     errno: i32,
-    class: &str,
+    class: errors::ErrorClass,
     strerror: &str,
     filename: &str,
 ) -> errors::ProductError {
