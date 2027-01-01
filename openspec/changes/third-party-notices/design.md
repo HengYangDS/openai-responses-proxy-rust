@@ -1,0 +1,30 @@
+# Design
+
+## Context
+
+`release-package` in `.config/mise/config.toml` builds each platform archive from `bin/openai-responses-proxy-rust` and `LICENSE`, and writes the manifest `files` map with their SHA-256 digests. `lifecycle::artifact::archive_files` admits only `LICENSE` or runtime inventory files in `files`, skips `LICENSE` from the serving blobs, and requires every other entry to match an archive member digest and mode.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Put the full license text of every locked third-party dependency in each platform archive as `THIRD_PARTY_NOTICES`, with its digest recorded in the platform manifest.
+
+**Non-Goals:**
+
+- A separate top-level release asset or a notices file for build-only tooling such as cargo-deny and Syft.
+- Changing the SBOM, the checksum list, the signature, or what `install` serves at runtime.
+
+**Survey.** `tool-survey "generate third party license notices for cargo release with cargo-about"` found no installed skill or CLI for license notice generation. The mise registry has no `cargo-about` entry, but the `github:EmbarkStudios/cargo-about` backend resolves versions and `cargo-about 0.9.3` installs a prebuilt binary for macOS arm64 and Linux x86-64 (`aarch64-apple-darwin`, `x86_64-unknown-linux-musl`), matching both release platforms. It reads crate license files from the local cargo cache and needs no network after `cargo fetch --locked`.
+
+## Decisions
+
+`cargo-about = { version = "0.9.3", backend = "github:EmbarkStudios/cargo-about" }` is pinned in `.config/mise/config.toml` and locked for both platforms. `rust/about.hbs` groups licenses with their texts and lists the crates that use each one. The `release-package` task generates the notices once into a temporary file with `cargo about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline -o ... rust/about.hbs`, copies the result into each archive root as `THIRD_PARTY_NOTICES` (mode `0644`), and adds its digest to the manifest `files` map.
+
+`lifecycle::artifact` keeps its behavior for `LICENSE` and extends the same exclusion to `THIRD_PARTY_NOTICES`: both are admitted in `files`, verified against their manifest digests, and excluded from serving blobs.
+
+## Risks / Trade-offs
+
+- Generated notices grow with the dependency graph (about 143 third-party packages); the archive grows by the combined license texts.
+- The output depends on crate sources in the cargo cache; generation runs after the locked build has fetched them and fails the release if a license file is missing.
+- `cargo-about` is installed through the mise GitHub backend rather than the aqua registry used by the other tools; the resolved version and asset URLs are recorded in `.config/mise/mise.lock`.
