@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeSet;
 
 #[test]
 fn loopback_urls_use_the_listener_host() {
@@ -61,6 +62,22 @@ fn environment_names_share_the_product_prefix() {
 #[should_panic(expected = "unknown configuration field: missing")]
 fn environment_key_rejects_unknown_fields() {
     environment_key("missing");
+}
+
+#[test]
+fn configuration_reference_lists_every_environment_key() {
+    let reference = include_str!("../../../../../docs/reference/configuration.md");
+    let prefix = format!("{ENVIRONMENT_PREFIX}_");
+    let mut documented = BTreeSet::new();
+    for token in
+        reference.split(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+    {
+        if token.starts_with(&prefix) && token.len() > prefix.len() {
+            documented.insert(token.to_string());
+        }
+    }
+    let declared: BTreeSet<String> = runtime_environment().into_iter().collect();
+    assert_eq!(documented, declared);
 }
 
 #[test]
