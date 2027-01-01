@@ -21,4 +21,4 @@ None.
 ## Impact
 
 - `.config/ci/parameters.toml`, `.github/workflows/ci.yml`.
-- Each push and pull request runs the verification job on Linux and macOS; macOS job duration is unmeasured until the first run.
+- Each push to `dev`, `main` or `proposal/**`, `v*` tag, pull request to `dev`/`main`, and manual dispatch runs the verification job on Linux and macOS; macOS job duration is unmeasured until the first run.
