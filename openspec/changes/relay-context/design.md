@@ -2,14 +2,14 @@
 
 ## Context
 
-`rust/crates/relay/src/relay.rs` exposes free functions (`configure_runtime`, `begin_handler`, `relay`, `snapshot`, `status`, `resolver_status`) that read and write module statics: `settings::SETTINGS` (`LazyLock<Mutex<Option<RelaySettings>>>`), `admission::STATE` (`Mutex<Admission>`), `cooldown::FAILURES`, `telemetry::METRICS`, `responses::THROTTLE`, `upstream_client::CLIENT` and its thread-local response maps, and `clock::FROZEN`/`START`. `serving::entrypoint` keeps its own process state in `PROCESS` and `CONFIGURED_SOURCE`, calls `configure_runtime`, and `server.rs` calls `begin_handler` and `relay` without any instance argument. Tests serialize around `settings::CONFIGURE_LOCK` and `admission::TEST_LOCK` and freeze the process clock.
+`rust/crates/relay/src/relay.rs` exposes free functions (`configure_runtime`, `begin_handler`, `relay`, `snapshot`, `status`, `resolver_status`) that read and write module-level static state: `settings::SETTINGS` (`LazyLock<Mutex<Option<RelaySettings>>>`), `admission::STATE` (`Mutex<Admission>`), `cooldown::FAILURES`, `telemetry::METRICS`, `responses::THROTTLE`, `upstream_client::CLIENT` and its thread-local response maps, and `clock::FROZEN`/`START`. `serving::entrypoint` keeps its own process state in `PROCESS` and `CONFIGURED_SOURCE`, calls `configure_runtime`, and `server.rs` calls `begin_handler` and `relay` without any instance argument. Tests serialize around `settings::CONFIGURE_LOCK` and `admission::TEST_LOCK` and freeze the process clock.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - One explicit `RelayContext` carries all relay runtime state for one listener instance and for one test; it is passed at the crate boundary and bound to the current thread only for the duration of one relay call.
-- Removing the process-global mutable statics removes the need for global test locks and lets tests freeze the clock per context.
+- Removing the process-global mutable state removes the need for global test locks and lets tests freeze the clock per context.
 - Wire behavior, configuration keys, status JSON fields, counter names, and log formats stay byte-for-byte compatible.
 
 **Non-Goals:**

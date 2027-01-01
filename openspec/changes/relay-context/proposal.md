@@ -2,7 +2,7 @@
 
 ## Why
 
-Relay runtime state lives in module-level mutable statics: settings, admission counters, cooldown failures, telemetry metrics, the refusal throttle, the upstream HTTP client and response registry, the synthetic clock, and the serving bootstrap state. Tests must serialize through global locks and freeze a process-global clock, and a server instance cannot be isolated from another instance in the same process.
+Relay runtime state lives in module-level mutable static state: settings, admission counters, cooldown failures, telemetry metrics, the refusal throttle, the upstream HTTP client and response registry, the synthetic clock, and the serving bootstrap state. Tests must serialize through global locks and freeze a process-global clock, and a server instance cannot be isolated from another instance in the same process.
 
 ## What Changes
 
