@@ -16,7 +16,8 @@ openai-responses-proxy-rust install \
   --trust-anchor allowed-signers
 ```
 
-Keep the archive beside its platform manifest, `SHA256SUMS`, `SHA256SUMS.sig`, and the
+Keep the archive beside its platform manifest, the release SBOM
+`openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`, `SHA256SUMS`, `SHA256SUMS.sig`, and the
 `allowed-signers` trust anchor. Supported platforms are `macos-arm64` and `linux-x86_64`; the
 command refuses any other host or archive platform.
 
@@ -110,7 +111,9 @@ verified inventory and is repeatable after an interruption.
 
 ## Manual verification
 
-The same assets can be verified without installing:
+The same assets can be verified without installing; download the archive, its platform manifest,
+`openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`, `SHA256SUMS`, `SHA256SUMS.sig`, and
+`allowed-signers` into one directory, then run:
 
 ```sh
 ssh-keygen -Y verify -f allowed-signers -I openai-responses-proxy-rust-release \

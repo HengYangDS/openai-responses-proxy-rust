@@ -8,7 +8,7 @@ relations:
 
 # Release Artifacts
 
-A release version `X.Y.Z` publishes for each supported platform `P`:
+A release version `X.Y.Z` publishes the following assets. Platform assets exist for each supported platform `P`; the SBOM exists once per release:
 
 | Asset                                             | Content                                                                                                                                   |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
