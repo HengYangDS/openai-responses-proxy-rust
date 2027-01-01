@@ -8,13 +8,14 @@ The workspace pins Rust 1.100.1 and ETHOS 0.3.0-beta.3 through mise and runs `ca
 
 **Goals:**
 
-- Fail CI when a dependency has a known vulnerability, a disallowed license, a duplicate version, a non-path wildcard requirement or a non-crates.io source.
+- Fail CI when a runtime or build dependency has a known vulnerability, a disallowed license, a duplicate version, a non-path wildcard requirement or a non-crates.io source.
 - Keep the policy explicit and limited to the supported targets.
 
 **Non-Goals:**
 
 - Replacing the offline ETHOS proof gates or local `cargo` checks.
 - Changing the dependency graph; the existing graph already satisfies the policy.
+- Checking dev-dependencies (`proptest` and its tree): cargo-deny 0.22 keeps them out of the checked graph even with `--workspace` or `--all-features`, and exposes no option to include them.
 
 **Survey.** `tool-survey "dependency license advisory ban policy with cargo-deny"` found no installed skill or CLI that covers dependency policy; `mise` registry maps `cargo-deny` to `aqua:EmbarkStudios/cargo-deny`, and 0.22.3 installed and ran on this host.
 
@@ -29,3 +30,4 @@ The supply check runs `cargo deny --manifest-path rust/Cargo.toml --config rust/
 - `cargo deny check advisories` clones the RustSec advisory database at runtime; CI needs network access for that step, and a new advisory can fail CI without a code change.
 - A newly added dependency with a different license fails the license check until the allow list is deliberately extended.
 - `allow-wildcard-paths` is needed because internal workspace dependencies omit version requirements; external wildcard requirements stay denied.
+- Dev-dependencies are not checked by this gate; a dev-only advisory or disallowed license needs a separate check if that coverage is required.
