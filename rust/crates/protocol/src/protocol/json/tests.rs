@@ -109,6 +109,33 @@ fn byte_parser_accepts_utf8_utf16_and_utf32_like_the_decoder() {
         encode_value(&parse_json_bytes(&utf32_be).unwrap()),
         expected
     );
+
+    let utf16_be: Vec<u8> = plain
+        .iter()
+        .flat_map(|&b| u16::from(b).to_be_bytes())
+        .collect();
+    assert_eq!(
+        encode_value(&parse_json_bytes(&utf16_be).unwrap()),
+        expected
+    );
+
+    let utf32_le: Vec<u8> = plain
+        .iter()
+        .flat_map(|&b| u32::from(b).to_le_bytes())
+        .collect();
+    assert_eq!(
+        encode_value(&parse_json_bytes(&utf32_le).unwrap()),
+        expected
+    );
+}
+
+#[test]
+fn byte_parser_handles_multibyte_utf8_text() {
+    let raw = "{\"caf\u{e9}\":\"\u{4e2d}\u{6587} \\ud83d\\ude00\"}";
+    let bytes = parse_json_bytes(raw.as_bytes()).unwrap();
+    let chars = decode_json_bytes(raw.as_bytes()).unwrap();
+    let sliced = parse_json(&chars).unwrap();
+    assert_eq!(encode_value(&bytes), encode_value(&sliced));
 }
 
 #[test]
