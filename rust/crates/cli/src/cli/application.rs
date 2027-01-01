@@ -312,9 +312,9 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
         .into_iter()
         .filter_map(|(name, value)| value.as_str().map(|text| (name, text.to_string())))
         .collect();
-    entrypoint::configure(source);
+    let configured = entrypoint::configure(source);
     match mode {
-        roles::LISTENER_MODE => (entrypoint::run(), None, None),
+        roles::LISTENER_MODE => (entrypoint::run(configured), None, None),
         roles::WATCHDOG_MODE => (watchdog::run(), None, None),
         _ => error_result(
             "unknown internal service mode",

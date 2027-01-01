@@ -63,7 +63,7 @@ fn log_reconnect_failed(request_id: i64, error: &errors::ProductError, path: &st
 }
 
 fn relay_degraded_http_error(
-    relay: &mut RelayContext<'_>,
+    relay: &mut StreamRelay<'_>,
     error: &errors::ProductError,
 ) -> errors::Result<()> {
     let Some(response) = upstream::http_error_response(error) else {
@@ -120,7 +120,7 @@ fn relay_degraded_http_error(
     Ok(())
 }
 
-struct RelayContext<'a> {
+struct StreamRelay<'a> {
     exchange: &'a mut Exchange,
     transport: &'a dyn DownstreamTransport,
     path: &'a str,
@@ -132,7 +132,7 @@ struct RelayContext<'a> {
     degraded_in_stream: bool,
 }
 
-fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOutcome> {
+fn run(relay: &mut StreamRelay<'_>, initial: &Value) -> errors::Result<RelayOutcome> {
     let headers_sent = Cell::new(false);
     let reopen_enabled = relay.reopen_enabled;
     let max_attempts: i64 = if reopen_enabled { 6 } else { 1 };
@@ -365,7 +365,7 @@ fn run(relay: &mut RelayContext<'_>, initial: &Value) -> errors::Result<RelayOut
     })
 }
 
-fn handle_outcome(relay: &mut RelayContext<'_>, outcome: RelayOutcome) -> errors::Result<()> {
+fn handle_outcome(relay: &mut StreamRelay<'_>, outcome: RelayOutcome) -> errors::Result<()> {
     if outcome.http_relayed {
         return Ok(());
     }
@@ -445,7 +445,7 @@ fn guarded(
     let path = encoded::str_text(&path_value).unwrap_or_default();
     let request_id = exchange.request_id;
     let deadline = exchange.deadline;
-    let mut context = RelayContext {
+    let mut context = StreamRelay {
         exchange,
         transport,
         path: &path,

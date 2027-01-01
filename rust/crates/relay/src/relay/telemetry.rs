@@ -43,6 +43,7 @@ const COUNTER_NAMES: [&str; 29] = [
     "unreplayable_images_stripped",
 ];
 
+#[derive(Debug)]
 struct Metrics {
     started_at: f64,
     counters: BTreeMap<String, i64>,
@@ -50,47 +51,84 @@ struct Metrics {
     last_failure: Option<(String, i64)>,
 }
 
-static METRICS: Mutex<Option<Metrics>> = Mutex::new(None);
+#[derive(Default, Debug)]
+pub(crate) struct TelemetryState {
+    inner: Mutex<Option<Metrics>>,
+}
 
-fn metrics() -> MutexGuard<'static, Option<Metrics>> {
-    let mut guard = match METRICS.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    };
-    if guard.is_none() {
-        let counters = COUNTER_NAMES
-            .iter()
-            .map(|name| ((*name).to_string(), 0))
-            .collect();
-        *guard = Some(Metrics {
-            started_at: clock::wall_seconds(),
-            counters,
-            upstream: BTreeMap::new(),
-            last_failure: None,
-        });
+impl TelemetryState {
+    pub(crate) fn new() -> Self {
+        Self::default()
     }
-    guard
+
+    fn metrics(&self) -> MutexGuard<'_, Option<Metrics>> {
+        let mut guard = match self.inner.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.is_none() {
+            let counters = COUNTER_NAMES
+                .iter()
+                .map(|name| ((*name).to_string(), 0))
+                .collect();
+            *guard = Some(Metrics {
+                started_at: clock::wall_seconds(),
+                counters,
+                upstream: BTreeMap::new(),
+                last_failure: None,
+            });
+        }
+        guard
+    }
+
+    pub(crate) fn record_counter(&self, name: &str, amount: i64) {
+        let mut guard = self.metrics();
+        if let Some(metrics) = guard.as_mut() {
+            *metrics.counters.entry(name.to_string()).or_insert(0) += amount.max(0);
+        }
+    }
+
+    pub(crate) fn record_upstream_classification(&self, name: &str) {
+        let mut guard = self.metrics();
+        if let Some(metrics) = guard.as_mut() {
+            *metrics.upstream.entry(name.to_string()).or_insert(0) += 1;
+        }
+    }
+
+    pub(crate) fn record_failure(&self, classification: &str) {
+        let mut guard = self.metrics();
+        if let Some(metrics) = guard.as_mut() {
+            metrics.last_failure = Some((classification.to_string(), clock::wall_seconds() as i64));
+        }
+    }
+
+    pub(crate) fn record_sanitization(&self, metrics: &SanitizationMetrics) {
+        self.record_counter(
+            "encrypted_replayed_reasoning_items_stripped",
+            metrics.reasoning_items,
+        );
+        self.record_counter(
+            "encrypted_replay_content_blocks_stripped",
+            metrics.encrypted_blocks,
+        );
+        self.record_counter("unreplayable_images_stripped", metrics.local_image_items);
+    }
 }
 
 pub(crate) fn record_counter(name: &str, amount: i64) {
-    let mut guard = metrics();
-    if let Some(metrics) = guard.as_mut() {
-        *metrics.counters.entry(name.to_string()).or_insert(0) += amount.max(0);
-    }
+    super::context::current().telemetry.record_counter(name, amount);
 }
 
 pub(crate) fn record_upstream_classification(name: &str) {
-    let mut guard = metrics();
-    if let Some(metrics) = guard.as_mut() {
-        *metrics.upstream.entry(name.to_string()).or_insert(0) += 1;
-    }
+    super::context::current()
+        .telemetry
+        .record_upstream_classification(name);
 }
 
 pub(crate) fn record_failure(classification: &str) {
-    let mut guard = metrics();
-    if let Some(metrics) = guard.as_mut() {
-        metrics.last_failure = Some((classification.to_string(), clock::wall_seconds() as i64));
-    }
+    super::context::current()
+        .telemetry
+        .record_failure(classification);
 }
 
 #[derive(Default)]
@@ -101,15 +139,9 @@ pub(crate) struct SanitizationMetrics {
 }
 
 pub(crate) fn record_sanitization(metrics: &SanitizationMetrics) {
-    record_counter(
-        "encrypted_replayed_reasoning_items_stripped",
-        metrics.reasoning_items,
-    );
-    record_counter(
-        "encrypted_replay_content_blocks_stripped",
-        metrics.encrypted_blocks,
-    );
-    record_counter("unreplayable_images_stripped", metrics.local_image_items);
+    super::context::current()
+        .telemetry
+        .record_sanitization(metrics);
 }
 
 fn json_loads(payload: &[u8]) -> Option<Value> {
@@ -182,16 +214,18 @@ fn map_into_value(map: BTreeMap<String, i64>) -> Value {
     Value::Object(out)
 }
 
-pub(crate) fn status(
-    release: &str,
-    serving_payload_sha256: Option<&str>,
-    release_receipt_sha256: Option<&str>,
-    admission: &Value,
-    runtime_identity: &Value,
-    resolver: &Value,
-) -> errors::Result<Value> {
-    let (uptime, counters, upstream, last_failure) = {
-        let mut guard = metrics();
+impl TelemetryState {
+    pub(crate) fn status(
+        &self,
+        release: &str,
+        serving_payload_sha256: Option<&str>,
+        release_receipt_sha256: Option<&str>,
+        admission: &Value,
+        runtime_identity: &Value,
+        resolver: &Value,
+    ) -> errors::Result<Value> {
+        let (uptime, counters, upstream, last_failure) = {
+            let mut guard = self.metrics();
         let Some(metrics) = guard.as_mut() else {
             return Ok(Value::Null);
         };
@@ -234,6 +268,8 @@ pub(crate) fn status(
     snapshot_update(&mut snapshot, admission)?;
     snapshot_update(&mut snapshot, runtime_identity)?;
     entries_to_value(snapshot)
+}
+
 }
 
 fn is_marker_object(map: &Map<String, Value>) -> Option<&str> {

@@ -2,7 +2,7 @@
 
 use openai_responses_proxy_rust_runtime::errors;
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::Mutex;
 
 use serde_json::{Value, json};
 
@@ -12,13 +12,57 @@ use super::encoded;
 const RATE_LIMIT_FALLBACK_SECONDS: i64 = 5;
 const RATE_LIMIT_MAX_SECONDS: i64 = 300;
 
-static FAILURES: LazyLock<Mutex<HashMap<String, f64>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+#[derive(Debug, Default)]
+pub(crate) struct CooldownState {
+    failures: Mutex<HashMap<String, f64>>,
+}
 
-fn failures() -> MutexGuard<'static, HashMap<String, f64>> {
-    match FAILURES.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
+impl CooldownState {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    fn failures(&self) -> std::sync::MutexGuard<'_, HashMap<String, f64>> {
+        match self.failures.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    pub(crate) fn remember_failure(
+        &self,
+        key: &str,
+        capacity: usize,
+        cooldown_seconds: i64,
+        moment: f64,
+    ) {
+        let mut map = self.failures();
+        purge_expired_locked(&mut map, moment);
+        let previous = map.get(key).copied().unwrap_or(moment);
+        map.insert(
+            key.to_string(),
+            previous.max(moment + cooldown_seconds as f64),
+        );
+        let limit = capacity.max(1);
+        if map.len() > limit {
+            let mut ordered: Vec<(String, f64)> =
+                map.iter().map(|(k, v)| (k.clone(), *v)).collect();
+            ordered.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let remove = ordered.len() - limit;
+            for (oldest, _) in ordered.into_iter().take(remove) {
+                map.remove(&oldest);
+            }
+        }
+    }
+
+    /// Remaining cooldown seconds as a JSON number, or `0` when absent or expired.
+    pub(crate) fn remaining(&self, key: &str, moment: f64) -> Value {
+        let mut map = self.failures();
+        purge_expired_locked(&mut map, moment);
+        match map.get(key).copied() {
+            Some(expires_at) if expires_at - moment > 0.0 => json!(expires_at - moment),
+            _ => json!(0),
+        }
     }
 }
 
@@ -33,33 +77,14 @@ pub(crate) fn remember_failure(
     now: Option<f64>,
 ) {
     let moment = now.unwrap_or_else(clock::monotonic);
-    let mut map = failures();
-    purge_expired_locked(&mut map, moment);
-    let previous = map.get(key).copied().unwrap_or(moment);
-    map.insert(
-        key.to_string(),
-        previous.max(moment + cooldown_seconds as f64),
-    );
-    let limit = capacity.max(1);
-    if map.len() > limit {
-        let mut ordered: Vec<(String, f64)> = map.iter().map(|(k, v)| (k.clone(), *v)).collect();
-        ordered.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let remove = ordered.len() - limit;
-        for (oldest, _) in ordered.into_iter().take(remove) {
-            map.remove(&oldest);
-        }
-    }
+    super::context::current()
+        .cooldown
+        .remember_failure(key, capacity, cooldown_seconds, moment);
 }
 
-/// Remaining cooldown seconds as a JSON number, or `0` when absent or expired.
 pub(crate) fn remaining(key: &str, now: Option<f64>) -> Value {
     let moment = now.unwrap_or_else(clock::monotonic);
-    let mut map = failures();
-    purge_expired_locked(&mut map, moment);
-    match map.get(key).copied() {
-        Some(expires_at) if expires_at - moment > 0.0 => json!(expires_at - moment),
-        _ => json!(0),
-    }
+    super::context::current().cooldown.remaining(key, moment)
 }
 
 pub(crate) fn retry_after_seconds(headers: &Value, now: Option<&Value>) -> errors::Result<i64> {

@@ -52,16 +52,13 @@ proptest! {
 
 #[test]
 fn frame_boundary_reports_the_buffer_budget_when_no_marker_exists() {
-    let _guard = crate::relay::settings::CONFIGURE_LOCK
-        .lock()
-        .unwrap_or_else(|error| error.into_inner());
     let mut source = std::collections::HashMap::new();
     source.insert(
         openai_responses_proxy_rust_runtime::config::environment_key("sse_buffer_max_bytes"),
         "4096".to_string(),
     );
-    crate::relay::settings::configure(source);
+    let context = crate::relay::context::RelayContext::from_source(source);
+    let _scope = crate::relay::context::scope(&context);
     let buffer = vec![b'a'; 4097];
     assert!(pop_event(&buffer, 0).is_err());
-    crate::relay::settings::configure(std::collections::HashMap::new());
 }

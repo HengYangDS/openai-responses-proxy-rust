@@ -1,25 +1,18 @@
 //! Responses request admission and transport orchestration.
 
-use std::sync::OnceLock;
-
 use serde_json::{Map, Value, json};
 
 use super::addressing;
 use super::downstream;
 use super::exchange;
 use super::exchange_state::{ExchangeRequest, build_exchange};
-use super::operational_log::{self, Throttle};
+use super::operational_log;
 use super::responses_exchange::relay_catalog;
 use super::transport::DownstreamTransport;
-use super::{admission, cooldown, encoded, settings, telemetry, upstream};
+use super::{admission, context, cooldown, encoded, settings, telemetry, upstream};
 use openai_responses_proxy_rust_protocol::protocol;
 use openai_responses_proxy_rust_protocol::replay::projection as replay_request;
 use openai_responses_proxy_rust_runtime::errors;
-
-fn refusal_throttle() -> &'static Throttle {
-    static THROTTLE: OnceLock<Throttle> = OnceLock::new();
-    THROTTLE.get_or_init(|| Throttle::new(settings::LOCAL_CLIENT_REFUSAL_LOG_SECONDS))
-}
 
 fn cooldown_active(
     handler: &Value,
@@ -132,7 +125,7 @@ fn refuse_non_local(
     request_id: i64,
 ) -> errors::Result<()> {
     let code = "local_client_required";
-    let refused = refusal_throttle().admit();
+    let refused = context::current().throttle.admit();
     send_refusal(
         transport,
         403,

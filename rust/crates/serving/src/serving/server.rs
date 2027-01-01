@@ -23,6 +23,7 @@ pub const DRAIN_TIMEOUT_SECONDS: f64 = 10.0;
 pub struct Bindings {
     pub control: control::Bindings,
     pub server_version: String,
+    pub context: Arc<openai_responses_proxy_rust_relay::relay::RelayContext>,
 }
 
 #[derive(Debug)]
@@ -362,7 +363,7 @@ impl Handler {
             Ok(false) => return false,
             Err(_) => return false,
         }
-        let _handler = openai_responses_proxy_rust_relay::relay::begin_handler();
+        let _handler = self.server.bindings.context.begin_handler();
         self.dispatch();
         !self.lock_io().close_connection
     }
@@ -401,7 +402,7 @@ impl Handler {
         attrs.insert("path".to_string(), Value::String(self.path.clone()));
         attrs.insert("command".to_string(), Value::String(method.to_string()));
         let mut handler_value = json!({"$object": "Handler", "attrs": attrs});
-        let result = openai_responses_proxy_rust_relay::relay::relay(
+        let result = self.server.bindings.context.relay(
             &mut handler_value,
             &transport,
             method.to_string(),

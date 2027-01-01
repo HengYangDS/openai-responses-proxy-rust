@@ -1,12 +1,12 @@
-//! Process-local handler and request-admission counts.
+//! Per-context handler and request-admission counts.
 
 use openai_responses_proxy_rust_runtime::errors;
 use std::net::{Ipv4Addr, Ipv6Addr};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde_json::{Value, json};
 
-use super::{encoded, upstream};
+use super::{context, encoded, upstream};
 
 const LOOPBACK_HOSTS: [&str; 3] = ["127.0.0.1", "localhost", "::1"];
 const BROWSER_HEADERS: [&str; 4] = [
@@ -16,40 +16,74 @@ const BROWSER_HEADERS: [&str; 4] = [
     "Sec-Fetch-Dest",
 ];
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 struct Admission {
     active_responses: i64,
     active_handlers: i64,
     request_sequence: i64,
 }
 
-static STATE: Mutex<Admission> = Mutex::new(Admission {
-    active_responses: 0,
-    active_handlers: 0,
-    request_sequence: 0,
-});
+#[derive(Debug, Default)]
+pub(crate) struct AdmissionState {
+    inner: Mutex<Admission>,
+}
 
-fn state() -> MutexGuard<'static, Admission> {
-    match STATE.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
+impl AdmissionState {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Admission> {
+        match self.inner.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    pub(crate) fn next_request_id(&self) -> i64 {
+        let mut state = self.lock();
+        state.request_sequence += 1;
+        state.request_sequence
+    }
+
+    pub(crate) fn snapshot(&self) -> Value {
+        let state = self.lock();
+        json!({"active_responses": state.active_responses})
+    }
+
+    pub(crate) fn begin_handler(self: &Arc<Self>) -> HandlerGuard {
+        self.lock().active_handlers += 1;
+        HandlerGuard {
+            state: Arc::clone(self),
+            active: true,
+        }
+    }
+
+    pub(crate) fn admit_response(self: &Arc<Self>) -> ResponseGuard {
+        let mut state = self.lock();
+        state.active_responses += 1;
+        let active = state.active_responses;
+        drop(state);
+        ResponseGuard {
+            state: Arc::clone(self),
+            active: Some(active),
+        }
     }
 }
 
 pub(crate) fn next_request_id() -> i64 {
-    let mut state = state();
-    state.request_sequence += 1;
-    state.request_sequence
+    context::current().admission.next_request_id()
 }
 
+#[cfg(test)]
 pub(crate) fn snapshot() -> Value {
-    let state = state();
-    json!({"active_responses": state.active_responses})
+    context::current().admission.snapshot()
 }
 
 /// Counts one in-flight handler and releases it on drop.
 #[derive(Debug)]
 pub struct HandlerGuard {
+    state: Arc<AdmissionState>,
     active: bool,
 }
 
@@ -57,22 +91,16 @@ impl Drop for HandlerGuard {
     fn drop(&mut self) {
         if self.active {
             self.active = false;
-            let mut state = state();
+            let mut state = self.state.lock();
             state.active_handlers = (state.active_handlers - 1).max(0);
         }
     }
 }
 
-pub(crate) fn begin_handler() -> HandlerGuard {
-    let mut state = state();
-    state.active_handlers += 1;
-    drop(state);
-    HandlerGuard { active: true }
-}
-
 /// Counts one admitted response; `release` reports the remaining count and `Drop` releases it.
 #[derive(Debug)]
 pub(crate) struct ResponseGuard {
+    state: Arc<AdmissionState>,
     active: Option<i64>,
 }
 
@@ -87,11 +115,11 @@ impl ResponseGuard {
 
     fn release_inner(&mut self) -> i64 {
         if self.active.take().is_some() {
-            let mut state = state();
+            let mut state = self.state.lock();
             state.active_responses = (state.active_responses - 1).max(0);
             return state.active_responses;
         }
-        state().active_responses
+        self.state.lock().active_responses
     }
 }
 
@@ -102,13 +130,7 @@ impl Drop for ResponseGuard {
 }
 
 pub(crate) fn admit_response() -> ResponseGuard {
-    let mut state = state();
-    state.active_responses += 1;
-    let active = state.active_responses;
-    drop(state);
-    ResponseGuard {
-        active: Some(active),
-    }
+    context::current().admission.admit_response()
 }
 
 fn parse_ipv6(text: &str) -> Option<Ipv6Addr> {
@@ -206,16 +228,12 @@ pub(crate) fn read_bounded_body(
 mod tests {
     use super::*;
 
-    /// Any test that calls `admit_response` must hold this lock.
-    static TEST_LOCK: Mutex<()> = Mutex::new(());
-
     fn active_responses() -> i64 {
         snapshot()["active_responses"].as_i64().unwrap()
     }
 
     #[test]
     fn response_guard_releases_once() {
-        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let start = active_responses();
         let guard = admit_response();
         assert_eq!(guard.active(), start + 1);
@@ -226,7 +244,6 @@ mod tests {
 
     #[test]
     fn response_guard_releases_on_drop() {
-        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let start = active_responses();
         {
             let guard = admit_response();

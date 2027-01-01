@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, OnceLock};
 
 use serde_json::{Map, Value};
 
@@ -22,24 +22,19 @@ pub struct Bootstrap {
     pub payload: LoadedPayloadIdentity,
 }
 
-static PROCESS: LazyLock<Mutex<Option<Bootstrap>>> = LazyLock::new(|| Mutex::new(None));
-static CONFIGURED_SOURCE: LazyLock<Mutex<Option<HashMap<String, String>>>> =
-    LazyLock::new(|| Mutex::new(None));
+static PROCESS: OnceLock<Bootstrap> = OnceLock::new();
 
-/// Install the validated native runtime environment at the composition boundary.
-pub fn configure(source: HashMap<String, String>) {
-    relay_api::configure_runtime(source.clone());
-    if let Ok(mut configured) = CONFIGURED_SOURCE.lock() {
-        *configured = Some(source);
-    }
+/// The validated runtime environment and its relay context for one listener process.
+#[derive(Debug)]
+pub struct Configured {
+    context: Arc<relay_api::RelayContext>,
+    source: HashMap<String, String>,
 }
 
-fn environment_source() -> HashMap<String, String> {
-    CONFIGURED_SOURCE
-        .lock()
-        .ok()
-        .and_then(|configured| configured.clone())
-        .unwrap_or_else(|| std::env::vars().collect())
+/// Build the relay context from the validated native runtime environment.
+pub fn configure(source: HashMap<String, String>) -> Configured {
+    let context = relay_api::RelayContext::from_source(source.clone());
+    Configured { context, source }
 }
 
 fn log_line(line: &str) {
@@ -49,10 +44,7 @@ fn log_line(line: &str) {
 }
 
 fn payload() -> Option<LoadedPayloadIdentity> {
-    PROCESS
-        .lock()
-        .ok()
-        .and_then(|process| process.as_ref().map(|bootstrap| bootstrap.payload.clone()))
+    PROCESS.get().map(|bootstrap| bootstrap.payload.clone())
 }
 
 pub fn loaded_serving_payload_sha256() -> Option<String> {
@@ -71,12 +63,14 @@ pub fn release_version() -> String {
     payload().map_or_else(|| "0+unknown".to_string(), |payload| payload.release)
 }
 
-fn server_bindings() -> server::Bindings {
+fn server_bindings(context: &Arc<relay_api::RelayContext>) -> server::Bindings {
+    let status_context = Arc::clone(context);
     server::Bindings {
         control: control::Bindings {
-            runtime_status: Arc::new(runtime_status),
+            runtime_status: Arc::new(move || runtime_status(&status_context)),
         },
         server_version: format!("{}/{}", product_identity::PRODUCT_SLUG, release_version()),
+        context: Arc::clone(context),
     }
 }
 
@@ -98,11 +92,11 @@ fn runtime_identity() -> Map<String, Value> {
     out
 }
 
-pub fn runtime_status() -> Map<String, Value> {
-    let admission = relay_api::snapshot();
+pub fn runtime_status(context: &Arc<relay_api::RelayContext>) -> Map<String, Value> {
+    let admission = context.snapshot();
     let runtime_identity = Value::Object(runtime_identity());
-    let resolver = relay_api::resolver_status();
-    match relay_api::status(
+    let resolver = context.resolver_status();
+    match context.status(
         release_version(),
         loaded_serving_payload_sha256(),
         release_receipt_sha256(),
@@ -138,24 +132,25 @@ pub fn bootstrap(executable: Option<PathBuf>) -> errors::Result<Bootstrap> {
     })
 }
 
-pub fn create_server(address: Option<(String, i64)>) -> errors::Result<ResilientProxyServer> {
+pub fn create_server(
+    address: Option<(String, i64)>,
+    configured: &Configured,
+) -> errors::Result<ResilientProxyServer> {
     let address = match address {
         Some(address) => address,
         None => (
             runtime_config::listener_host().to_string(),
-            listener_port(&environment_source())
+            listener_port(&configured.source)
                 .map_err(|error| errors::labelled(errors::CONFIGURATION, &error.to_string()))?,
         ),
     };
-    ResilientProxyServer::new(address, server_bindings(), true)
+    ResilientProxyServer::new(address, server_bindings(&configured.context), true)
 }
 
-pub fn run() -> i32 {
+pub fn run(configured: Configured) -> i32 {
     match bootstrap(None) {
         Ok(bootstrap) => {
-            if let Ok(mut process) = PROCESS.lock() {
-                *process = Some(bootstrap);
-            }
+            let _ = PROCESS.set(bootstrap);
         }
         Err(error) => {
             let class = error.class();
@@ -165,8 +160,7 @@ pub fn run() -> i32 {
         }
     }
     let host = runtime_config::listener_host();
-    let source = environment_source();
-    let port = match listener_port(&source) {
+    let port = match listener_port(&configured.source) {
         Ok(port) => port,
         Err(_) => {
             log_line(&format!(
@@ -177,7 +171,7 @@ pub fn run() -> i32 {
         }
     };
     log_line(&format!("event=listener_starting listener={host}:{port}"));
-    let server = match create_server(None) {
+    let server = match create_server(None, &configured) {
         Ok(server) => Arc::new(server),
         Err(error) => {
             let class = error.class();

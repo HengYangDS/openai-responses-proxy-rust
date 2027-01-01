@@ -1,9 +1,8 @@
 //! Real HTTP/1.1 upstream client and bounded response body reader.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use http_body_util::{BodyExt, Full};
@@ -17,6 +16,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 use super::clock;
+use super::context;
 use super::encoded;
 use super::upstream::{INCOMPLETE_RESPONSE, UPSTREAM_OUTCOME_UNKNOWN, exchange_deadline};
 use super::upstream_handlers::user_agent;
@@ -29,9 +29,6 @@ struct ClientState {
     client: UpstreamClient,
 }
 
-static CLIENT: LazyLock<errors::Result<ClientState>> = LazyLock::new(init_client);
-static NEXT_RESPONSE: AtomicU64 = AtomicU64::new(1);
-
 struct ResponseState {
     body: Incoming,
     leftover: Bytes,
@@ -41,9 +38,29 @@ struct ResponseState {
     received: u64,
 }
 
-thread_local! {
-    static RESPONSES: RefCell<HashMap<u64, ResponseState>> = RefCell::new(HashMap::new());
-    static VALUES: RefCell<HashMap<u64, Value>> = RefCell::new(HashMap::new());
+pub(crate) struct UpstreamState {
+    client: OnceLock<errors::Result<ClientState>>,
+    next_response: AtomicU64,
+    responses: Mutex<HashMap<u64, Arc<Mutex<ResponseState>>>>,
+    values: Mutex<HashMap<u64, Value>>,
+}
+
+impl UpstreamState {
+    pub(crate) fn new() -> Self {
+        Self {
+            client: OnceLock::new(),
+            next_response: AtomicU64::new(1),
+            responses: Mutex::new(HashMap::new()),
+            values: Mutex::new(HashMap::new()),
+        }
+    }
+
+    fn client(&self) -> errors::Result<&ClientState> {
+        match self.client.get_or_init(init_client) {
+            Ok(client) => Ok(client),
+            Err(error) => Err(error.clone()),
+        }
+    }
 }
 
 fn init_client() -> errors::Result<ClientState> {
@@ -82,13 +99,6 @@ fn init_client() -> errors::Result<ClientState> {
         .retry_canceled_requests(true);
     let client = builder.build(connector);
     Ok(ClientState { runtime, client })
-}
-
-fn client() -> errors::Result<&'static ClientState> {
-    match &*CLIENT {
-        Ok(client) => Ok(client),
-        Err(error) => Err(error.clone()),
-    }
 }
 
 fn url_error(reason: &str) -> errors::ProductError {
@@ -224,7 +234,14 @@ pub(crate) fn http_error_response(error: &errors::ProductError) -> Option<Value>
         .trim()
         .parse::<u64>()
         .ok()?;
-    VALUES.with(|values| values.borrow().get(&id).cloned())
+    let context = context::current();
+    context
+        .upstream
+        .values
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get(&id)
+        .cloned()
 }
 
 pub(crate) fn open_request(
@@ -235,7 +252,8 @@ pub(crate) fn open_request(
     timeout: f64,
 ) -> errors::Result<Value> {
     let parsed = parse_url(url)?;
-    let state = client()?;
+    let relay_context = context::current();
+    let state = relay_context.upstream.client()?;
     let host_uri = if parsed.host.contains(':') {
         format!("[{}]", parsed.host)
     } else {
@@ -312,24 +330,33 @@ pub(crate) fn open_request(
         .get("content-length")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.trim().parse::<u64>().ok());
-    let id = NEXT_RESPONSE.fetch_add(1, Ordering::SeqCst);
+    let id = relay_context
+        .upstream
+        .next_response
+        .fetch_add(1, Ordering::SeqCst);
     let value = response_value(id, status, headers_value);
-    VALUES.with(|values| {
-        values.borrow_mut().insert(id, value.clone());
-    });
-    RESPONSES.with(|responses| {
-        responses.borrow_mut().insert(
+    relay_context
+        .upstream
+        .values
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(id, value.clone());
+    relay_context
+        .upstream
+        .responses
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(
             id,
-            ResponseState {
+            Arc::new(Mutex::new(ResponseState {
                 body: response.into_body(),
                 leftover: Bytes::new(),
                 done: false,
                 incomplete_next: false,
                 expected,
                 received: 0,
-            },
+            })),
         );
-    });
     if !(200..300).contains(&status) {
         return Err(errors::labelled(errors::UPSTREAM_HTTP, &id.to_string()));
     }
@@ -358,18 +385,27 @@ pub(crate) fn read_chunk(
         Some(idle) if idle < remaining => idle,
         _ => remaining,
     };
-    let client_state = client()?;
+    let relay_context = context::current();
+    let client_state = relay_context.upstream.client()?;
     let duration = Duration::from_secs_f64(timeout.max(0.000_001));
     let max = if max_bytes <= 0 {
         usize::MAX
     } else {
         max_bytes as usize
     };
-    let result = RESPONSES.with(|responses| {
-        let mut responses = responses.borrow_mut();
-        let Some(state) = responses.get_mut(&id) else {
-            return Ok(Vec::new());
-        };
+    let entry = relay_context
+        .upstream
+        .responses
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .get(&id)
+        .cloned();
+    let result = match entry {
+        None => Ok(Vec::new()),
+        Some(entry) => {
+            let mut state = entry
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
         if !state.leftover.is_empty() {
             let take = state.leftover.len().min(max);
             return Ok(state.leftover.split_to(take).to_vec());
@@ -434,7 +470,8 @@ pub(crate) fn read_chunk(
                 }
             }
         }
-    });
+        }
+    };
     if clock::monotonic() >= deadline {
         return Err(exchange_deadline("upstream exchange body deadline expired"));
     }
@@ -443,11 +480,18 @@ pub(crate) fn read_chunk(
 
 pub(crate) fn close(response: &Value) {
     if let Some(id) = response_id(response) {
-        RESPONSES.with(|responses| {
-            responses.borrow_mut().remove(&id);
-        });
-        VALUES.with(|values| {
-            values.borrow_mut().remove(&id);
-        });
+        let relay_context = context::current();
+        relay_context
+            .upstream
+            .responses
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&id);
+        relay_context
+            .upstream
+            .values
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&id);
     }
 }

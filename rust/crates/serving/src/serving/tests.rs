@@ -192,6 +192,9 @@ fn test_server() -> Arc<server::ResilientProxyServer> {
                     runtime_status: Arc::new(serde_json::Map::new),
                 },
                 server_version: "test/0".to_string(),
+                context: openai_responses_proxy_rust_relay::relay::RelayContext::from_source(
+                    std::collections::HashMap::new(),
+                ),
             },
             true,
         )
