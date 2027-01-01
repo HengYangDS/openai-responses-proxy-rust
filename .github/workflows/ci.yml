@@ -37,6 +37,8 @@ jobs:
         run: mise install --locked --jobs=1
       - name: Check locked supply
         run: mise exec --locked -- cargo fetch --locked --manifest-path rust/Cargo.toml
+      - name: Check locked supply
+        run: mise exec --locked -- cargo deny --manifest-path rust/Cargo.toml --config rust/deny.toml check
       - name: Prepare owned evidence directory
         shell: bash
         run: mkdir -p build/evidence/ci
