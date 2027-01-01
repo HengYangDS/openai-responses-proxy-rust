@@ -10,3 +10,5 @@ accepted = [
   "Unlicense",
   "Zlib",
 ]
+
+private = { ignore = true }

@@ -127,6 +127,46 @@ fn archive_files_accepts_notices_beside_license() {
 }
 
 #[test]
+fn archive_files_refuses_metadata_mismatch_absence_and_mode() {
+    let content = b"#!/bin/sh\nexit 0\n";
+    let notices = b"THIRD-PARTY NOTICES\n";
+    let build = |tar_notices: Option<(&[u8], u32)>, listed: bool| {
+        let (mut document, path) = archive_document(content);
+        if listed {
+            let files = document.get_mut("files").unwrap().as_object_mut().unwrap();
+            files.insert(
+                "THIRD_PARTY_NOTICES".to_string(),
+                Value::String(sha256_bytes(notices)),
+            );
+        }
+        let mut tar = Vec::new();
+        tar.extend(tar_entry(&member_name(&path), content, 0o755, b'0'));
+        if let Some((bytes, mode)) = tar_notices {
+            tar.extend(tar_entry(
+                &member_name("THIRD_PARTY_NOTICES"),
+                bytes,
+                mode,
+                b'0',
+            ));
+        }
+        tar.extend(vec![0u8; 1024]);
+        archive_files(&gzip_tar(&tar), &document, "0.1.0", "macos-arm64")
+    };
+    assert_eq!(
+        build(Some((b"other", 0o644)), true).unwrap_err(),
+        "release archive member digest mismatch"
+    );
+    assert_eq!(
+        build(None, true).unwrap_err(),
+        "release archive inventory is invalid"
+    );
+    assert_eq!(
+        build(Some((notices, 0o755)), true).unwrap_err(),
+        "release archive member mode is invalid"
+    );
+}
+
+#[test]
 fn admit_refuses_foreign_platform_and_invalid_signature() {
     let directory = std::env::temp_dir().join(format!("orpr-admit-{}", encoded::uuid_hex32()));
     std::fs::create_dir_all(&directory).unwrap();

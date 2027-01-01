@@ -17,7 +17,7 @@ openai-responses-proxy-rust install \
 ```
 
 Each archive contains `bin/openai-responses-proxy-rust`, `LICENSE`, and `THIRD_PARTY_NOTICES`
-with the license texts of the bundled third-party crates.
+with the license texts of the locked third-party dependencies.
 
 Keep the archive beside its platform manifest, the release SBOM
 `openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`, `SHA256SUMS`, `SHA256SUMS.sig`, and the

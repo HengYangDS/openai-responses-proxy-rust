@@ -7,9 +7,9 @@ Platform archives carry only the binary and `LICENSE`, and the release SBOM list
 ## What Changes
 
 - Pin `cargo-about 0.9.3` in `.config/mise/config.toml` through the mise `github:` backend and regenerate `.config/mise/mise.lock`.
-- Add a Handlebars template and `about.toml` under `rust/` that render each bundled third-party crate with its license identifier, crate name and version, and full license text.
+- Add a Handlebars template and `about.toml` under `rust/` that render each third-party crate in the locked dependency graph with its license identifier, crate name and version, and full license text.
 - Extend the `release-package` mise task to generate `THIRD_PARTY_NOTICES` from `rust/Cargo.lock` offline and place it in each platform archive root beside `LICENSE`, listing its digest in the platform manifest.
-- Extend lifecycle archive admission to accept `THIRD_PARTY_NOTICES` as the second non-serving root file beside `LICENSE`, with a regression test.
+- Extend lifecycle archive admission to accept `THIRD_PARTY_NOTICES` as the second non-serving root file beside `LICENSE`, require every manifest-listed file to be present with mode `0644` for metadata files, and add regression tests.
 - Document the new archive member in `docs/reference/artifacts.md`, `docs/guides/install.md`, `docs/architecture/distribution.md`, `docs/governance/release-and-change.md` and `README.md`.
 
 ## Capabilities

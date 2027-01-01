@@ -169,7 +169,7 @@ JSON
 
 cargo fetch --locked --manifest-path "$ROOT/rust/Cargo.toml"
 NOTICES=$(mktemp)
-cargo-about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline -o "$NOTICES" "$ROOT/rust/about.hbs"
+cargo-about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline --fail -o "$NOTICES" "$ROOT/rust/about.hbs"
 
 for platform in $PLATFORMS; do
   package_platform "$platform"

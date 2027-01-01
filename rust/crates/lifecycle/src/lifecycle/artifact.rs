@@ -258,6 +258,9 @@ fn archive_files(
             return Err(install_error("release archive member digest mismatch"));
         }
         if is_archive_metadata(relative) {
+            if member.mode != 0o644 {
+                return Err(install_error("release archive member mode is invalid"));
+            }
             continue;
         }
         let executable = relative == required;
@@ -271,6 +274,10 @@ fn archive_files(
             sha256: observed,
             content: member.content,
         });
+    }
+    let expected_files: std::collections::BTreeSet<String> = expected.iter().cloned().collect();
+    if seen != expected_files {
+        return Err(install_error("release archive inventory is invalid"));
     }
     let present: std::collections::BTreeSet<String> =
         blobs.iter().map(|blob| blob.path.clone()).collect();
