@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
+use std::marker::PhantomData;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
@@ -35,7 +36,9 @@ pub struct RelayContext {
 
 impl fmt::Debug for RelayContext {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("RelayContext").finish_non_exhaustive()
+        formatter
+            .debug_struct("RelayContext")
+            .finish_non_exhaustive()
     }
 }
 
@@ -108,20 +111,26 @@ thread_local! {
 }
 
 /// Binds one relay context on the current thread until the guard drops.
-pub struct ContextScope {
+pub(crate) struct ContextScope {
     previous: Option<Arc<RelayContext>>,
+    not_send: PhantomData<*const ()>,
 }
 
 impl fmt::Debug for ContextScope {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.debug_struct("ContextScope").finish_non_exhaustive()
+        formatter
+            .debug_struct("ContextScope")
+            .finish_non_exhaustive()
     }
 }
 
 /// Bind `context` on the current thread for the guard's lifetime.
-pub fn scope(context: &Arc<RelayContext>) -> ContextScope {
+pub(crate) fn scope(context: &Arc<RelayContext>) -> ContextScope {
     let previous = CURRENT.with(|cell| cell.replace(Some(Arc::clone(context))));
-    ContextScope { previous }
+    ContextScope {
+        previous,
+        not_send: PhantomData,
+    }
 }
 
 impl Drop for ContextScope {
@@ -174,10 +183,12 @@ mod tests {
             let _frozen = clock::freeze(1000.0);
             assert_eq!(clock::monotonic(), 1000.0);
         }
+        assert!(first.clock.monotonic() >= clock::MONOTONIC_BASE);
         {
             let _scope = scope(&second);
             assert_eq!(admission::next_request_id(), 1);
             telemetry::record_counter("responses_received", 1);
+            assert!(clock::monotonic() >= clock::MONOTONIC_BASE);
             assert_ne!(clock::monotonic(), 1000.0);
         }
         let counters = |context: &Arc<RelayContext>| {

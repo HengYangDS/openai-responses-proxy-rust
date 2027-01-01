@@ -125,7 +125,7 @@ pub(crate) fn close_quietly(response: &Value) {
     let _ = encoded::get_attr(response, "close");
 }
 
-/// An opened upstream response whose thread-local entry closes when the lease drops.
+/// An opened upstream response whose context-owned entry closes when the lease drops.
 #[derive(Debug)]
 pub(crate) struct ResponseLease {
     response: Value,

@@ -24,7 +24,7 @@
 
 `RelayContext::from_source(source)` builds the context from the runtime environment map. An invalid configuration leaves defaults in place, matching the current `settings::configure` behavior. The serving entrypoint constructs one context in `configure` and passes it in `server::Bindings` to the listener, status bindings, and every connection handler.
 
-At the crate boundary the context is explicit: the server calls `context.begin_handler()` and `context.relay(...)`, and the status binding calls `context.status(...)`. Inside `relay`, the context binds itself on the current thread for the duration of the call (`scope`), and relay-internal modules resolve the bound context through a small accessor instead of taking a parameter through every private function. No non-test build keeps a fallback context: calling an internal accessor without a bound context panics. Tests get one fresh default context per thread and can bind a custom source or freeze only that context's clock.
+At the crate boundary the context is explicit: the server calls `context.begin_handler()` and `context.relay(...)`, and the status binding calls `context.status(...)`. Inside `relay`, the context binds itself on the current thread for the duration of the call (`scope`), and relay-internal modules resolve the bound context through a small accessor instead of taking a parameter through every private function. No non-test build keeps a fallback context: calling an internal accessor without a bound context panics. The scope function and its guard are crate-private and the guard is `!Send`, so a scope cannot be created on one thread and dropped on another. Tests get one fresh default context per thread and can bind a custom source or freeze only that context's clock.
 
 `serving::entrypoint::configure` returns the configured context and source instead of storing them in a process-global map, and `run` consumes it. `PROCESS` becomes a write-once `OnceLock` holding only the loaded payload identity, which is process metadata rather than relay state. The operational log file keeps one process-wide lock so two contexts in one process do not interleave writes to the same file.
 
@@ -32,7 +32,7 @@ At the crate boundary the context is explicit: the server calls `context.begin_h
 
 ## Risks / Trade-offs
 
-- The internal accessor is thread-scoped: a relay call that spawns work onto another thread would find no bound context. Relay does not spawn threads; the rule is recorded in the module documentation and covered by the isolation test.
+- The internal accessor is thread-scoped: a relay call that spawns work onto another thread would find no bound context. Relay does not spawn threads; the rule is recorded in the module documentation, the scope guard is crate-private and `!Send`, and the isolation test covers independent admission, telemetry, and clock state across two contexts on one thread.
 - Context fields are shared across concurrent handler threads; lock scopes stay short and must never nest across sub-states to avoid deadlocks. The existing single-mutex admission and metrics scopes are kept separate.
 - Per-context HTTP clients cost one client per context; production has one context and tests create only a few.
 - Thread-local response maps move into a shared map; access patterns must keep response lifecycle cleanup equivalent to avoid unbounded growth.

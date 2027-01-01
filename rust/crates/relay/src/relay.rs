@@ -28,6 +28,5 @@ mod upstream_handlers;
 mod upstream_io;
 
 pub use admission::HandlerGuard;
-pub use context::{ContextScope, RelayContext, scope};
+pub use context::RelayContext;
 pub use downstream::DOWNSTREAM_DEADLINE;
-

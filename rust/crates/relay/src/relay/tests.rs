@@ -286,3 +286,45 @@ fn read_chunk_reports_the_exchange_deadline_after_the_frozen_clock_advances() {
     upstream::close_quietly(&response);
     upstream.join();
 }
+
+#[test]
+fn read_chunk_reports_the_deadline_when_the_body_arrives_after_it_passes() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind slow upstream");
+    let port = listener.local_addr().unwrap().port();
+    let upstream = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept slow upstream");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        read_request(&mut stream);
+        stream
+            .write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n",
+            )
+            .unwrap();
+        stream.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        let _ = stream.write_all(b"data: x\n\n");
+        let _ = stream.flush();
+    });
+    let frozen = clock::freeze(1000.0);
+    let response = upstream::open_request(
+        &format!("http://127.0.0.1:{port}/v1/responses"),
+        "POST",
+        &json!({}),
+        b"{}",
+        5.0,
+    )
+    .expect("open");
+    let advancer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(30));
+        frozen.advance(20.0);
+        std::thread::sleep(Duration::from_millis(500));
+    });
+    let error = upstream::read_chunk(&response, 1010.0, 8192, None)
+        .expect_err("deadline passed during the body read");
+    assert!(error.is_class(upstream::EXCHANGE_DEADLINE), "{error}");
+    advancer.join().unwrap();
+    upstream::close_quietly(&response);
+    upstream.join().unwrap();
+}

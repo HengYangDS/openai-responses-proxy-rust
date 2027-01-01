@@ -402,11 +402,11 @@ impl Handler {
         attrs.insert("path".to_string(), Value::String(self.path.clone()));
         attrs.insert("command".to_string(), Value::String(method.to_string()));
         let mut handler_value = json!({"$object": "Handler", "attrs": attrs});
-        let result = self.server.bindings.context.relay(
-            &mut handler_value,
-            &transport,
-            method.to_string(),
-        );
+        let result =
+            self.server
+                .bindings
+                .context
+                .relay(&mut handler_value, &transport, method.to_string());
         let response_started = self.lock_io().response_started;
         if let Err(error) = result
             && !response_started

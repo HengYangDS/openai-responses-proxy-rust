@@ -23,13 +23,16 @@ impl RelaySettings {
     /// Load the runtime configuration; an invalid source keeps the built-in defaults.
     /// Only an absolute `PROXY_LOG` entry enables the operational log file.
     pub(crate) fn from_source(source: &HashMap<String, String>) -> Self {
-        let proxy_log = source
-            .get(&config::environment_key("proxy_log"))
-            .filter(|value| value.starts_with('/'))
-            .map(PathBuf::from);
-        let settings = config::load(source)
-            .map(Arc::new)
-            .unwrap_or_else(|_| defaults());
+        let parsed = config::load(source);
+        let proxy_log = if parsed.is_ok() {
+            source
+                .get(&config::environment_key("proxy_log"))
+                .filter(|value| value.starts_with('/'))
+                .map(PathBuf::from)
+        } else {
+            None
+        };
+        let settings = parsed.map(Arc::new).unwrap_or_else(|_| defaults());
         Self {
             settings,
             proxy_log,
@@ -164,6 +167,22 @@ mod tests {
         assert_eq!(
             defaults.upstream_timeout().get(),
             config::DEFAULT_UPSTREAM_TIMEOUT
+        );
+    }
+
+    #[test]
+    fn invalid_source_keeps_defaults_and_disables_the_operational_log() {
+        let mut source = HashMap::new();
+        source.insert(config::environment_key("port"), "0".to_string());
+        source.insert(
+            config::environment_key("proxy_log"),
+            "/tmp/openai-responses-proxy-rust-invalid.log".to_string(),
+        );
+        let settings = RelaySettings::from_source(&source);
+        assert!(settings.proxy_log_path().is_none());
+        assert_eq!(
+            settings.proxy_log_backup_count(),
+            config::DEFAULT_PROXY_LOG_BACKUP_COUNT
         );
     }
 }

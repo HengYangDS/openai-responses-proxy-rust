@@ -406,70 +406,72 @@ pub(crate) fn read_chunk(
             let mut state = entry
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if !state.leftover.is_empty() {
-            let take = state.leftover.len().min(max);
-            return Ok(state.leftover.split_to(take).to_vec());
-        }
-        if state.incomplete_next {
-            state.incomplete_next = false;
-            return Err(errors::labelled(
-                INCOMPLETE_RESPONSE,
-                "upstream body ended before its length",
-            ));
-        }
-        if state.done {
-            return Ok(Vec::new());
-        }
-        loop {
-            let frame = client_state
-                .runtime
-                .block_on(async { tokio::time::timeout(duration, state.body.frame()).await });
-            match frame {
-                Err(_) => {
-                    return if clock::monotonic() >= deadline {
-                        Err(exchange_deadline("upstream exchange body deadline expired"))
-                    } else {
-                        Err(errors::labelled(
-                            errors::TIMED_OUT,
-                            "upstream read timed out",
-                        ))
-                    };
+            (|| -> errors::Result<Vec<u8>> {
+                if !state.leftover.is_empty() {
+                    let take = state.leftover.len().min(max);
+                    return Ok(state.leftover.split_to(take).to_vec());
                 }
-                Ok(None) => {
-                    state.done = true;
-                    if let Some(expected) = state.expected
-                        && state.received < expected
-                    {
-                        if state.received == 0 {
-                            return Err(errors::labelled(
-                                INCOMPLETE_RESPONSE,
-                                "upstream body ended before its length",
-                            ));
-                        }
-                        state.incomplete_next = true;
-                    }
+                if state.incomplete_next {
+                    state.incomplete_next = false;
+                    return Err(errors::labelled(
+                        INCOMPLETE_RESPONSE,
+                        "upstream body ended before its length",
+                    ));
+                }
+                if state.done {
                     return Ok(Vec::new());
                 }
-                Ok(Some(Err(error))) => {
-                    state.done = true;
-                    return Err(errors::labelled(INCOMPLETE_RESPONSE, &error.to_string()));
-                }
-                Ok(Some(Ok(frame))) => {
-                    if let Ok(data) = frame.into_data() {
-                        if data.is_empty() {
-                            continue;
+                loop {
+                    let frame = client_state.runtime.block_on(async {
+                        tokio::time::timeout(duration, state.body.frame()).await
+                    });
+                    match frame {
+                        Err(_) => {
+                            return if clock::monotonic() >= deadline {
+                                Err(exchange_deadline("upstream exchange body deadline expired"))
+                            } else {
+                                Err(errors::labelled(
+                                    errors::TIMED_OUT,
+                                    "upstream read timed out",
+                                ))
+                            };
                         }
-                        state.received += data.len() as u64;
-                        if data.len() > max {
-                            let head = data.slice(..max);
-                            state.leftover = data.slice(max..);
-                            return Ok(head.to_vec());
+                        Ok(None) => {
+                            state.done = true;
+                            if let Some(expected) = state.expected
+                                && state.received < expected
+                            {
+                                if state.received == 0 {
+                                    return Err(errors::labelled(
+                                        INCOMPLETE_RESPONSE,
+                                        "upstream body ended before its length",
+                                    ));
+                                }
+                                state.incomplete_next = true;
+                            }
+                            return Ok(Vec::new());
                         }
-                        return Ok(data.to_vec());
+                        Ok(Some(Err(error))) => {
+                            state.done = true;
+                            return Err(errors::labelled(INCOMPLETE_RESPONSE, &error.to_string()));
+                        }
+                        Ok(Some(Ok(frame))) => {
+                            if let Ok(data) = frame.into_data() {
+                                if data.is_empty() {
+                                    continue;
+                                }
+                                state.received += data.len() as u64;
+                                if data.len() > max {
+                                    let head = data.slice(..max);
+                                    state.leftover = data.slice(max..);
+                                    return Ok(head.to_vec());
+                                }
+                                return Ok(data.to_vec());
+                            }
+                        }
                     }
                 }
-            }
-        }
+            })()
         }
     };
     if clock::monotonic() >= deadline {

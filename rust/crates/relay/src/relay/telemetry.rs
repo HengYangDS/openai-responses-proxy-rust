@@ -116,7 +116,9 @@ impl TelemetryState {
 }
 
 pub(crate) fn record_counter(name: &str, amount: i64) {
-    super::context::current().telemetry.record_counter(name, amount);
+    super::context::current()
+        .telemetry
+        .record_counter(name, amount);
 }
 
 pub(crate) fn record_upstream_classification(name: &str) {
@@ -226,50 +228,49 @@ impl TelemetryState {
     ) -> errors::Result<Value> {
         let (uptime, counters, upstream, last_failure) = {
             let mut guard = self.metrics();
-        let Some(metrics) = guard.as_mut() else {
-            return Ok(Value::Null);
+            let Some(metrics) = guard.as_mut() else {
+                return Ok(Value::Null);
+            };
+            let uptime = (clock::wall_seconds() - metrics.started_at).max(0.0) as i64;
+            let last_failure = metrics.last_failure.as_ref().map(|(classification, at)| {
+                let mut map = Map::new();
+                map.insert("classification".to_string(), json!(classification));
+                map.insert("at_unix".to_string(), json!(at));
+                Value::Object(map)
+            });
+            (
+                uptime,
+                metrics.counters.clone(),
+                metrics.upstream.clone(),
+                last_failure.unwrap_or(Value::Null),
+            )
         };
-        let uptime = (clock::wall_seconds() - metrics.started_at).max(0.0) as i64;
-        let last_failure = metrics.last_failure.as_ref().map(|(classification, at)| {
-            let mut map = Map::new();
-            map.insert("classification".to_string(), json!(classification));
-            map.insert("at_unix".to_string(), json!(at));
-            Value::Object(map)
-        });
-        (
-            uptime,
-            metrics.counters.clone(),
-            metrics.upstream.clone(),
-            last_failure.unwrap_or(Value::Null),
-        )
-    };
-    let mut snapshot: Vec<(Value, Value)> = Vec::new();
-    let mut put = |key: &str, value: Value| {
-        snapshot.push((Value::String(key.to_string()), value));
-    };
-    put("release", json!(release));
-    put(
-        "serving_payload_sha256",
-        serving_payload_sha256.map_or(Value::Null, |s| json!(s)),
-    );
-    put(
-        "release_receipt_sha256",
-        release_receipt_sha256.map_or(Value::Null, |s| json!(s)),
-    );
-    put("uptime_seconds", json!(uptime));
-    put("counters", map_into_value(counters));
-    put("upstream_classifications", map_into_value(upstream));
-    put("last_failure", last_failure);
-    let resolver_entries = dict_entries_from(resolver)?;
-    snapshot.push((
-        Value::String("resolver".to_string()),
-        entries_to_value(resolver_entries)?,
-    ));
-    snapshot_update(&mut snapshot, admission)?;
-    snapshot_update(&mut snapshot, runtime_identity)?;
-    entries_to_value(snapshot)
-}
-
+        let mut snapshot: Vec<(Value, Value)> = Vec::new();
+        let mut put = |key: &str, value: Value| {
+            snapshot.push((Value::String(key.to_string()), value));
+        };
+        put("release", json!(release));
+        put(
+            "serving_payload_sha256",
+            serving_payload_sha256.map_or(Value::Null, |s| json!(s)),
+        );
+        put(
+            "release_receipt_sha256",
+            release_receipt_sha256.map_or(Value::Null, |s| json!(s)),
+        );
+        put("uptime_seconds", json!(uptime));
+        put("counters", map_into_value(counters));
+        put("upstream_classifications", map_into_value(upstream));
+        put("last_failure", last_failure);
+        let resolver_entries = dict_entries_from(resolver)?;
+        snapshot.push((
+            Value::String("resolver".to_string()),
+            entries_to_value(resolver_entries)?,
+        ));
+        snapshot_update(&mut snapshot, admission)?;
+        snapshot_update(&mut snapshot, runtime_identity)?;
+        entries_to_value(snapshot)
+    }
 }
 
 fn is_marker_object(map: &Map<String, Value>) -> Option<&str> {
