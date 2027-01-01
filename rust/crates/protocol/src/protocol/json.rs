@@ -13,17 +13,52 @@ pub enum JVal {
     Object(Vec<(Vec<u32>, JVal)>),
 }
 
+/// Why a bounded JSON parse failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParseFailure {
+    Invalid,
+    ExpansionLimit,
+}
+
 struct Parser<'a> {
     chars: &'a [char],
     i: usize,
+    budget: Option<usize>,
+    spent: usize,
+    exceeded: bool,
 }
 
 pub fn parse_json(chars: &[char]) -> Option<JVal> {
-    let mut parser = Parser { chars, i: 0 };
-    let value = parser.value(0)?;
-    parser.skip_ws();
-    (parser.i == chars.len()).then_some(value)
+    parse_with_budget(chars, None).ok()
 }
+
+/// Parse JSON while charging the same estimate as [`estimated_value_bytes`] as nodes are built.
+pub fn parse_json_bounded(chars: &[char], max_expanded_bytes: usize) -> Result<JVal, ParseFailure> {
+    parse_with_budget(chars, Some(max_expanded_bytes))
+}
+
+fn parse_with_budget(chars: &[char], budget: Option<usize>) -> Result<JVal, ParseFailure> {
+    let mut parser = Parser {
+        chars,
+        i: 0,
+        budget,
+        spent: 0,
+        exceeded: false,
+    };
+    let value = match parser.value(0) {
+        Some(value) => value,
+        None if parser.exceeded => return Err(ParseFailure::ExpansionLimit),
+        None => return Err(ParseFailure::Invalid),
+    };
+    parser.skip_ws();
+    if parser.i == chars.len() {
+        Ok(value)
+    } else {
+        Err(ParseFailure::Invalid)
+    }
+}
+
+const NODE_BYTES: usize = size_of::<serde_json::Value>();
 
 /// Largest estimated `Value` size a parsed request may expand to before rejection.
 pub const MAX_EXPANDED_REQUEST_BYTES: usize = 64 * 1024 * 1024;
@@ -43,7 +78,6 @@ fn string_payload_bytes(points: &[u32]) -> usize {
 
 /// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree.
 pub fn estimated_value_bytes(value: &JVal) -> usize {
-    const NODE_BYTES: usize = size_of::<serde_json::Value>();
     match value {
         JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,
         JVal::Str(points) => NODE_BYTES.saturating_add(string_payload_bytes(points)),
@@ -85,15 +119,38 @@ impl Parser<'_> {
         Some(value)
     }
 
+    fn charge(&mut self, amount: usize) -> Option<()> {
+        let spent = self.spent.saturating_add(amount);
+        if let Some(budget) = self.budget
+            && spent > budget
+        {
+            self.exceeded = true;
+            return None;
+        }
+        self.spent = spent;
+        Some(())
+    }
+
     fn value(&mut self, depth: usize) -> Option<JVal> {
         if depth > 1000 {
             return None;
         }
         self.skip_ws();
-        match self.peek()? {
+        let first = self.peek()?;
+        if matches!(
+            first,
+            '{' | '[' | '"' | 't' | 'f' | 'n' | 'N' | 'I' | '-' | '0'..='9'
+        ) {
+            self.charge(NODE_BYTES)?;
+        }
+        match first {
             '{' => self.object(depth),
             '[' => self.array(depth),
-            '"' => self.string().map(JVal::Str),
+            '"' => {
+                let points = self.string()?;
+                self.charge(string_payload_bytes(&points))?;
+                Some(JVal::Str(points))
+            }
             't' => self.literal("true", JVal::Bool(true)),
             'f' => self.literal("false", JVal::Bool(false)),
             'n' => self.literal("null", JVal::Null),
@@ -233,6 +290,7 @@ impl Parser<'_> {
                 return None;
             }
             let key = self.string()?;
+            self.charge(NODE_BYTES.saturating_add(string_payload_bytes(&key)))?;
             self.skip_ws();
             if self.bump() != Some(':') {
                 return None;
@@ -364,4 +422,39 @@ fn utf32(bytes: &[u8], big_endian: bool) -> Option<Vec<char>> {
             char::from_u32(point)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_parser_accepts_exactly_the_limit() {
+        let chars = decode_json_bytes(br#"{"a":["bb",true]}"#).unwrap();
+        let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
+        assert!(parse_json_bounded(&chars, estimate).is_ok());
+        assert_eq!(
+            parse_json_bounded(&chars, estimate - 1).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+    }
+
+    #[test]
+    fn bounded_parser_stops_over_budget_arrays_during_parsing() {
+        let raw = format!("[{}]", "0,".repeat(10_000).trim_end_matches(','));
+        let chars = decode_json_bytes(raw.as_bytes()).unwrap();
+        assert_eq!(
+            parse_json_bounded(&chars, 1024).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+    }
+
+    #[test]
+    fn bounded_parser_reports_invalid_syntax() {
+        let chars = decode_json_bytes(br#"{"a":}"#).unwrap();
+        assert_eq!(
+            parse_json_bounded(&chars, MAX_EXPANDED_REQUEST_BYTES).unwrap_err(),
+            ParseFailure::Invalid
+        );
+    }
 }
