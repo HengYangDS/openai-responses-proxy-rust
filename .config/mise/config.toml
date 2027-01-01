@@ -2,6 +2,7 @@
 "github:HengYangDS/ethos" = "0.3.0-beta.3"
 cargo-deny = "0.22.3"
 syft = "1.58.0"
+"github:EmbarkStudios/cargo-about" = "0.9.3"
 rust = { version = "1.100.1", components = ["rustfmt", "clippy"] }
 
 [settings]
@@ -122,7 +123,7 @@ build_binary() {
 }
 
 package_platform() {
-  local platform="$1" work top root archive_name archive manifest archive_sha lic_sha bin_sha
+  local platform="$1" work top root archive_name archive manifest archive_sha lic_sha notices_sha bin_sha
   work=$(mktemp -d)
   build_binary "$platform" "$work/$PRODUCT"
   chmod 0755 "$work/$PRODUCT"
@@ -133,6 +134,8 @@ package_platform() {
   chmod 0755 "$root/bin/$PRODUCT"
   cp "$ROOT/LICENSE" "$root/LICENSE"
   chmod 0644 "$root/LICENSE"
+  cp "$NOTICES" "$root/THIRD_PARTY_NOTICES"
+  chmod 0644 "$root/THIRD_PARTY_NOTICES"
   find "$work/$top" -exec touch -t 202601010000.00 {} +
   archive_name="$PRODUCT-$VERSION-$platform.tar.gz"
   archive="$OUTPUT/$archive_name"
@@ -143,6 +146,7 @@ package_platform() {
   manifest="$OUTPUT/$PRODUCT-$platform.manifest.json"
   archive_sha=$(sha256_file "$archive")
   lic_sha=$(sha256_file "$root/LICENSE")
+  notices_sha=$(sha256_file "$root/THIRD_PARTY_NOTICES")
   bin_sha=$(sha256_file "$root/bin/$PRODUCT")
   cat > "$manifest" <<JSON
 {
@@ -150,6 +154,7 @@ package_platform() {
   "archive_sha256": "$archive_sha",
   "files": {
     "LICENSE": "$lic_sha",
+    "THIRD_PARTY_NOTICES": "$notices_sha",
     "bin/$PRODUCT": "$bin_sha"
   },
   "platform": "$platform",
@@ -162,9 +167,14 @@ JSON
   rm -rf "$work"
 }
 
+cargo fetch --locked --manifest-path "$ROOT/rust/Cargo.toml"
+NOTICES=$(mktemp)
+cargo-about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline -o "$NOTICES" "$ROOT/rust/about.hbs"
+
 for platform in $PLATFORMS; do
   package_platform "$platform"
 done
+rm -f "$NOTICES"
 
 SBOM="$PRODUCT-$VERSION-sbom.cdx.json"
 rm -f "$OUTPUT/$SBOM"

@@ -100,6 +100,33 @@ fn archive_files_refuses_traversal_duplicates_and_digest_mismatch() {
 }
 
 #[test]
+fn archive_files_accepts_notices_beside_license() {
+    let content = b"#!/bin/sh\nexit 0\n";
+    let (mut document, path) = archive_document(content);
+    let license = b"MIT\n";
+    let notices = b"THIRD-PARTY NOTICES\n";
+    let files = document.get_mut("files").unwrap().as_object_mut().unwrap();
+    files.insert("LICENSE".to_string(), Value::String(sha256_bytes(license)));
+    files.insert(
+        "THIRD_PARTY_NOTICES".to_string(),
+        Value::String(sha256_bytes(notices)),
+    );
+    let mut tar = Vec::new();
+    tar.extend(tar_entry(&member_name(&path), content, 0o755, b'0'));
+    tar.extend(tar_entry(&member_name("LICENSE"), license, 0o644, b'0'));
+    tar.extend(tar_entry(
+        &member_name("THIRD_PARTY_NOTICES"),
+        notices,
+        0o644,
+        b'0',
+    ));
+    tar.extend(vec![0u8; 1024]);
+    let blobs = archive_files(&gzip_tar(&tar), &document, "0.1.0", "macos-arm64").unwrap();
+    let paths: Vec<&str> = blobs.iter().map(|blob| blob.path.as_str()).collect();
+    assert_eq!(paths, vec![path.as_str()]);
+}
+
+#[test]
 fn admit_refuses_foreign_platform_and_invalid_signature() {
     let directory = std::env::temp_dir().join(format!("orpr-admit-{}", encoded::uuid_hex32()));
     std::fs::create_dir_all(&directory).unwrap();

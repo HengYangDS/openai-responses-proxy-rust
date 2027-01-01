@@ -51,6 +51,10 @@ pub struct AdmittedArtifact {
     pub receipt_sha256: String,
 }
 
+fn is_archive_metadata(path: &str) -> bool {
+    path == "LICENSE" || path == "THIRD_PARTY_NOTICES"
+}
+
 fn sha256_bytes(content: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
@@ -209,7 +213,7 @@ fn archive_files(
     let has_required = expected.contains(&required);
     let only_runtime = expected
         .iter()
-        .all(|path| path == "LICENSE" || inventory::is_runtime_file(path));
+        .all(|path| is_archive_metadata(path) || inventory::is_runtime_file(path));
     if expected.is_empty() || !has_required || !only_runtime {
         return Err(install_error("release archive inventory is invalid"));
     }
@@ -253,7 +257,7 @@ fn archive_files(
         if observed != expected_digest {
             return Err(install_error("release archive member digest mismatch"));
         }
-        if relative == "LICENSE" {
+        if is_archive_metadata(relative) {
             continue;
         }
         let executable = relative == required;
@@ -272,7 +276,7 @@ fn archive_files(
         blobs.iter().map(|blob| blob.path.clone()).collect();
     let mut expected_blobs: Vec<String> = expected
         .into_iter()
-        .filter(|path| path != "LICENSE")
+        .filter(|path| !is_archive_metadata(path))
         .collect();
     expected_blobs.sort();
     if present.iter().cloned().collect::<Vec<String>>() != expected_blobs {

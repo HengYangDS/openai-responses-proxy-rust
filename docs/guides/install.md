@@ -16,6 +16,9 @@ openai-responses-proxy-rust install \
   --trust-anchor allowed-signers
 ```
 
+Each archive contains `bin/openai-responses-proxy-rust`, `LICENSE`, and `THIRD_PARTY_NOTICES`
+with the license texts of the bundled third-party crates.
+
 Keep the archive beside its platform manifest, the release SBOM
 `openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`, `SHA256SUMS`, `SHA256SUMS.sig`, and the
 `allowed-signers` trust anchor. Supported platforms are `macos-arm64` and `linux-x86_64`; the

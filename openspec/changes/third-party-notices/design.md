@@ -8,7 +8,7 @@
 
 **Goals:**
 
-- Put the full license text of every locked third-party dependency in each platform archive as `THIRD_PARTY_NOTICES`, with its digest recorded in the platform manifest.
+- Put the full license text of each bundled third-party dependency in each platform archive as `THIRD_PARTY_NOTICES`, with its digest recorded in the platform manifest.
 
 **Non-Goals:**
 
@@ -19,12 +19,12 @@
 
 ## Decisions
 
-`cargo-about = { version = "0.9.3", backend = "github:EmbarkStudios/cargo-about" }` is pinned in `.config/mise/config.toml` and locked for both platforms. `rust/about.hbs` groups licenses with their texts and lists the crates that use each one. The `release-package` task generates the notices once into a temporary file with `cargo about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline -o ... rust/about.hbs`, copies the result into each archive root as `THIRD_PARTY_NOTICES` (mode `0644`), and adds its digest to the manifest `files` map.
+`"github:EmbarkStudios/cargo-about" = "0.9.3"` is pinned in `.config/mise/config.toml` and locked for both platforms. `rust/about.toml` accepts the same ten license identifiers as `rust/deny.toml`; `rust/about.hbs` groups licenses with their texts and lists the crates that use each one. The `release-package` task runs `cargo fetch --locked`, then generates the notices once into a temporary file with `cargo-about generate --manifest-path "$ROOT/rust/Cargo.toml" --locked --offline -o "$NOTICES" "$ROOT/rust/about.hbs"`, copies the result into each archive root as `THIRD_PARTY_NOTICES` (mode `0644`), and adds its digest to the manifest `files` map.
 
 `lifecycle::artifact` keeps its behavior for `LICENSE` and extends the same exclusion to `THIRD_PARTY_NOTICES`: both are admitted in `files`, verified against their manifest digests, and excluded from serving blobs.
 
 ## Risks / Trade-offs
 
-- Generated notices grow with the dependency graph (about 143 third-party packages); the archive grows by the combined license texts.
-- The output depends on crate sources in the cargo cache; generation runs after the locked build has fetched them and fails the release if a license file is missing.
+- Generated notices grow with the bundled dependency graph (about 225 KB of text on this lockfile); the archive grows by the combined license texts.
+- The output depends on crate sources in the cargo cache; generation follows `cargo fetch --locked` in the release task and fails the release if a license file is missing.
 - `cargo-about` is installed through the mise GitHub backend rather than the aqua registry used by the other tools; the resolved version and asset URLs are recorded in `.config/mise/mise.lock`.

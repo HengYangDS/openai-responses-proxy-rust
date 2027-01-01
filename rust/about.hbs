@@ -1,0 +1,16 @@
+THIRD-PARTY NOTICES
+
+This file lists the licenses of the third-party crates used by openai-responses-proxy-rust and
+the full text of each license.
+
+{{#each licenses}}
+================================================================================
+{{{name}}} ({{id}})
+--------------------------------------------------------------------------------
+{{#each used_by}}
+* {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}
