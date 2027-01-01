@@ -204,7 +204,7 @@ pub(crate) fn deadline_exceeded(
         None,
         None,
     )?;
-    let write_deadline = clock::monotonic() + super::settings::catalog_timeout();
+    let write_deadline = clock::monotonic() + super::settings::catalog_timeout().get();
     send_json_with_deadline(transport, write_deadline, 504, &payload, None)?;
     exchange::exchange_log(exchange, "upstream_deadline_exceeded", "")
 }

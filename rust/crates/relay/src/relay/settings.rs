@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 
-use openai_responses_proxy_rust_runtime::config::{self, Settings};
+use openai_responses_proxy_rust_runtime::config::{self, Seconds, Settings};
 
 /// Relay policy that is not part of the runtime configuration.
 pub(crate) const LARGE_REQUEST_BYTES: usize = 400_000;
@@ -46,11 +46,11 @@ fn current() -> Arc<Settings> {
         .unwrap_or_else(defaults)
 }
 
-pub(crate) fn upstream_timeout() -> f64 {
+pub(crate) fn upstream_timeout() -> Seconds {
     current().upstream_timeout
 }
 
-pub(crate) fn upstream_read_timeout() -> f64 {
+pub(crate) fn upstream_read_timeout() -> Seconds {
     current().upstream_read_timeout
 }
 
@@ -58,7 +58,7 @@ pub(crate) fn request_body_max_bytes() -> i64 {
     current().request_body_max_bytes
 }
 
-pub(crate) fn request_body_timeout() -> f64 {
+pub(crate) fn request_body_timeout() -> Seconds {
     current().request_body_timeout
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn sse_buffer_max_bytes() -> i64 {
     current().sse_buffer_max_bytes
 }
 
-pub(crate) fn catalog_timeout() -> f64 {
+pub(crate) fn catalog_timeout() -> Seconds {
     current().catalog_timeout
 }
 
@@ -118,13 +118,13 @@ mod tests {
         );
         configure(source);
         assert_eq!(proxy_log_backup_count(), 7);
-        assert_eq!(upstream_timeout(), 12.5);
+        assert_eq!(upstream_timeout().get(), 12.5);
         assert!(proxy_log_path().is_none());
         configure(HashMap::new());
         assert_eq!(
             proxy_log_backup_count(),
             config::DEFAULT_PROXY_LOG_BACKUP_COUNT
         );
-        assert_eq!(upstream_timeout(), config::DEFAULT_UPSTREAM_TIMEOUT);
+        assert_eq!(upstream_timeout().get(), config::DEFAULT_UPSTREAM_TIMEOUT);
     }
 }

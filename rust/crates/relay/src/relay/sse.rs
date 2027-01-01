@@ -251,7 +251,8 @@ pub(crate) fn read_one_stream(
     deadline: Option<f64>,
     hold_provider_bound: bool,
 ) -> errors::Result<StreamResult> {
-    let deadline = deadline.unwrap_or_else(|| clock::monotonic() + settings::upstream_timeout());
+    let deadline =
+        deadline.unwrap_or_else(|| clock::monotonic() + settings::upstream_timeout().get());
     let mut state = StreamState {
         event_count: 0,
         terminal_event: None,
@@ -276,7 +277,7 @@ pub(crate) fn read_one_stream(
             response,
             deadline,
             8192,
-            Some(settings::upstream_read_timeout()),
+            Some(settings::upstream_read_timeout().get()),
         );
         let chunk = match chunk_result {
             Ok(bytes) => {

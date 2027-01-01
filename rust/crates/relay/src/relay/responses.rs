@@ -203,7 +203,7 @@ fn read_responses_body(
     Ok(admission::read_bounded_body(
         transport,
         length as i64,
-        settings::request_body_timeout(),
+        settings::request_body_timeout().get(),
     ))
 }
 

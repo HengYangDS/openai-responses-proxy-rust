@@ -18,7 +18,7 @@ pub(super) fn relay_catalog(
     target: &addressing::Target,
     headers: &Value,
 ) -> errors::Result<()> {
-    let deadline = super::clock::monotonic() + settings::catalog_timeout();
+    let deadline = super::clock::monotonic() + settings::catalog_timeout().get();
     let response = match exchange::open_readonly(&target.url, "GET", headers, deadline) {
         Ok(response) => response,
         Err(error) => {
@@ -30,7 +30,12 @@ pub(super) fn relay_catalog(
                 ("catalog_transport_error", 502)
             };
             telemetry::record_failure(code);
-            downstream::send_catalog_failure(transport, status, code, settings::catalog_timeout())?;
+            downstream::send_catalog_failure(
+                transport,
+                status,
+                code,
+                settings::catalog_timeout().get(),
+            )?;
             let path = handler_path(handler)?;
             operational_log::log(&format!(
                 "req={request_id} event={code} upstream={} exception={} path={}",
@@ -69,7 +74,7 @@ pub(super) fn relay_catalog(
             transport,
             504,
             "catalog_deadline_exceeded",
-            settings::catalog_timeout(),
+            settings::catalog_timeout().get(),
         )?;
         let path = handler_path(handler)?;
         operational_log::log(&format!(

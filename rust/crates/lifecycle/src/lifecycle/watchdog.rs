@@ -122,8 +122,8 @@ fn run_loop(
     child_environment: &[(String, String)],
     limit: Option<usize>,
 ) -> i32 {
-    let interval = settings.watchdog_interval;
-    let maximum = settings.watchdog_max_backoff.max(interval);
+    let interval = settings.watchdog_interval.get();
+    let maximum = settings.watchdog_max_backoff.get().max(interval);
     let mut backoff = interval;
     let mut iterations = 0usize;
     loop {
@@ -131,7 +131,7 @@ fn run_loop(
             return 0;
         }
         iterations += 1;
-        if port_answers(settings.port) {
+        if port_answers(settings.port.get()) {
             sleep(interval);
             continue;
         }
@@ -185,7 +185,7 @@ mod tests {
     fn settings(port: i64, root: &Path) -> config::Settings {
         config::Settings {
             host: "127.0.0.1".to_string(),
-            port,
+            port: config::Port::new(port).unwrap(),
             proxy_log: config::LogRetention {
                 path: root.join("proxy.log").to_string_lossy().into_owned(),
                 max_bytes: 4096,
@@ -196,15 +196,15 @@ mod tests {
                 max_bytes: 4096,
                 backup_count: 1,
             },
-            upstream_timeout: 1.0,
-            upstream_read_timeout: 1.0,
+            upstream_timeout: config::Seconds::new(1.0).unwrap(),
+            upstream_read_timeout: config::Seconds::new(1.0).unwrap(),
             request_body_max_bytes: 4096,
-            request_body_timeout: 1.0,
+            request_body_timeout: config::Seconds::new(1.0).unwrap(),
             sse_buffer_max_bytes: 4096,
-            catalog_timeout: 1.0,
+            catalog_timeout: config::Seconds::new(1.0).unwrap(),
             catalog_max_bytes: 4096,
-            watchdog_interval: 0.05,
-            watchdog_max_backoff: 0.05,
+            watchdog_interval: config::Seconds::new(0.05).unwrap(),
+            watchdog_max_backoff: config::Seconds::new(0.05).unwrap(),
             response_failed_compaction_budget: 4096,
             response_failed_max_stages: 1,
         }

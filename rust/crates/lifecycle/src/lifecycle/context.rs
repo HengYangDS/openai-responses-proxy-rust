@@ -199,9 +199,9 @@ impl InstallationContext {
         let settings =
             config::load(&projected).map_err(|error| encoded::install_error(error.to_string()))?;
         context.request_body_max_bytes = settings.request_body_max_bytes;
-        context.request_body_timeout = settings.request_body_timeout;
+        context.request_body_timeout = settings.request_body_timeout.get();
         context.sse_buffer_max_bytes = settings.sse_buffer_max_bytes;
-        context.catalog_timeout = settings.catalog_timeout;
+        context.catalog_timeout = settings.catalog_timeout.get();
         context.catalog_max_bytes = settings.catalog_max_bytes;
         Ok(context)
     }

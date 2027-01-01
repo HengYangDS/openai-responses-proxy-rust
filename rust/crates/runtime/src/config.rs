@@ -29,6 +29,8 @@ pub fn name(suffix: &str) -> String {
 
 mod environment;
 pub use environment::{ENVIRONMENT_KEYS, EnvironmentValue, environment_key, runtime_environment};
+mod units;
+pub use units::{Port, Seconds};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LogRetention {
@@ -40,25 +42,25 @@ pub struct LogRetention {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub host: String,
-    pub port: i64,
+    pub port: Port,
     pub proxy_log: LogRetention,
     pub watchdog_log: LogRetention,
-    pub upstream_timeout: f64,
-    pub upstream_read_timeout: f64,
+    pub upstream_timeout: Seconds,
+    pub upstream_read_timeout: Seconds,
     pub request_body_max_bytes: i64,
-    pub request_body_timeout: f64,
+    pub request_body_timeout: Seconds,
     pub sse_buffer_max_bytes: i64,
-    pub catalog_timeout: f64,
+    pub catalog_timeout: Seconds,
     pub catalog_max_bytes: i64,
-    pub watchdog_interval: f64,
-    pub watchdog_max_backoff: f64,
+    pub watchdog_interval: Seconds,
+    pub watchdog_max_backoff: Seconds,
     pub response_failed_compaction_budget: i64,
     pub response_failed_max_stages: i64,
 }
 
 impl Settings {
     pub fn listener(&self) -> (String, i64) {
-        (self.host.clone(), self.port)
+        (self.host.clone(), self.port.get())
     }
 }
 
@@ -256,8 +258,14 @@ fn number(
     Ok(value)
 }
 
-pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<i64> {
-    integer(source, &environment_key("port"), DEFAULT_PORT, 1, 65535)
+pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<Port> {
+    Port::new(integer(
+        source,
+        &environment_key("port"),
+        DEFAULT_PORT,
+        1,
+        65535,
+    )?)
 }
 
 pub fn proxy_log_path(source: &HashMap<String, String>) -> String {
@@ -308,20 +316,20 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
                 10,
             )?,
         },
-        upstream_timeout: number(
+        upstream_timeout: Seconds::new(number(
             source,
             &environment_key("upstream_timeout"),
             DEFAULT_UPSTREAM_TIMEOUT,
             0.001,
             3600.0,
-        )?,
-        upstream_read_timeout: number(
+        )?)?,
+        upstream_read_timeout: Seconds::new(number(
             source,
             &environment_key("upstream_read_timeout"),
             DEFAULT_UPSTREAM_READ_TIMEOUT,
             0.001,
             3600.0,
-        )?,
+        )?)?,
         request_body_max_bytes: integer(
             source,
             &environment_key("request_body_max_bytes"),
@@ -329,13 +337,13 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
             4096,
             256 * 1024 * 1024,
         )?,
-        request_body_timeout: number(
+        request_body_timeout: Seconds::new(number(
             source,
             &environment_key("request_body_timeout"),
             DEFAULT_REQUEST_BODY_TIMEOUT,
             0.001,
             300.0,
-        )?,
+        )?)?,
         sse_buffer_max_bytes: integer(
             source,
             &environment_key("sse_buffer_max_bytes"),
@@ -343,13 +351,13 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
             4096,
             256 * 1024 * 1024,
         )?,
-        catalog_timeout: number(
+        catalog_timeout: Seconds::new(number(
             source,
             &environment_key("catalog_timeout"),
             DEFAULT_CATALOG_TIMEOUT,
             0.001,
             300.0,
-        )?,
+        )?)?,
         catalog_max_bytes: integer(
             source,
             &environment_key("catalog_max_bytes"),
@@ -357,20 +365,20 @@ pub fn load(source: &HashMap<String, String>) -> errors::Result<Settings> {
             4096,
             64 * 1024 * 1024,
         )?,
-        watchdog_interval: number(
+        watchdog_interval: Seconds::new(number(
             source,
             &environment_key("watchdog_interval"),
             DEFAULT_WATCHDOG_INTERVAL,
             0.1,
             3600.0,
-        )?,
-        watchdog_max_backoff: number(
+        )?)?,
+        watchdog_max_backoff: Seconds::new(number(
             source,
             &environment_key("watchdog_max_backoff"),
             DEFAULT_WATCHDOG_MAX_BACKOFF,
             0.1,
             86400.0,
-        )?,
+        )?)?,
         response_failed_compaction_budget: integer(
             source,
             &environment_key("response_failed_compaction_budget"),

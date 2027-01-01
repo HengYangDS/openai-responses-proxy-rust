@@ -81,7 +81,7 @@ fn server_bindings() -> server::Bindings {
 }
 
 fn listener_port(source: &HashMap<String, String>) -> errors::Result<i64> {
-    runtime_config::listener_port(source)
+    runtime_config::listener_port(source).map(|port| port.get())
 }
 
 fn runtime_identity() -> Map<String, Value> {

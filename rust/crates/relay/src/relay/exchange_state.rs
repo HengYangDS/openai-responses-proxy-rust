@@ -62,7 +62,7 @@ pub(super) fn build_exchange(request: ExchangeRequest<'_>) -> Exchange {
         origin: target.origin.clone(),
         headers: headers.clone(),
         attempt_body: body,
-        deadline: clock::monotonic() + settings::upstream_timeout(),
+        deadline: clock::monotonic() + settings::upstream_timeout().get(),
         input_dependencies,
         prompt_cache_key_removed,
         response_failed_stages: 0,
