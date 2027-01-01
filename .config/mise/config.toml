@@ -1,6 +1,7 @@
 [tools]
 "github:HengYangDS/ethos" = "0.3.0-beta.3"
 cargo-deny = "0.22.3"
+syft = "1.58.0"
 rust = { version = "1.100.1", components = ["rustfmt", "clippy"] }
 
 [settings]
@@ -165,12 +166,16 @@ for platform in $PLATFORMS; do
   package_platform "$platform"
 done
 
+SBOM="$PRODUCT-$VERSION-sbom.cdx.json"
+rm -f "$OUTPUT/$SBOM"
+syft scan "$ROOT/rust/Cargo.lock" -o "cyclonedx-json=$OUTPUT/$SBOM" --quiet --source-name "$PRODUCT" --source-version "$VERSION"
+
 CHECKSUMS="$OUTPUT/SHA256SUMS"
 LIST=$(mktemp)
 : > "$CHECKSUMS"
 (
   cd "$OUTPUT"
-  find . -maxdepth 1 -type f \( -name "$PRODUCT-*.tar.gz" -o -name "$PRODUCT-*.manifest.json" \) -exec basename {} \;
+  find . -maxdepth 1 -type f \( -name "$PRODUCT-*.tar.gz" -o -name "$PRODUCT-*.manifest.json" -o -name "$PRODUCT-*-sbom.cdx.json" \) -exec basename {} \;
 ) | LC_ALL=C sort > "$LIST"
 while IFS= read -r name; do
   sha256_manifest "$OUTPUT/$name" "$name" >> "$CHECKSUMS"

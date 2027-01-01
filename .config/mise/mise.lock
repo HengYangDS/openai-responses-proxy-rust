@@ -43,3 +43,20 @@ specifiers = ["1.100.1"]
 
 [tools.rust.options]
 components = "clippy,rustfmt"
+
+[[tools.syft]]
+version = "1.58.0"
+backend = "aqua:anchore/syft"
+specifiers = ["1.58.0"]
+
+[tools.syft."platforms.linux-x64"]
+checksum = "sha256:8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8"
+url = "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/anchore/syft/releases/assets/892125890"
+provenance = "cosign"
+
+[tools.syft."platforms.macos-arm64"]
+checksum = "sha256:24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053"
+url = "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/anchore/syft/releases/assets/892125861"
+provenance = "cosign"
