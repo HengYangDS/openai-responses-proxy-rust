@@ -98,5 +98,28 @@ tool_adapter = "repository-native"
 network_policy = "offline"
 writes_files = true
 
+[[proof.gates]]
+id = "rust-doc"
+kind = "static"
+timeout_seconds = 600
+command = [
+  "env",
+  "RUSTDOCFLAGS=-D warnings",
+  "cargo",
+  "doc",
+  "--manifest-path",
+  "rust/Cargo.toml",
+  "--workspace",
+  "--no-deps",
+  "--locked",
+]
+dimensions = ["static-analysis"]
+execution_mode = "subprocess"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "repository-native"
+network_policy = "offline"
+writes_files = true
+
 [screen]
 modules = ["rust/crates/cli/src/presentation.rs"]
