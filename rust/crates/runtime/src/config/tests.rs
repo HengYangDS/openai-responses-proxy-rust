@@ -62,3 +62,34 @@ fn environment_names_share_the_product_prefix() {
 fn environment_key_rejects_unknown_fields() {
     environment_key("missing");
 }
+
+#[test]
+fn load_carries_timeouts_as_seconds_and_refuses_invalid_values() {
+    let mut source = HashMap::new();
+    source.insert(environment_key("upstream_timeout"), "30".to_string());
+    source.insert(environment_key("request_body_timeout"), "0.001".to_string());
+    let settings = load(&source).unwrap();
+    assert_eq!(settings.upstream_timeout.get(), 30.0);
+    assert_eq!(settings.request_body_timeout.get(), 0.001);
+
+    for port in ["0", "65536"] {
+        let mut invalid = HashMap::new();
+        invalid.insert(environment_key("port"), port.to_string());
+        assert_eq!(
+            load(&invalid).unwrap_err(),
+            format!(
+                "{} must be an integer in 1..{MAX_TCP_PORT}",
+                environment_key("port")
+            )
+        );
+    }
+    let mut invalid = HashMap::new();
+    invalid.insert(environment_key("upstream_timeout"), "-1".to_string());
+    assert_eq!(
+        load(&invalid).unwrap_err(),
+        format!(
+            "{} must be a finite number in 0.001..3600",
+            environment_key("upstream_timeout")
+        )
+    );
+}

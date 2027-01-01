@@ -264,7 +264,7 @@ pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<Port> {
         &environment_key("port"),
         DEFAULT_PORT,
         1,
-        65535,
+        MAX_TCP_PORT,
     )?)
 }
 

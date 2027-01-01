@@ -21,4 +21,4 @@ None.
 
 ## Impact
 
-- `rust/crates/runtime/src/config.rs`, new `rust/crates/runtime/src/config/units.rs`, `runtime/src/config/tests.rs`, relay settings and its callers, `lifecycle/src/lifecycle/watchdog.rs`.
+- `rust/crates/runtime/src/config.rs`, new `rust/crates/runtime/src/config/units.rs`, `runtime/src/config/tests.rs`, relay settings and its callers, `lifecycle/src/lifecycle/watchdog.rs`, `lifecycle/src/lifecycle/context.rs`, `serving/src/serving/entrypoint.rs`. `load` keeps its per-key bounds and error messages; the newtypes enforce the type invariant and share `MAX_TCP_PORT`.
