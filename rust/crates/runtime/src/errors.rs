@@ -338,6 +338,14 @@ mod tests {
         assert_eq!(plain.class(), "plain failure");
         assert_eq!(plain.message(), "plain failure");
         assert!(!plain.is_class(INVALID_VALUE));
+        assert_eq!(plain.message_of(INVALID_VALUE), None);
+
+        // A plain text's colon prefix is not a class label.
+        let colon = ProductError::plain("a:b: c");
+        assert_eq!(colon.class(), "a");
+        assert_eq!(colon.message(), "a:b: c");
+        assert!(!colon.is_class(INVALID_VALUE));
+        assert!(colon.message_of(ErrorClass::InvalidValue).is_none());
 
         let labelled = ProductError::labelled(INVALID_VALUE, "bad");
         assert_eq!(labelled.class(), INVALID_VALUE.as_str());
@@ -377,36 +385,89 @@ mod tests {
     #[test]
     fn error_classes_keep_their_wire_names() {
         let cases = [
-            (INVALID_VALUE, "InvalidValueError"),
-            (INVALID_TYPE, "InvalidTypeError"),
-            (MISSING_ATTRIBUTE, "MissingAttributeError"),
-            (INDEX_OUT_OF_RANGE, "IndexOutOfRangeError"),
-            (MISSING_KEY, "MissingKeyError"),
-            (OUT_OF_RANGE, "OutOfRangeError"),
-            (IO, "IoError"),
-            (CLIENT_CLOSED, "ClientClosedError"),
-            (RUNTIME_STATE, "RuntimeStateError"),
-            (TIMED_OUT, "TimedOutError"),
-            (ENCODING, "EncodingError"),
-            (INVALID_JSON, "InvalidJsonError"),
-            (UPSTREAM_TRANSPORT, "UpstreamTransportError"),
-            (UPSTREAM_HTTP, "UpstreamHttpError"),
-            (INCOMPLETE_RESPONSE, "IncompleteResponseError"),
-            (STREAM_BUFFER_LIMIT, "StreamBufferLimitError"),
-            (INSTALL, "InstallError"),
-            (PAYLOAD_DIGEST, "PayloadDigestError"),
-            (RESPONSE_VALIDATION, "ResponseValidationError"),
-            (PROJECTION_REJECTED, "ProjectionRejectedError"),
-            (EXCHANGE_DEADLINE, "ExchangeDeadlineError"),
-            (DOWNSTREAM_DEADLINE, "DownstreamDeadlineError"),
-            (UPSTREAM_OUTCOME_UNKNOWN, "UpstreamOutcomeUnknownError"),
-            (RESPONSE_SIZE, "ResponseSizeError"),
-            (READ_TIMEOUT_UNAVAILABLE, "ReadTimeoutUnavailableError"),
-            (CONFIGURATION, "ConfigurationError"),
+            (ErrorClass::InvalidValue, INVALID_VALUE, "InvalidValueError"),
+            (ErrorClass::InvalidType, INVALID_TYPE, "InvalidTypeError"),
+            (
+                ErrorClass::MissingAttribute,
+                MISSING_ATTRIBUTE,
+                "MissingAttributeError",
+            ),
+            (
+                ErrorClass::IndexOutOfRange,
+                INDEX_OUT_OF_RANGE,
+                "IndexOutOfRangeError",
+            ),
+            (ErrorClass::MissingKey, MISSING_KEY, "MissingKeyError"),
+            (ErrorClass::OutOfRange, OUT_OF_RANGE, "OutOfRangeError"),
+            (ErrorClass::Io, IO, "IoError"),
+            (ErrorClass::ClientClosed, CLIENT_CLOSED, "ClientClosedError"),
+            (ErrorClass::RuntimeState, RUNTIME_STATE, "RuntimeStateError"),
+            (ErrorClass::TimedOut, TIMED_OUT, "TimedOutError"),
+            (ErrorClass::Encoding, ENCODING, "EncodingError"),
+            (ErrorClass::InvalidJson, INVALID_JSON, "InvalidJsonError"),
+            (
+                ErrorClass::UpstreamTransport,
+                UPSTREAM_TRANSPORT,
+                "UpstreamTransportError",
+            ),
+            (ErrorClass::UpstreamHttp, UPSTREAM_HTTP, "UpstreamHttpError"),
+            (
+                ErrorClass::IncompleteResponse,
+                INCOMPLETE_RESPONSE,
+                "IncompleteResponseError",
+            ),
+            (
+                ErrorClass::StreamBufferLimit,
+                STREAM_BUFFER_LIMIT,
+                "StreamBufferLimitError",
+            ),
+            (ErrorClass::Install, INSTALL, "InstallError"),
+            (
+                ErrorClass::PayloadDigest,
+                PAYLOAD_DIGEST,
+                "PayloadDigestError",
+            ),
+            (
+                ErrorClass::ResponseValidation,
+                RESPONSE_VALIDATION,
+                "ResponseValidationError",
+            ),
+            (
+                ErrorClass::ProjectionRejected,
+                PROJECTION_REJECTED,
+                "ProjectionRejectedError",
+            ),
+            (
+                ErrorClass::ExchangeDeadline,
+                EXCHANGE_DEADLINE,
+                "ExchangeDeadlineError",
+            ),
+            (
+                ErrorClass::DownstreamDeadline,
+                DOWNSTREAM_DEADLINE,
+                "DownstreamDeadlineError",
+            ),
+            (
+                ErrorClass::UpstreamOutcomeUnknown,
+                UPSTREAM_OUTCOME_UNKNOWN,
+                "UpstreamOutcomeUnknownError",
+            ),
+            (ErrorClass::ResponseSize, RESPONSE_SIZE, "ResponseSizeError"),
+            (
+                ErrorClass::ReadTimeoutUnavailable,
+                READ_TIMEOUT_UNAVAILABLE,
+                "ReadTimeoutUnavailableError",
+            ),
+            (
+                ErrorClass::Configuration,
+                CONFIGURATION,
+                "ConfigurationError",
+            ),
         ];
-        for (class, name) in cases {
-            assert_eq!(class.as_str(), name);
-            assert_eq!(class.to_string(), name);
+        for (variant, constant, name) in cases {
+            assert_eq!(variant, constant);
+            assert_eq!(variant.as_str(), name);
+            assert_eq!(variant.to_string(), name);
         }
     }
 

@@ -23,5 +23,8 @@ None.
 
 ## Impact
 
-- `rust/crates/runtime/src/errors.rs` and `rust/crates/relay/src/relay/encoded.rs`.
+- `rust/crates/runtime/src/errors.rs` (the enum and `ProductError`), plus the
+  callers that pass a class through a signature: `rust/crates/relay/src/relay/encoded.rs`
+  (`error_json`), `rust/crates/serving/src/serving/digest.rs` (`os_error_json`), and
+  `rust/crates/protocol/src/protocol.rs` (comparing the class string).
 - Internal Rust API only; wire formats, class names, and messages are unchanged.

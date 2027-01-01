@@ -22,9 +22,9 @@ A search over `rust/crates` found `ProductError::parse` only in the errors modul
 
 ## Decisions
 
-`ErrorClass` is a `Clone, Copy, Debug, PartialEq, Eq, Hash` enum with `#[non_exhaustive]` and a private-free `const fn as_str` mapping each variant to its current wire name; `Display` writes that name. Each existing constant name becomes a `pub const NAME: ErrorClass = ErrorClass::Variant;`, so call sites keep naming the class once. `ProductError` stores `ErrorClass` in its labelled and encoded forms and `class()` returns the stored wire name or the plain text prefix as before.
+`ErrorClass` is a `Clone, Copy, Debug, PartialEq, Eq, Hash` enum with `#[non_exhaustive]` and a `const fn as_str` mapping each variant to its current wire name; `Display` writes that name. Each existing constant name becomes a `pub const NAME: ErrorClass = ErrorClass::Variant;`, so call sites keep naming the class once. `ProductError` stores `ErrorClass` in its labelled and encoded forms and `class()` returns the stored wire name or the plain text prefix as before.
 
-`is_class` and `message_of` take `ErrorClass`; plain errors still never match a class. `encoded::error_json` takes `errors::ErrorClass`. `ProductError::parse` and its two tests are removed.
+`is_class` and `message_of` take `ErrorClass`; plain errors still never match a class, even when their text has a colon prefix that `class()` returns. `encoded::error_json`, `serving::digest::os_error_json` and the protocol class comparison take `ErrorClass` or its string form. `ProductError::parse` and its two tests are removed.
 
 ## Risks / Trade-offs
 
