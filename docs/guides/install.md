@@ -111,9 +111,9 @@ verified inventory and is repeatable after an interruption.
 
 ## Manual verification
 
-The same assets can be verified without installing; download the archive, its platform manifest,
-`openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`, `SHA256SUMS`, `SHA256SUMS.sig`, and
-`allowed-signers` into one directory, then run:
+The same assets can be verified without installing; download every asset of the release into one
+directory (both platform archives and manifests, `openai-responses-proxy-rust-X.Y.Z-sbom.cdx.json`,
+`SHA256SUMS`, `SHA256SUMS.sig`, and `allowed-signers`), then run:
 
 ```sh
 ssh-keygen -Y verify -f allowed-signers -I openai-responses-proxy-rust-release \
