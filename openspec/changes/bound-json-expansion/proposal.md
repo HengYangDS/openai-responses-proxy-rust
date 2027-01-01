@@ -22,4 +22,4 @@ None.
 ## Impact
 
 - `rust/crates/protocol/src/protocol/json.rs`, `rust/crates/protocol/src/replay/projection.rs`, `rust/crates/protocol/src/recovery/json.rs`.
-- Requests whose expanded tree exceeds the limit are rejected during parsing rather than after building the full tree; accepted inputs keep the same limit and rejection reasons.
+- Requests whose expanded tree exceeds the limit are rejected during parsing rather than after building the full tree. An over-budget prefix reports `request_expansion_limit` even if a later token is invalid or non-finite; duplicate-heavy inputs may also reject earlier than their deduplicated estimate.

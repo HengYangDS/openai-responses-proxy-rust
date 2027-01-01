@@ -441,12 +441,49 @@ mod tests {
 
     #[test]
     fn bounded_parser_stops_over_budget_arrays_during_parsing() {
-        let raw = format!("[{}]", "0,".repeat(10_000).trim_end_matches(','));
+        let raw = format!("[{}]x", "0,".repeat(10_000).trim_end_matches(','));
         let chars = decode_json_bytes(raw.as_bytes()).unwrap();
         assert_eq!(
             parse_json_bounded(&chars, 1024).unwrap_err(),
             ParseFailure::ExpansionLimit
         );
+    }
+
+    #[test]
+    fn bounded_parser_charges_replaced_duplicate_keys() {
+        let chars = decode_json_bytes(br#"{"a":0,"a":1}"#).unwrap();
+        let final_estimate = NODE_BYTES * 3 + 1;
+        let spent = NODE_BYTES * 5 + 2;
+        assert_eq!(
+            parse_json_bounded(&chars, final_estimate).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+        assert!(parse_json_bounded(&chars, spent).is_ok());
+    }
+
+    #[test]
+    fn bounded_parser_matches_the_estimate_for_every_shape() {
+        for raw in [
+            "0",
+            "-Infinity",
+            "1.5",
+            "true",
+            "null",
+            "\"\\ud800\"",
+            "\"caf\\u00e9\"",
+            "[]",
+            "{}",
+            "{\"a\":[true,false,null]}",
+        ] {
+            let chars = decode_json_bytes(raw.as_bytes()).unwrap();
+            let estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
+            assert!(parse_json_bounded(&chars, estimate).is_ok(), "{raw}");
+            assert_eq!(
+                parse_json_bounded(&chars, estimate - 1).unwrap_err(),
+                ParseFailure::ExpansionLimit,
+                "{raw}"
+            );
+        }
     }
 
     #[test]
