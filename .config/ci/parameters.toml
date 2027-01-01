@@ -8,4 +8,4 @@ mise_version = "2026.12.15"
 checks = { github = ["mise exec --locked -- cargo fetch --locked --manifest-path rust/Cargo.toml", "mise exec --locked -- cargo deny --manifest-path rust/Cargo.toml --config rust/deny.toml check"] }
 
 [github]
-runners = ["ubuntu-latest"]
+runners = ["ubuntu-latest", "macos-latest"]
