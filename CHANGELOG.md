@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [0.3.6] - 2026-12-31
 
+### Changed
+
+- The loopback listener installs SIGINT and SIGTERM handlers that stop accepting and drain in-flight connections within the existing drain timeout; a failure to install the signal stream or thread is logged, and non-unix builds keep the previous behaviour.
+
 ### Fixed
 
 - Local-client admission matches HTTP header names case-insensitively for `Host`, `Origin` and `Sec-Fetch-*`, so clients that send lowercase header names such as codex CLI are admitted instead of refused with `403 local_client_required`; lowercase browser headers are now refused as well.
