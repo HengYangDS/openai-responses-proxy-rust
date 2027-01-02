@@ -233,6 +233,31 @@ fn server_close_wakes_accept_and_drains_active_slots() {
 }
 
 #[test]
+fn refused_request_with_unread_body_closes_without_reset() {
+    let server = test_server();
+    let address = server.local_addr().unwrap();
+    let serving = Arc::clone(&server);
+    let thread = std::thread::spawn(move || serving.serve_forever());
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let body = "x".repeat(64 * 1024);
+    let request = format!(
+        "OPTIONS /healthz HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 501 "), "{response}");
+    assert!(response.ends_with("501 Unsupported method\n"), "{response}");
+    server.server_close();
+    thread.join().unwrap();
+}
+
+#[test]
 fn connections_beyond_the_limit_receive_503() {
     let server = test_server();
     let slots: Vec<_> = (0..MAX_CONNECTIONS)

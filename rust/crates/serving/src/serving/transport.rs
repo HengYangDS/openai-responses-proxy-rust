@@ -1,7 +1,7 @@
 //! Shared loopback connection I/O and the relay downstream transport adapter.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -227,6 +227,23 @@ impl ConnectionIo {
         let _ = self.write(body.as_bytes());
         let _ = self.flush();
         self.close_connection = true;
+    }
+
+    /// Flush and half-close the write side, then drain unread client bytes for up to 100 ms
+    /// so closing a socket with an unread request body does not send a TCP reset.
+    pub fn close_gracefully(&mut self) {
+        let _ = self.stream.flush();
+        let _ = self.stream.shutdown(Shutdown::Write);
+        let deadline = Instant::now() + Duration::from_millis(100);
+        let mut sink = [0u8; 512];
+        while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+            let wait = remaining.max(Duration::from_millis(1));
+            let _ = self.reader.get_ref().set_read_timeout(Some(wait));
+            match self.reader.get_mut().read(&mut sink) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+        }
     }
 
     /// Read exactly `length` request body bytes; `timeout` bounds each read call in seconds.

@@ -397,6 +397,7 @@ impl Handler {
                 break;
             }
         }
+        self.lock_io().close_gracefully();
     }
 
     fn dispatch(&mut self) {
