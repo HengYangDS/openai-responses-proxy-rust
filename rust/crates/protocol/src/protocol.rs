@@ -248,7 +248,8 @@ pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
         }
         _ => return Err(invalid_body()),
     };
-    Ok(json!({"$tuple": [{"$bytes": raw_response}, status]}))
+    let bytes = openai_responses_proxy_rust_runtime::json_value::bytes_value(&raw_response);
+    Ok(json!({"$tuple": [bytes, status]}))
 }
 
 #[cfg(test)]

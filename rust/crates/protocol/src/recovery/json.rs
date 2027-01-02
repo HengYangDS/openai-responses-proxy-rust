@@ -2,7 +2,7 @@
 
 use crate::protocol::encode::encode_value;
 use crate::protocol::json::{JVal, MAX_EXPANDED_REQUEST_BYTES, parse_json_bytes_bounded};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 fn parse(raw: &[u8]) -> Option<JVal> {
     parse_json_bytes_bounded(raw, MAX_EXPANDED_REQUEST_BYTES).ok()
@@ -46,7 +46,7 @@ pub(crate) fn float_repr(f: f64) -> String {
 
 /// A byte string encoded as the `$bytes` marker.
 pub(crate) fn bytes_value(data: &[u8]) -> Value {
-    json!({"$bytes": data})
+    openai_responses_proxy_rust_runtime::json_value::bytes_value(data)
 }
 
 /// A dict in encoded form (marker-shaped maps cross under `$object`).

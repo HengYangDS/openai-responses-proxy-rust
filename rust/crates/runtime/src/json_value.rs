@@ -255,6 +255,37 @@ fn thaw(value: &Value) -> Value {
     }
 }
 
+/// Encode bytes as the `$bytes` marker value (`{"$bytes": [b0, b1, ...]}`).
+pub fn bytes_value(data: &[u8]) -> Value {
+    Value::Object(Map::from_iter([(
+        "$bytes".to_string(),
+        Value::Array(data.iter().map(|&byte| Value::from(byte)).collect()),
+    )]))
+}
+
+/// Decode a `$bytes` marker value back to bytes.
+///
+/// Returns `None` unless the value is an object with exactly one key `$bytes`
+/// whose value is an array of integers in `0..=255`.
+pub fn bytes_from_value(value: &Value) -> Option<Vec<u8>> {
+    let Value::Object(map) = value else {
+        return None;
+    };
+    if map.len() != 1 {
+        return None;
+    }
+    let Value::Array(items) = map.get("$bytes")? else {
+        return None;
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Number(number) => number.as_u64().and_then(|v| u8::try_from(v).ok()),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Convert `$tuple` markers and `$object` wrappers in an encoded value back to plain values.
 pub fn thaw_value(value: Value) -> errors::Result<Value> {
     Ok(thaw(&value))
@@ -347,5 +378,35 @@ mod tests {
             "Descriptor"
         );
         assert_eq!(type_name(&json!({"$object": {"$int": "1"}})), "object");
+    }
+
+    #[test]
+    fn bytes_marker_round_trips_and_rejects_malformed_values() {
+        assert_eq!(bytes_value(&[]), json!({"$bytes": []}));
+        assert_eq!(
+            bytes_value(&[0, 127, 255]),
+            json!({"$bytes": [0, 127, 255]})
+        );
+        assert_eq!(
+            bytes_from_value(&bytes_value(&[0, 127, 255])),
+            Some(vec![0, 127, 255])
+        );
+        assert_eq!(bytes_from_value(&json!({"$bytes": []})), Some(Vec::new()));
+        for bad in [
+            json!(null),
+            json!([1, 2]),
+            json!("bytes"),
+            json!({}),
+            json!({"$bytes": "abc"}),
+            json!({"$bytes": {}}),
+            json!({"$bytes": [1], "extra": true}),
+            json!({"$bytes": [256]}),
+            json!({"$bytes": [-1]}),
+            json!({"$bytes": [1.5]}),
+            json!({"$bytes": ["1"]}),
+            json!({"$bytes": [null]}),
+        ] {
+            assert_eq!(bytes_from_value(&bad), None, "accepted {bad}");
+        }
     }
 }

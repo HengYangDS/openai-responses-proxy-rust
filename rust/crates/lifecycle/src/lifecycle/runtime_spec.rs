@@ -232,23 +232,22 @@ fn path_from_value(executable: &Value) -> errors::Result<PathBuf> {
             match map.get("$path") {
                 Some(Value::String(text)) => Ok(PathBuf::from(text)),
                 Some(Value::Object(bytes)) => {
-                    let Some(Value::Array(items)) = bytes.get("$bytes") else {
-                        return Err(encoded::install_error(
-                            "native executable is outside the installed payload layout",
-                        ));
-                    };
+                    let marker = Value::Object(bytes.clone());
+                    let data =
+                        openai_responses_proxy_rust_runtime::json_value::bytes_from_value(&marker)
+                            .ok_or_else(|| {
+                                encoded::install_error(
+                                    "native executable is outside the installed payload layout",
+                                )
+                            })?;
                     #[cfg(unix)]
                     {
                         use std::os::unix::ffi::OsStringExt;
-                        let data: Vec<u8> = items
-                            .iter()
-                            .filter_map(|item| item.as_u64().map(|value| value as u8))
-                            .collect();
                         Ok(std::ffi::OsString::from_vec(data).into())
                     }
                     #[cfg(not(unix))]
                     {
-                        let _ = items;
+                        let _ = data;
                         Err(errors::labelled(errors::INVALID_TYPE, "path must be text"))
                     }
                 }

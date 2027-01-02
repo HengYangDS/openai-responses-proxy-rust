@@ -20,15 +20,8 @@ pub(crate) fn bool_text(value: bool) -> &'static str {
 }
 
 fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
-    if let Value::Object(map) = value
-        && map.len() == 1
-        && let Some(Value::Array(items)) = map.get("$bytes")
-    {
-        return Ok(items
-            .iter()
-            .filter_map(Value::as_u64)
-            .map(|b| b as u8)
-            .collect());
+    if let Some(bytes) = openai_responses_proxy_rust_runtime::json_value::bytes_from_value(value) {
+        return Ok(bytes);
     }
     Err(errors::labelled(
         errors::INVALID_TYPE,

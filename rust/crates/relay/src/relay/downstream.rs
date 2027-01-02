@@ -256,19 +256,7 @@ fn invalid_responses_success(
 }
 
 fn decode_bytes(value: &Value) -> Option<Vec<u8>> {
-    let Value::Object(map) = value else {
-        return None;
-    };
-    let Value::Array(items) = map.get("$bytes")? else {
-        return None;
-    };
-    Some(
-        items
-            .iter()
-            .filter_map(Value::as_u64)
-            .map(|b| b as u8)
-            .collect(),
-    )
+    openai_responses_proxy_rust_runtime::json_value::bytes_from_value(value)
 }
 
 fn is_invalid_json_error(error: &errors::ProductError) -> bool {
