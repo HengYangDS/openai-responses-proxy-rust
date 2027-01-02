@@ -34,7 +34,7 @@ const MANIFEST_FIELDS: [&str; 7] = [
 pub struct ArtifactFile {
     /// Relative path inside the archive.
     pub path: String,
-    /// Archive member permission mode as text (for example `0644`).
+    /// Archive member mode and type bits as octal text (for example `100644` or `100755`).
     pub mode: String,
     /// SHA-256 digest of the file bytes.
     pub sha256: String,

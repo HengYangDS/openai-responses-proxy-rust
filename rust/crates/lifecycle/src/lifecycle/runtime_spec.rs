@@ -271,7 +271,7 @@ fn path_from_value(executable: &Value) -> errors::Result<PathBuf> {
     }
 }
 
-/// Validate an executable path under the installed payload layout and return the resolved path.
+/// Validate an executable path under the installed payload layout and return the runtime configuration path for it.
 pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     let path = path_from_value(executable)?;
     let resolved = match std::fs::canonicalize(encoded::fs_path(&path)) {
@@ -298,7 +298,7 @@ pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     Ok(root.join(FILENAME))
 }
 
-/// The lexical realpath text of `path`.
+/// The canonical path text of `path`, resolving symlinks when possible.
 #[must_use]
 pub fn normalized_path(path: &Path) -> String {
     encoded::realpath(path).to_string_lossy().into_owned()

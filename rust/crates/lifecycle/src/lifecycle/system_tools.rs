@@ -152,7 +152,7 @@ pub fn run_bounded_with_env(
     })
 }
 
-/// Run one bounded command and read its standard output as text.
+/// Run one bounded command (30-second limit) and return its raw output bytes.
 pub fn run_text(program: &Path, args: &[&str], step: &str) -> errors::Result<ToolOutput> {
     let output = run_bounded(program, args, None, Duration::from_secs(30), step)?;
     Ok(output)

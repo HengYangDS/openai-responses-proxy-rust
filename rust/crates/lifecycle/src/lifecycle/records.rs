@@ -74,7 +74,7 @@ fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Read a summary of the current transaction journal, `None` when no transaction exists.
+/// Read a summary of the current transaction journal, `None` when no transaction exists; a corrupt journal yields `state` `invalid` with a `detail`.
 pub fn status(ctx: &InstallationContext) -> errors::Result<Option<Value>> {
     let root = transaction_root(ctx);
     let journal_path = journal_path(ctx);

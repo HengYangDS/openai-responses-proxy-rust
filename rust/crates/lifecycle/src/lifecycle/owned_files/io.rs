@@ -370,7 +370,7 @@ fn pid_exists(pid: i64) -> bool {
     true
 }
 
-/// The target file name of a temporary file whose owning process no longer exists, if `entry` is one.
+/// The target file name of a temporary file whose owning process no longer exists, if `entry` is one; on hosts without `/proc` this always returns `None`.
 #[must_use]
 pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     let name = entry.file_name()?.to_string_lossy();
@@ -385,7 +385,7 @@ pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     Some(target.to_string())
 }
 
-/// Remove temporary files left for `relative` by dead processes.
+/// Remove temporary files left for `relative` by dead processes; effective only where `/proc` is available.
 pub fn remove_stale_temporaries(root: &Path, relative: &str) -> errors::Result<()> {
     let relative = canonical_relative(&Value::String(relative.to_string()), "owned file")?;
     let parts: Vec<&str> = relative.split('/').collect();

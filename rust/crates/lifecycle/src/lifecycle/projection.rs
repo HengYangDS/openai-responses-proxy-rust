@@ -241,7 +241,7 @@ fn dump_value(value: &Value, indent: usize, out: &mut String) {
     }
 }
 
-/// Serialize the manifest as compact JSON with a trailing newline.
+/// Serialize the manifest as pretty-printed JSON with two-space indentation and a trailing newline.
 pub fn manifest_bytes(manifest: &Value) -> errors::Result<Vec<u8>> {
     let mut out = String::new();
     dump_value(manifest, 0, &mut out);

@@ -146,7 +146,7 @@ fn signal(argument: &str, pids: &[i64], executable: &str, roles: &[&str]) -> err
     Ok(())
 }
 
-/// Terminate the given verified processes and prove they exit within the deadline.
+/// Terminate the given verified processes, escalating to SIGKILL after `timeout` and waiting up to five more seconds for them to exit.
 pub fn terminate(
     pids: &[i64],
     executable: &str,

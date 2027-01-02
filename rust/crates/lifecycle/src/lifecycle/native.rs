@@ -33,7 +33,7 @@ pub trait ServiceAdapter {
     /// Install and start the user service for the runtime.
     fn install(&self, ctx: &RuntimeContext) -> Result<(), ServiceError>;
 
-    /// Remove the user service and stop the listed executables.
+    /// Remove the installed user service; both adapters currently ignore `executables`.
     fn uninstall(
         &self,
         ctx: &InstallationContext,
@@ -47,7 +47,7 @@ pub trait ServiceAdapter {
         timeout: Duration,
     ) -> Result<usize, ServiceError>;
 
-    /// The executable path configured in the installed service, if readable.
+    /// The executable path configured in the installed service; `None` when no service is installed, and an error when the carrier is unreadable or foreign.
     fn configured_executable(
         &self,
         ctx: &InstallationContext,
