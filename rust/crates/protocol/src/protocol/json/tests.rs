@@ -28,7 +28,7 @@ fn bounded_parser_stops_over_budget_arrays_during_parsing() {
 fn bounded_parser_charges_replaced_duplicate_keys() {
     let chars = decode_json_bytes(br#"{"a":0,"a":1}"#).unwrap();
     let final_estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
-    let duplicate_charge = NODE_BYTES + size_of::<u32>() * 4 + 1 + NODE_BYTES;
+    let duplicate_charge = NODE_BYTES + size_of::<u32>() * 4 + 8 + NODE_BYTES;
     assert_eq!(
         parse_json_bounded(&chars, final_estimate).unwrap_err(),
         ParseFailure::ExpansionLimit
@@ -73,23 +73,26 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
             + entry * 4
             + NODE_BYTES
             + size_of::<u32>() * 4
-            + 1
+            + 8
             + NODE_BYTES
             + entry * 4
             + NODE_BYTES
             + size_of::<u32>() * 4
-            + 1
+            + 8
             + NODE_BYTES
             + NODE_BYTES * 2
             + slot * 4
     );
     let text = parse_json(&decode_json_bytes(br#""abcde""#).unwrap()).unwrap();
     let point_slot = size_of::<u32>();
-    let text_estimate = NODE_BYTES + point_slot * 8 + 5;
+    let text_estimate = NODE_BYTES + point_slot * 8 + 8;
     assert_eq!(estimated_value_bytes(&text), text_estimate);
+    let long = parse_json(&decode_json_bytes(br#""abcdefghi""#).unwrap()).unwrap();
+    let long_estimate = NODE_BYTES + point_slot * 16 + 16;
+    assert_eq!(estimated_value_bytes(&long), long_estimate);
     let object =
         parse_json(&decode_json_bytes(br#"{"a":0,"b":0,"c":0,"d":0,"e":0}"#).unwrap()).unwrap();
-    let key = NODE_BYTES + size_of::<u32>() * 4 + 1;
+    let key = NODE_BYTES + size_of::<u32>() * 4 + 8;
     let object_estimate = NODE_BYTES + key * 5 + NODE_BYTES * 5 + entry * 8;
     assert_eq!(estimated_value_bytes(&object), object_estimate);
     let units = parse_json(&decode_json_bytes("\"\\ud800😀😀\"".as_bytes()).unwrap()).unwrap();
@@ -161,7 +164,7 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
     let marker_estimate = NODE_BYTES
         + NODE_BYTES
         + point_slot * 8
-        + 6
+        + 8
         + NODE_BYTES
         + NODE_BYTES
         + slot * 4
@@ -196,8 +199,8 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
         + NODE_BYTES * 6;
     assert_eq!(estimated_value_bytes(&two_dict), two_dict_estimate);
     let marker_pair_estimate = NODE_BYTES
-        + (NODE_BYTES + point_slot * 8 + 5 + NODE_BYTES)
-        + (NODE_BYTES + point_slot * 8 + 7 + NODE_BYTES)
+        + (NODE_BYTES + point_slot * 8 + 8 + NODE_BYTES)
+        + (NODE_BYTES + point_slot * 8 + 8 + NODE_BYTES)
         + entry * 4
         + NODE_BYTES
         + "$object".len();
@@ -206,19 +209,19 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
     assert_eq!(estimated_value_bytes(&marker_pair), marker_pair_estimate);
     let repr_pair = parse_json(&decode_json_bytes(br#"{"text":0,"$repr":0}"#).unwrap()).unwrap();
     let repr_pair_estimate = NODE_BYTES
-        + (NODE_BYTES + size_of::<u32>() * 4 + 4 + NODE_BYTES)
-        + (NODE_BYTES + point_slot * 8 + 5 + NODE_BYTES)
+        + (NODE_BYTES + size_of::<u32>() * 4 + 8 + NODE_BYTES)
+        + (NODE_BYTES + point_slot * 8 + 8 + NODE_BYTES)
         + entry * 4
         + NODE_BYTES
         + "$object".len();
     assert_eq!(estimated_value_bytes(&repr_pair), repr_pair_estimate);
     let plain_pair = parse_json(&decode_json_bytes(br#"{"a":0,"b":0}"#).unwrap()).unwrap();
     let plain_pair_estimate =
-        NODE_BYTES + 2 * (NODE_BYTES + size_of::<u32>() * 4 + 1 + NODE_BYTES) + entry * 4;
+        NODE_BYTES + 2 * (NODE_BYTES + size_of::<u32>() * 4 + 8 + NODE_BYTES) + entry * 4;
     assert_eq!(estimated_value_bytes(&plain_pair), plain_pair_estimate);
     let late_dict = parse_json(&decode_json_bytes(br#"{"a":0,"\ud800":0}"#).unwrap()).unwrap();
     let late_dict_estimate = NODE_BYTES
-        + (NODE_BYTES + size_of::<u32>() * 4 + 1 + NODE_BYTES)
+        + (NODE_BYTES + size_of::<u32>() * 4 + 8 + NODE_BYTES)
         + (NODE_BYTES + dict_key + NODE_BYTES)
         + entry * 4
         + NODE_BYTES
@@ -238,6 +241,7 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
         (b"[1,2,3,4,5]".as_slice(), wide_estimate),
         (br#"{"a":{"b":[1,2]}}"#.as_slice(), nested_estimate),
         (br#""abcde""#.as_slice(), text_estimate),
+        (br#""abcdefghi""#.as_slice(), long_estimate),
         (
             br#"{"a":0,"b":0,"c":0,"d":0,"e":0}"#.as_slice(),
             object_estimate,

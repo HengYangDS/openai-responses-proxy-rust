@@ -186,6 +186,16 @@ fn is_surrogate(point: u32) -> bool {
     (0xD800..=0xDFFF).contains(&point)
 }
 
+/// Bytes held by a `String` built with a zero lower size hint: the minimum capacity is
+/// eight bytes and growth doubles.
+fn text_bytes(len: usize) -> usize {
+    if len == 0 {
+        0
+    } else {
+        len.max(8).next_power_of_two()
+    }
+}
+
 fn string_payload_bytes(points: &[u32]) -> usize {
     let parsed = vector_bytes(points.len(), size_of::<u32>());
     if points.iter().any(|&p| is_surrogate(p)) {
@@ -216,7 +226,7 @@ fn string_payload_bytes(points: &[u32]) -> usize {
             .iter()
             .map(|&p| char::from_u32(p).map_or(1, char::len_utf8))
             .fold(0usize, usize::saturating_add);
-        parsed.saturating_add(text)
+        parsed.saturating_add(text_bytes(text))
     }
 }
 

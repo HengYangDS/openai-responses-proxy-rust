@@ -415,11 +415,11 @@ mod tests {
             node + entry * 4
                 + node
                 + size_of::<u32>() * 4
-                + 1
+                + 8
                 + node
                 + node
                 + size_of::<u32>() * 4
-                + 2
+                + 8
                 + node
                 + jval * 4
         );
