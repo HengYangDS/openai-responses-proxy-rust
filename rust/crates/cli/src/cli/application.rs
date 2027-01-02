@@ -12,7 +12,7 @@ use super::json;
 use super::outcome::{self, Failure, command_line};
 use super::presentation;
 
-/// The public CLI command names in help order.
+/// The public CLI command names.
 pub const PUBLIC_COMMANDS: [&str; 7] = [
     "install",
     "status",
