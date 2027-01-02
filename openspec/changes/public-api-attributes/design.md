@@ -22,7 +22,7 @@
 
 ## Decisions
 
-The `#[must_use]` attribute is inserted on the line immediately before each flagged function. `#[non_exhaustive]` is added to the seven enum definitions, and the compiler finds any match outside the defining crate that needs a wildcard arm. The one such match is `runtime_spec.rs`: `project()` returns an error for an unknown value source, and `schema_fields()` now names the three projected sources positively (`InstallDir`, `Port`, `Setting`) so an unknown variant is excluded consistently instead of being treated as a schema field. Existing behavior is unchanged; the workspace clippy run and tests check the result.
+The `#[must_use]` attribute is inserted on the line immediately before each flagged function. `#[non_exhaustive]` is added to the seven enum definitions, and the compiler finds any match outside the defining crate that needs a wildcard arm. The one such match is `runtime_spec.rs`: `project()` returns an error for an unknown value source, and `schema_fields()` now names the four projected sources positively (`InstallDir`, `LogDir`, `Port`, `Setting`) so an unknown variant is excluded consistently instead of being treated as a schema field; a `content()` → `read()` → `environment()` round-trip test covers the schema key set. Existing behavior is unchanged; the workspace clippy run and tests check the result.
 
 ## Risks / Trade-offs
 

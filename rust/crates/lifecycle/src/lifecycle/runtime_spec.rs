@@ -23,6 +23,7 @@ fn schema_fields() -> Vec<&'static str> {
             matches!(
                 value,
                 config::EnvironmentValue::InstallDir
+                    | config::EnvironmentValue::LogDir
                     | config::EnvironmentValue::Port
                     | config::EnvironmentValue::Setting
             )
@@ -355,5 +356,56 @@ mod tests {
             .and_then(Value::as_str);
         assert_eq!(stages, Some("3"));
         assert_eq!(projected.len(), config::ENVIRONMENT_KEYS.len());
+    }
+
+    #[test]
+    fn content_round_trips_through_read_and_environment() {
+        let root = std::env::temp_dir().join(format!("orpr-rs-{}", encoded::uuid_hex32()));
+        let install_dir = root.join("install");
+        let log_dir = root.join("logs");
+        let generation = install_dir
+            .join(identity::PAYLOAD_GENERATIONS_DIRNAME)
+            .join("gen1");
+        let executable = generation.join("bin/openai-responses-proxy-rust");
+        std::fs::create_dir_all(executable.parent().unwrap()).unwrap();
+        let context = InstallationContext {
+            install_dir: install_dir.to_string_lossy().into_owned(),
+            command: root.join("bin/proxy").to_string_lossy().into_owned(),
+            log_dir: log_dir.to_string_lossy().into_owned(),
+            user_home: root.join("home").to_string_lossy().into_owned(),
+            port: 18793,
+            proxy_log_max_bytes: 4194304,
+            proxy_log_backup_count: 3,
+            watchdog_log_max_bytes: 524288,
+            watchdog_log_backup_count: 2,
+            upstream_timeout: 900.0,
+            upstream_read_timeout: 240.0,
+            request_body_max_bytes: 16777216,
+            request_body_timeout: 30.0,
+            sse_buffer_max_bytes: 67108864,
+            catalog_timeout: 30.0,
+            catalog_max_bytes: 8388608,
+            watchdog_interval: 15.0,
+            watchdog_max_backoff: 120.0,
+            response_failed_compaction_budget: 524288,
+            response_failed_max_stages: 3,
+        };
+        let runtime = context.for_executable(executable.to_string_lossy().into_owned());
+        let target = path(&runtime);
+        std::fs::write(&target, content(&context).unwrap()).unwrap();
+        let value = read(&target).unwrap();
+        assert_eq!(value["install_dir"], json!(context.install_dir));
+        assert_eq!(value["log_dir"], json!(context.log_dir));
+        let environment = environment(&target).unwrap();
+        assert_eq!(
+            environment[config::environment_key("install_dir")],
+            json!(context.install_dir)
+        );
+        assert_eq!(
+            environment[config::environment_key("log_dir")],
+            json!(context.log_dir)
+        );
+        assert_eq!(environment[config::environment_key("port")], json!("18793"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
