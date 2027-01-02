@@ -33,6 +33,10 @@ fn bounded_parser_charges_replaced_duplicate_keys() {
         ParseFailure::ExpansionLimit
     );
     assert!(parse_json_bounded(&chars, final_estimate + duplicate_charge).is_ok());
+    assert_eq!(
+        parse_json_bounded(&chars, final_estimate + duplicate_charge - 1).unwrap_err(),
+        ParseFailure::ExpansionLimit
+    );
 }
 
 #[test]
@@ -78,10 +82,33 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
             + NODE_BYTES * 2
             + slot * 4
     );
+    let text = parse_json(&decode_json_bytes(br#""abcde""#).unwrap()).unwrap();
+    let point_slot = size_of::<u32>();
+    let text_estimate = NODE_BYTES + point_slot * 8 + 5;
+    assert_eq!(estimated_value_bytes(&text), text_estimate);
+    let object =
+        parse_json(&decode_json_bytes(br#"{"a":0,"b":0,"c":0,"d":0,"e":0}"#).unwrap()).unwrap();
+    let key = NODE_BYTES + size_of::<u32>() * 4 + 1;
+    let object_estimate = NODE_BYTES + key * 5 + NODE_BYTES * 5 + entry * 8;
+    assert_eq!(estimated_value_bytes(&object), object_estimate);
+    let units = parse_json(&decode_json_bytes("\"\\ud800😀😀\"".as_bytes()).unwrap()).unwrap();
+    let units_estimate = NODE_BYTES
+        + size_of::<u32>() * 4
+        + NODE_BYTES
+        + "$utf16".len()
+        + NODE_BYTES
+        + NODE_BYTES * 8;
+    assert_eq!(estimated_value_bytes(&units), units_estimate);
     for (raw, estimate) in [
         (br#""\ud800""#.as_slice(), lone_estimate),
         (b"[1,2,3,4,5]".as_slice(), wide_estimate),
         (br#"{"a":{"b":[1,2]}}"#.as_slice(), nested_estimate),
+        (br#""abcde""#.as_slice(), text_estimate),
+        (
+            br#"{"a":0,"b":0,"c":0,"d":0,"e":0}"#.as_slice(),
+            object_estimate,
+        ),
+        ("\"\\ud800😀😀\"".as_bytes(), units_estimate),
     ] {
         let chars = decode_json_bytes(raw).unwrap();
         assert!(parse_json_bounded(&chars, estimate).is_ok());

@@ -108,6 +108,9 @@ pub fn parse_json(chars: &[char]) -> Option<JVal> {
 
 /// Parse decoded JSON while charging the same estimate as [`estimated_value_bytes`] as nodes
 /// are built.
+///
+/// A replaced duplicate key charges its key and value again, so this bound can exceed the
+/// final estimate for input with duplicate keys.
 pub fn parse_json_bounded(chars: &[char], max_expanded_bytes: usize) -> Result<JVal, ParseFailure> {
     parse_source(Source::Chars(chars), Some(max_expanded_bytes))
 }
@@ -120,6 +123,9 @@ pub fn parse_json_bytes(bytes: &[u8]) -> Option<JVal> {
 
 /// Parse JSON bytes while charging the same estimate as [`estimated_value_bytes`] as nodes
 /// are built.
+///
+/// A replaced duplicate key charges its key and value again, so this bound can exceed the
+/// final estimate for input with duplicate keys.
 pub fn parse_json_bytes_bounded(
     bytes: &[u8],
     max_expanded_bytes: usize,

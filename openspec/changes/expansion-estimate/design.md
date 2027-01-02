@@ -23,5 +23,5 @@
 
 ## Risks / Trade-offs
 
-- The estimate is slightly conservative: Rust's real capacity is at most the modeled power of two, and the transient code-point vector coexists with the encoded string only during encoding.
+- The estimate is slightly conservative: Rust's real capacity is at most the modeled power of two, and the model charges the code-point vector held in `JVal` rather than `encode_string`'s transient `Vec<u16>` of UTF-16 units.
 - A body whose estimate grows past the budget is rejected earlier than before; valid requests under the budget keep their previous acceptance.
