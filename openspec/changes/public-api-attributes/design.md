@@ -2,7 +2,7 @@
 
 ## Context
 
-`clippy::must_use_candidate` flags pure functions whose result type is not already `#[must_use]` (it skips `Result` and `Option`). Seven public enums are exhaustive: an added variant breaks every external `match` instead of forcing a wildcard. `ErrorClass` already carries `#[non_exhaustive]` from `typed-error-classes`.
+`clippy::must_use_candidate` flags functions whose result callers can discard; it reported both `Option`-returning and plain-value functions in this workspace. Seven public enums are exhaustive: an added variant breaks every external `match` instead of forcing a wildcard. `ErrorClass` already carries `#[non_exhaustive]` from `typed-error-classes`.
 
 ## Goals / Non-Goals
 
@@ -18,11 +18,11 @@
 
 ## Survey
 
-`cargo clippy --workspace --locked --offline` with `RUSTFLAGS="-W clippy::must_use_candidate"` reports 156 sites in 46 files (protocol 51, lifecycle 41, runtime 28, serving 23, cli 12, relay 1). The flagged functions were pure getters, constructors and predicates; no trait-impl methods are reported.
+`cargo clippy --workspace --locked --offline` with `RUSTFLAGS="-W clippy::must_use_candidate"` reports 156 sites in 46 files (protocol 51, lifecycle 41, runtime 28, serving 23, cli 12, relay 1); one test file (`runtime/src/config/tests.rs`) needed a `let _ =` for its `#[should_panic]` call, making 47 Rust files changed. The flagged functions are getters, constructors, parsers, predicates and a few state or filesystem readers; no trait-impl methods are reported.
 
 ## Decisions
 
-The `#[must_use]` attribute is inserted on the line immediately before each flagged function. `#[non_exhaustive]` is added to the seven enum definitions, and the compiler finds any match outside the defining crate that needs a wildcard arm. Existing behavior is unchanged; `#[must_use]` can turn a previously discarded call into a warning only in new code, and this workspace denies clippy `all` (which includes `let_underscore_untyped`? not relevant) so tests and callers were checked with the full workspace test run.
+The `#[must_use]` attribute is inserted on the line immediately before each flagged function. `#[non_exhaustive]` is added to the seven enum definitions, and the compiler finds any match outside the defining crate that needs a wildcard arm. The one such match is `runtime_spec.rs`: `project()` returns an error for an unknown value source, and `schema_fields()` now names the three projected sources positively (`InstallDir`, `Port`, `Setting`) so an unknown variant is excluded consistently instead of being treated as a schema field. Existing behavior is unchanged; the workspace clippy run and tests check the result.
 
 ## Risks / Trade-offs
 

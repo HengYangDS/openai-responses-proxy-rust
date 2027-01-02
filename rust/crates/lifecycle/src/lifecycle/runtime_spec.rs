@@ -20,9 +20,11 @@ fn schema_fields() -> Vec<&'static str> {
     config::ENVIRONMENT_KEYS
         .iter()
         .filter(|(_, _, value)| {
-            !matches!(
+            matches!(
                 value,
-                config::EnvironmentValue::ProxyLog | config::EnvironmentValue::WatchdogLog
+                config::EnvironmentValue::InstallDir
+                    | config::EnvironmentValue::Port
+                    | config::EnvironmentValue::Setting
             )
         })
         .map(|(field, _, _)| *field)

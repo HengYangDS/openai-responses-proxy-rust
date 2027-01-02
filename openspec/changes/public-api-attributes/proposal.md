@@ -2,7 +2,7 @@
 
 ## Why
 
-The committee's P2 housekeeping asks for `must_use` and `non_exhaustive` on the public API. Clippy's `must_use_candidate` reports 156 pure functions whose return value callers can silently discard, and seven public enums can gain variants without a compile error in downstream matches.
+The committee's P2 housekeeping asks for `must_use` and `non_exhaustive` on the public API. Clippy's `must_use_candidate` reports 156 functions whose return value callers can silently discard, and seven public enums can gain variants without a compile error in downstream matches.
 
 ## What Changes
 
