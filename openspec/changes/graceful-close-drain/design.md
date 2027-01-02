@@ -17,7 +17,7 @@
 
 ## Decisions
 
-`ConnectionIo::close_gracefully(&mut self)` flushes the write stream, calls `shutdown(Shutdown::Write)`, then reads from the read half into a 512-byte buffer until EOF, an error, or a 100 ms deadline from entry, setting the read timeout to the remaining time before each read. `Handler::handle_connection` calls it once after its request loop. The existing `reject_connection` path keeps its own drain.
+`drain_unread(stream)` reads and discards bytes into a 16 KiB buffer until EOF, an error, or a 100 ms deadline from entry, setting the read timeout to the remaining time before each read and stopping when no time remains. `ConnectionIo::close_gracefully(&mut self)` flushes the write stream, calls `shutdown(Shutdown::Write)` and calls `drain_unread` on the read half. `Handler::handle_connection` calls it once after its request loop, and `reject_connection` uses the same bounded drain after its 503 response.
 
 ## Risks / Trade-offs
 

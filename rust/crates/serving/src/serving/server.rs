@@ -1,6 +1,6 @@
 //! Loopback HTTP server and route dispatch.
 
-use std::io::{BufReader, Read, Write};
+use std::io::{BufReader, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -10,7 +10,7 @@ use openai_responses_proxy_rust_runtime::errors;
 use serde_json::{Map, Value, json};
 
 use super::control;
-use super::transport::{ConnectionIo, HandlerTransport, LineRead};
+use super::transport::{ConnectionIo, HandlerTransport, LineRead, drain_unread};
 
 /// Idle keep-alive timeout in seconds.
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
@@ -216,13 +216,7 @@ fn reject_connection(mut stream: TcpStream) {
     );
     let _ = stream.flush();
     let _ = stream.shutdown(Shutdown::Write);
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
-    let mut sink = [0u8; 512];
-    while let Ok(read) = stream.read(&mut sink) {
-        if read == 0 {
-            break;
-        }
-    }
+    drain_unread(&mut stream);
 }
 
 /// One HTTP request handler bound to the server and a connection.

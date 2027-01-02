@@ -8,6 +8,22 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 use openai_responses_proxy_rust_runtime::errors;
 
+/// Read and discard client bytes until EOF, an error, or 100 ms from entry.
+pub(crate) fn drain_unread(stream: &mut TcpStream) {
+    let deadline = Instant::now() + Duration::from_millis(100);
+    let mut sink = [0u8; 16 * 1024];
+    while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
+        if remaining.is_zero() {
+            break;
+        }
+        let _ = stream.set_read_timeout(Some(remaining));
+        match stream.read(&mut sink) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+    }
+}
+
 /// Outcome of reading one line under a byte limit.
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -234,16 +250,7 @@ impl ConnectionIo {
     pub fn close_gracefully(&mut self) {
         let _ = self.stream.flush();
         let _ = self.stream.shutdown(Shutdown::Write);
-        let deadline = Instant::now() + Duration::from_millis(100);
-        let mut sink = [0u8; 512];
-        while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
-            let wait = remaining.max(Duration::from_millis(1));
-            let _ = self.reader.get_ref().set_read_timeout(Some(wait));
-            match self.reader.get_mut().read(&mut sink) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {}
-            }
-        }
+        drain_unread(self.reader.get_mut());
     }
 
     /// Read exactly `length` request body bytes; `timeout` bounds each read call in seconds.
