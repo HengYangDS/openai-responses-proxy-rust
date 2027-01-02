@@ -25,6 +25,7 @@ pub struct Snapshot {
     pub inode: i64,
 }
 
+#[must_use]
 pub fn path(home: &str) -> PathBuf {
     PathBuf::from(home)
         .join(".local")

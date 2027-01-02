@@ -23,6 +23,7 @@ pub const DEFAULT_WATCHDOG_MAX_BACKOFF: f64 = 120.0;
 pub const DEFAULT_RESPONSE_FAILED_COMPACTION_BUDGET: i64 = 512 * 1024;
 pub const DEFAULT_RESPONSE_FAILED_MAX_STAGES: i64 = 3;
 
+#[must_use]
 pub fn name(suffix: &str) -> String {
     format!("{ENVIRONMENT_PREFIX}_{suffix}")
 }
@@ -59,19 +60,23 @@ pub struct Settings {
 }
 
 impl Settings {
+    #[must_use]
     pub fn listener(&self) -> (String, i64) {
         (self.host.clone(), self.port.get())
     }
 }
 
+#[must_use]
 pub fn listener_host() -> &'static str {
     "127.0.0.1"
 }
 
+#[must_use]
 pub fn loopback_url(port: i64, path: &str) -> String {
     format!("http://{}:{port}{path}", listener_host())
 }
 
+#[must_use]
 pub fn home_dir() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".to_string())
 }
@@ -102,6 +107,7 @@ fn absolute_lexical(raw: &str) -> String {
     format!("/{}", parts.join("/"))
 }
 
+#[must_use]
 pub fn posix_join(left: &str, right: &str) -> String {
     if right.starts_with('/') || left.is_empty() {
         right.to_string()
@@ -147,6 +153,7 @@ fn absolute_path(source: &HashMap<String, String>, key: &str) -> Option<String> 
     }
 }
 
+#[must_use]
 pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     let home = home_dir();
     if cfg!(target_os = "macos") {
@@ -161,6 +168,7 @@ pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     posix_join(&base, PRODUCT_SLUG)
 }
 
+#[must_use]
 pub fn data_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("install_dir")) {
         return override_path;
@@ -168,6 +176,7 @@ pub fn data_dir(source: &HashMap<String, String>) -> String {
     default_data_dir(Some(source))
 }
 
+#[must_use]
 pub fn state_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("log_dir")) {
         return override_path;
@@ -268,11 +277,13 @@ pub fn listener_port(source: &HashMap<String, String>) -> errors::Result<Port> {
     )?)
 }
 
+#[must_use]
 pub fn proxy_log_path(source: &HashMap<String, String>) -> String {
     absolute_path(source, &environment_key("proxy_log"))
         .unwrap_or_else(|| posix_join(&state_dir(source), "proxy.log"))
 }
 
+#[must_use]
 pub fn watchdog_log_path(source: &HashMap<String, String>) -> String {
     absolute_path(source, &environment_key("watchdog_log"))
         .unwrap_or_else(|| posix_join(&state_dir(source), "watchdog.log"))

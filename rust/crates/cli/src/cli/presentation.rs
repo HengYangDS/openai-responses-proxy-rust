@@ -359,6 +359,7 @@ pub fn render(command: &str, result: Option<&Value>) -> errors::Result<String> {
     Ok(String::new())
 }
 
+#[must_use]
 pub fn error(message: &str, next_command: &str) -> String {
     page(
         "Action required",

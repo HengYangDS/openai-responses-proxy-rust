@@ -89,6 +89,7 @@ impl InputDiagnostic {
     }
 
     /// The encoded form of the `InputDiagnostic` instance.
+    #[must_use]
     pub fn to_value(&self) -> Value {
         let mut item_types = Map::new();
         for (key, value) in &self.item_types {
@@ -120,6 +121,7 @@ impl InputDiagnostic {
     }
 
     /// Render a bounded, content-free diagnostic fragment.
+    #[must_use]
     pub fn format(&self) -> String {
         super::diagnostic::format_diagnostic(&self.to_value()).unwrap_or_default()
     }
@@ -136,6 +138,7 @@ pub struct InputRecoveryMetrics {
 }
 
 impl InputRecoveryMetrics {
+    #[must_use]
     pub fn to_value(&self) -> Value {
         let mut attrs = Map::new();
         attrs.insert("original_bytes".to_string(), json!(self.original_bytes));
@@ -165,6 +168,7 @@ pub struct InputRecovery {
 }
 
 /// Observe raw structure and report the request owner's projection verdict.
+#[must_use]
 pub fn diagnose(raw: &[u8]) -> InputDiagnostic {
     let payload = json::loads(raw);
     let reason = sanitize_responses_body(raw, false)

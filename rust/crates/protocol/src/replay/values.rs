@@ -40,12 +40,14 @@ fn is_marker(key: &str) -> bool {
 
 /// A dict in encoded form: a plain map, an escaped `$object` map, or `$dict` pairs.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum DictRef<'a> {
     Map(&'a Map<String, Value>),
     Pairs(&'a [Value]),
 }
 
 impl<'a> DictRef<'a> {
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&'a Value> {
         match self {
             DictRef::Map(map) => map.get(key),
@@ -58,10 +60,12 @@ impl<'a> DictRef<'a> {
         }
     }
 
+    #[must_use]
     pub fn contains(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         match self {
             DictRef::Map(map) => map.len(),
@@ -69,6 +73,7 @@ impl<'a> DictRef<'a> {
         }
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         match self {
             DictRef::Map(map) => map.is_empty(),
@@ -77,6 +82,7 @@ impl<'a> DictRef<'a> {
     }
 
     /// Whether every key of this dict is in `allowed`.
+    #[must_use]
     pub fn keys_within(&self, allowed: &[&str]) -> bool {
         match self {
             DictRef::Map(map) => map.keys().all(|k| allowed.contains(&k.as_str())),
@@ -89,10 +95,12 @@ impl<'a> DictRef<'a> {
     }
 
     /// Whether this dict has exactly the keys in `keys`.
+    #[must_use]
     pub fn keys_equal(&self, keys: &[&str]) -> bool {
         self.len() == keys.len() && keys.iter().all(|k| self.contains(k))
     }
 
+    #[must_use]
     pub fn entries(&self) -> Vec<(Value, &'a Value)> {
         match self {
             DictRef::Map(map) => map
@@ -113,6 +121,7 @@ impl<'a> DictRef<'a> {
 }
 
 /// A dict in encoded form, or None for any other value.
+#[must_use]
 pub fn as_dict(value: &Value) -> Option<DictRef<'_>> {
     let Value::Object(o) = value else {
         return None;
@@ -145,6 +154,7 @@ pub fn as_dict(value: &Value) -> Option<DictRef<'_>> {
 }
 
 /// A list in encoded form.
+#[must_use]
 pub fn as_list(value: &Value) -> Option<&[Value]> {
     match value {
         Value::Array(items) => Some(items),
@@ -153,6 +163,7 @@ pub fn as_list(value: &Value) -> Option<&[Value]> {
 }
 
 /// `{"$object": plain}` when the dict's keys read like a marker, else the plain dict.
+#[must_use]
 pub fn dict_from_map(map: Map<String, Value>) -> Value {
     let shaped = match map.len() {
         1 => map.keys().all(|k| is_marker(k)),
@@ -170,6 +181,7 @@ pub fn dict_from_map(map: Map<String, Value>) -> Value {
 }
 
 /// The encoded form of a dict.
+#[must_use]
 pub fn dict_value(dict: &DictRef<'_>) -> Value {
     match dict {
         DictRef::Map(map) => dict_from_map((*map).clone()),
@@ -178,6 +190,7 @@ pub fn dict_value(dict: &DictRef<'_>) -> Value {
 }
 
 /// An integer in encoded form: a JSON number inside ±2**53, else `$int`.
+#[must_use]
 pub fn int_value(value: i128) -> Value {
     const BIG: i128 = 1 << 53;
     if (-BIG..=BIG).contains(&value) {
@@ -231,20 +244,24 @@ pub fn string_points(value: &Value) -> Option<Vec<u32>> {
     }
 }
 
+#[must_use]
 pub fn is_str_value(value: &Value) -> bool {
     string_points(value).is_some()
 }
 
+#[must_use]
 pub fn is_nonempty_str(value: &Value) -> bool {
     string_points(value).is_some_and(|p| !p.is_empty())
 }
 
+#[must_use]
 pub fn str_equals(value: &Value, text: &str) -> bool {
     string_points(value).is_some_and(|p| p == text.chars().map(u32::from).collect::<Vec<_>>())
 }
 
 /// Encode code points as a tagged string: a plain string, or `$utf16`/`$codepoints` when the
 /// points include lone surrogates.
+#[must_use]
 pub fn str_to_value(points: &[u32]) -> Value {
     let mut text = String::new();
     for &point in points {
@@ -293,6 +310,7 @@ pub fn lower_equals(points: &[u32], target: &str) -> bool {
     lower_points(points) == target.chars().map(u32::from).collect::<Vec<_>>()
 }
 
+#[must_use]
 pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,

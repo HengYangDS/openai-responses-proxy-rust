@@ -122,6 +122,7 @@ fn escape_xml(value: &str) -> String {
 }
 
 /// Serialize the minimal launchd projection for one installed runtime.
+#[must_use]
 pub fn render_plist(ctx: &context::RuntimeContext) -> String {
     let executable = escape_xml(&ctx.executable);
     let home = escape_xml(&ctx.user_home);

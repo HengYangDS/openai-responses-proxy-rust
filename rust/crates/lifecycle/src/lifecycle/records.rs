@@ -18,6 +18,7 @@ pub const INSTALLED_RELEASE_STATE_SCHEMA: i64 = 1;
 pub const TRANSACTION_JOURNAL_SCHEMA: i64 = 7;
 pub const TERMINAL_STATES: [&str; 4] = ["closed", "rolled_back", "finalized", "purged"];
 
+#[must_use]
 pub fn transaction_root(ctx: &InstallationContext) -> PathBuf {
     PathBuf::from(encoded::path_string(Path::new(&format!(
         "{}.transaction",
@@ -25,10 +26,12 @@ pub fn transaction_root(ctx: &InstallationContext) -> PathBuf {
     ))))
 }
 
+#[must_use]
 pub fn installed_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(inventory::INSTALLED_RELEASE_STATE_FILENAME)
 }
 
+#[must_use]
 pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
     PathBuf::from(format!(
         "{}.json",

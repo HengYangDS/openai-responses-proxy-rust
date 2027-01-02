@@ -37,6 +37,7 @@ impl Failure {
     }
 }
 
+#[must_use]
 pub fn command_line(arguments: &[&str]) -> String {
     let mut parts = vec![identity::COMMAND_NAME];
     parts.extend_from_slice(arguments);

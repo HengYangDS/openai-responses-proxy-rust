@@ -29,6 +29,7 @@ fn schema_fields() -> Vec<&'static str> {
         .collect()
 }
 
+#[must_use]
 pub fn path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(FILENAME)
 }
@@ -132,6 +133,11 @@ fn project(value: &Value) -> errors::Result<Map<String, Value>> {
             }
             config::EnvironmentValue::Setting => {
                 Value::String(encoded::value_text(map.get(field).unwrap_or(&Value::Null)))
+            }
+            _ => {
+                return Err(encoded::install_error(
+                    "native runtime configuration value source is unsupported",
+                ));
             }
         };
         result.insert(config::environment_key(field), value);
@@ -282,6 +288,7 @@ pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     Ok(root.join(FILENAME))
 }
 
+#[must_use]
 pub fn normalized_path(path: &Path) -> String {
     encoded::realpath(path).to_string_lossy().into_owned()
 }

@@ -62,6 +62,7 @@ fn active(ctx: &context::InstallationContext) -> Result<bool, ServiceError> {
 }
 
 /// Serialize the minimal systemd user unit for one installed runtime.
+#[must_use]
 pub fn render_unit(ctx: &context::RuntimeContext) -> String {
     format!(
         "[Unit]\n\

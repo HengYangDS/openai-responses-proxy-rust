@@ -14,10 +14,12 @@ pub const RELEASE_RECEIPT_FILENAME: &str = "release-asset-receipt.json";
 pub const INSTALLED_RELEASE_STATE_FILENAME: &str = "release-install-state.json";
 pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json"; // protocol filename owned by serving inventory, imported by lifecycle
 /// The executable member below the native bundle prefix.
+#[must_use]
 pub fn executable() -> String {
     format!("bin/{}", product_identity::COMMAND_NAME)
 }
 
+#[must_use]
 pub fn is_runtime_file(relative: &str) -> bool {
     let Some((prefix, member)) = relative.split_once('/') else {
         return false;
@@ -29,6 +31,7 @@ pub fn is_runtime_file(relative: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | "..") && !part.contains('\\'))
 }
 
+#[must_use]
 pub fn installed_executable(root: &str) -> String {
     let executable = executable();
     if root.is_empty() {

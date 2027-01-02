@@ -53,6 +53,7 @@ impl ProjectionResult {
     }
 
     /// Project the structured outcome into one bounded operational note.
+    #[must_use]
     pub fn diagnostic(&self) -> String {
         if self.status == "rejected" {
             return format!("rejected {}", self.reason.as_deref().unwrap_or("unknown"));
@@ -130,6 +131,7 @@ fn rejected_reason(error: &errors::ProductError) -> String {
 }
 
 /// Sanitize a Responses request body; `degrade_encrypted_agents` selects whether encrypted agent messages are degraded.
+#[must_use]
 pub fn sanitize_responses_body(raw: &[u8], degrade_encrypted_agents: bool) -> ProjectionResult {
     sanitize_responses_body_with_limit(
         raw,

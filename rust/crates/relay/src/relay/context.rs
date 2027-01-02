@@ -44,6 +44,7 @@ impl fmt::Debug for RelayContext {
 
 impl RelayContext {
     /// Build a context from the runtime environment source; invalid settings keep defaults.
+    #[must_use]
     pub fn from_source(source: HashMap<String, String>) -> Arc<Self> {
         Arc::new(Self {
             settings: RelaySettings::from_source(&source),

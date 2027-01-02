@@ -27,6 +27,7 @@ fn is_runtime_state(name: &str) -> bool {
 }
 
 /// Build the secret-free environment for a native child of one installed generation.
+#[must_use]
 pub fn native_environment(install_root: &Path, state_root: &Path) -> Vec<(String, String)> {
     let absolute = |path: &Path| {
         if path.is_absolute() {

@@ -92,6 +92,7 @@ fn environment() -> errors::Result<(HashMap<String, String>, String, String)> {
 }
 
 /// Run the watchdog until the native supervisor stops it.
+#[must_use]
 pub fn run() -> i32 {
     let (source, install_dir, state_home) = match environment() {
         Ok(values) => values,

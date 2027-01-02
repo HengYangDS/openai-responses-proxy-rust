@@ -13,6 +13,7 @@ mod json;
 
 use serde_json::Value;
 
+#[must_use]
 pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> String {
     execution::retry_disposition(code, &err_body)
 }
@@ -39,10 +40,12 @@ pub fn recover_dialogue(
     execution::recover_dialogue(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
+#[must_use]
 pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> bool {
     execution::is_exact_validation_error(status_code, &error_body)
 }
 
+#[must_use]
 pub fn diagnose(raw: Vec<u8>) -> Value {
     input::diagnose(&raw).to_value()
 }

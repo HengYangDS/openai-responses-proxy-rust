@@ -18,6 +18,7 @@ pub use self::purge::purge_owned_files;
 
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
 
+#[must_use]
 pub fn payload_manifest_path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(inventory::MANIFEST_FILENAME)
 }

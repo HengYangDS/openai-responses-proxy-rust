@@ -103,6 +103,7 @@ pub fn pids_for(executable: &str, roles: &[&str]) -> errors::Result<Vec<i64>> {
 }
 
 /// Return the observed command line for one process, for bounded diagnostics.
+#[must_use]
 pub fn describe(pid: i64) -> String {
     processes()
         .ok()

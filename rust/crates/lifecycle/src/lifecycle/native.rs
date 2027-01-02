@@ -9,12 +9,14 @@ pub mod macos;
 pub mod process;
 
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum ServiceError {
     Unavailable(String),
     Failed(String),
 }
 
 impl ServiceError {
+    #[must_use]
     pub fn message(&self) -> &str {
         match self {
             ServiceError::Unavailable(message) | ServiceError::Failed(message) => message,
@@ -48,6 +50,7 @@ pub trait ServiceAdapter {
 
 /// Return the adapter for the running host.
 #[cfg(target_os = "macos")]
+#[must_use]
 pub fn adapter() -> Box<dyn ServiceAdapter> {
     Box::new(macos::LaunchdAdapter)
 }

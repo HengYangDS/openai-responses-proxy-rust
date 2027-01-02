@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use openai_responses_proxy_rust_lifecycle::lifecycle::encoded;
 
+#[must_use]
 pub fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
@@ -18,22 +19,27 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
+#[must_use]
 pub fn text(value: &Value) -> String {
     encoded::value_text(value)
 }
 
+#[must_use]
 pub fn object(value: &Value) -> Option<&Map<String, Value>> {
     encoded::dict_view(value)
 }
 
+#[must_use]
 pub fn get(map: &Map<String, Value>, key: &str) -> Value {
     map.get(key).cloned().unwrap_or(Value::Null)
 }
 
+#[must_use]
 pub fn get_default(map: &Map<String, Value>, key: &str, default: Value) -> Value {
     map.get(key).cloned().unwrap_or(default)
 }
 
+#[must_use]
 pub fn is_int(value: &Value) -> bool {
     matches!(value, Value::Number(number) if !number.is_f64())
 }
@@ -108,6 +114,7 @@ fn dump(value: &Value, out: &mut String) {
 }
 
 /// Canonical JSON with sorted keys and `", "` and `": "` separators.
+#[must_use]
 pub fn dumps(value: &Value) -> String {
     let mut out = String::new();
     dump(value, &mut out);

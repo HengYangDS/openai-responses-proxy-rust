@@ -33,6 +33,7 @@ fn require_name(generation: &str) -> errors::Result<()> {
     }
 }
 
+#[must_use]
 pub fn root(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(GENERATIONS_DIRNAME)
 }
@@ -42,6 +43,7 @@ pub fn path(ctx: &InstallationContext, generation: &str) -> errors::Result<PathB
     Ok(root(ctx).join(generation))
 }
 
+#[must_use]
 pub fn selector_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(SELECTOR_FILENAME)
 }

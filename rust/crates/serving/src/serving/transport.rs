@@ -10,6 +10,7 @@ use openai_responses_proxy_rust_runtime::errors;
 
 /// Outcome of reading one line under a byte limit.
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LineRead {
     Line,
     Eof,
@@ -63,6 +64,7 @@ pub struct ConnectionIo {
 }
 
 impl ConnectionIo {
+    #[must_use]
     pub fn new(stream: TcpStream, reader: BufReader<TcpStream>, server_version: String) -> Self {
         Self {
             stream,
@@ -231,6 +233,7 @@ impl ConnectionIo {
         result
     }
 
+    #[must_use]
     pub fn header_values(&self, name: &str) -> Vec<String> {
         self.header_entries
             .iter()

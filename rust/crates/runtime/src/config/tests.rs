@@ -61,7 +61,7 @@ fn environment_names_share_the_product_prefix() {
 #[test]
 #[should_panic(expected = "unknown configuration field: missing")]
 fn environment_key_rejects_unknown_fields() {
-    environment_key("missing");
+    let _ = environment_key("missing");
 }
 
 #[test]

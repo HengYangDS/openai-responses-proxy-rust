@@ -367,6 +367,7 @@ fn pid_exists(pid: i64) -> bool {
     true
 }
 
+#[must_use]
 pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     let name = entry.file_name()?.to_string_lossy();
     let (target, pid) = temporary_parts(&name)?;

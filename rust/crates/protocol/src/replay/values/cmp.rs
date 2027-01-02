@@ -140,6 +140,7 @@ fn instance(value: &Value) -> Option<(&str, &Value)> {
     Some((name.as_str(), o.get("attrs")?))
 }
 
+#[must_use]
 pub fn dict_eq(a: &DictRef<'_>, b: &DictRef<'_>) -> bool {
     if a.len() != b.len() {
         return false;
@@ -157,6 +158,7 @@ pub fn dict_eq(a: &DictRef<'_>, b: &DictRef<'_>) -> bool {
 }
 
 /// Equality over encoded values.
+#[must_use]
 pub fn value_eq(a: &Value, b: &Value) -> bool {
     if let (Some(x), Some(y)) = (numeric(a), numeric(b)) {
         return match (x, y) {
@@ -202,6 +204,7 @@ pub fn value_eq(a: &Value, b: &Value) -> bool {
 }
 
 /// Serialize a JSON value compactly without ASCII escaping, as code points.
+#[must_use]
 pub fn json_dumps_compact(value: &Value) -> Vec<u32> {
     let mut out = Vec::new();
     write_json(&mut out, value);

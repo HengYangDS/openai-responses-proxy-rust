@@ -15,6 +15,7 @@ const LINE_MAX_BYTES: i64 = 1024;
 const REDACTED: &str = "[redacted]";
 
 /// Redact a message and truncate it to `max_bytes` (`LINE_MAX_BYTES` when `None`); a negative limit trims that many bytes from the end, and truncated text ends with ` [truncated]`.
+#[must_use]
 pub fn redact(message: &str, max_bytes: Option<i64>) -> String {
     let flattened = message.replace(['\r', '\n'], " ");
     let first: Vec<char> = flattened.chars().collect();
@@ -311,6 +312,7 @@ fn replace(from: &Path, to: &Path) -> errors::Result<()> {
 }
 
 /// Format one UTC civil timestamp (`YYYY-MM-DDTHH:MM:SSZ`) for Unix seconds.
+#[must_use]
 pub fn utc_timestamp_for(seconds: u64) -> String {
     let days = (seconds / 86_400) as i64;
     let rem = seconds % 86_400;
@@ -331,6 +333,7 @@ pub fn utc_timestamp_for(seconds: u64) -> String {
 }
 
 /// Current UTC timestamp.
+#[must_use]
 pub fn utc_timestamp() -> String {
     let seconds = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -339,6 +342,7 @@ pub fn utc_timestamp() -> String {
 }
 
 /// One operational log line with UTC timestamp and level prefix.
+#[must_use]
 pub fn operational_line(level: &str, message: &str) -> String {
     format!("{} level={level} {message}", utc_timestamp())
 }

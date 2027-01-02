@@ -20,6 +20,7 @@ impl Port {
         }
     }
 
+    #[must_use]
     pub fn get(self) -> i64 {
         self.0
     }
@@ -46,6 +47,7 @@ impl Seconds {
         }
     }
 
+    #[must_use]
     pub fn get(self) -> f64 {
         self.0
     }

@@ -91,10 +91,12 @@ fn render(template: &str) -> String {
     template.replace("__COMMAND__", identity::COMMAND_NAME)
 }
 
+#[must_use]
 pub fn root() -> String {
     render(ROOT)
 }
 
+#[must_use]
 pub fn command(name: &str) -> Option<String> {
     let template = match name {
         "install" => INSTALL,

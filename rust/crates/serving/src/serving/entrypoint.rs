@@ -32,6 +32,7 @@ pub struct Configured {
 }
 
 /// Build the relay context from the validated native runtime environment.
+#[must_use]
 pub fn configure(source: HashMap<String, String>) -> Configured {
     let context = relay_api::RelayContext::from_source(source.clone());
     Configured { context, source }
@@ -47,18 +48,22 @@ fn payload() -> Option<LoadedPayloadIdentity> {
     PROCESS.get().map(|bootstrap| bootstrap.payload.clone())
 }
 
+#[must_use]
 pub fn loaded_serving_payload_sha256() -> Option<String> {
     payload().map(|payload| payload.serving_payload_sha256)
 }
 
+#[must_use]
 pub fn release_receipt_sha256() -> Option<String> {
     payload().map(|payload| payload.release_receipt_sha256)
 }
 
+#[must_use]
 pub fn payload_manifest_sha256() -> Option<String> {
     payload().map(|payload| payload.manifest_sha256)
 }
 
+#[must_use]
 pub fn release_version() -> String {
     payload().map_or_else(|| "0+unknown".to_string(), |payload| payload.release)
 }

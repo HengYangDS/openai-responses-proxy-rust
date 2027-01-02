@@ -24,10 +24,12 @@ pub struct ToolOutput {
 }
 
 impl ToolOutput {
+    #[must_use]
     pub fn stdout_text(&self) -> String {
         String::from_utf8_lossy(&self.stdout).into_owned()
     }
 
+    #[must_use]
     pub fn stderr_text(&self) -> String {
         String::from_utf8_lossy(&self.stderr).into_owned()
     }
@@ -41,6 +43,7 @@ fn trusted(path: &Path) -> bool {
 }
 
 /// Resolve one tool from trusted system directories, never from the caller's `PATH`.
+#[must_use]
 pub fn posix_tool(name: &str) -> Option<PathBuf> {
     for directory in TRUSTED_DIRECTORIES {
         let candidate = Path::new(directory).join(name);

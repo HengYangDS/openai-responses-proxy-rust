@@ -64,6 +64,7 @@ pub enum ErrorClass {
 
 impl ErrorClass {
     /// The exact class name used in wire errors.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidValue => "InvalidValueError",
@@ -186,6 +187,7 @@ impl ProductError {
     }
 
     /// The class label: the encoded `$error.type`, the text before the first colon, or the whole text.
+    #[must_use]
     pub fn class(&self) -> &str {
         match self.0.as_ref() {
             Repr::Plain(text) => text.split_once(':').map_or(text, |(kind, _)| kind),
@@ -194,6 +196,7 @@ impl ProductError {
     }
 
     /// The message: the encoded `$error.message`, the text after `"<class>: "`, or the whole text.
+    #[must_use]
     pub fn message(&self) -> &str {
         match self.0.as_ref() {
             Repr::Plain(text) => text
@@ -205,6 +208,7 @@ impl ProductError {
     }
 
     /// The message when the error carries the given class.
+    #[must_use]
     pub fn message_of(&self, class: ErrorClass) -> Option<&str> {
         match self.0.as_ref() {
             Repr::Labelled {
@@ -221,6 +225,7 @@ impl ProductError {
     }
 
     /// Whether the error carries the given class label.
+    #[must_use]
     pub fn is_class(&self, class: ErrorClass) -> bool {
         match self.0.as_ref() {
             Repr::Plain(_) => false,
@@ -229,6 +234,7 @@ impl ProductError {
     }
 
     /// The structured `args` of an encoded error.
+    #[must_use]
     pub fn args(&self) -> Option<&Value> {
         match self.0.as_ref() {
             Repr::Encoded { args, .. } => args.as_ref(),
@@ -313,6 +319,7 @@ pub fn plain(text: impl Into<String>) -> ProductError {
 }
 
 /// The error text `"<class>: <message>"`.
+#[must_use]
 pub fn labelled(class: ErrorClass, message: &str) -> ProductError {
     ProductError::labelled(class, message)
 }

@@ -104,6 +104,7 @@ pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> err
     }
 }
 
+#[must_use]
 pub fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
     choices
         .iter()
@@ -126,10 +127,12 @@ pub fn valid_caller(value: Option<&Value>) -> bool {
         && caller.get("caller_id").is_some_and(is_nonempty_str)
 }
 
+#[must_use]
 pub fn same_dict(original: &DictRef<'_>, projected: &Value) -> bool {
     as_dict(projected).is_some_and(|p| dict_eq(original, &p))
 }
 
+#[must_use]
 pub fn count_id(item: &DictRef<'_>) -> i128 {
     i128::from(item.contains("id"))
 }
@@ -145,6 +148,7 @@ pub struct ItemMetrics {
 }
 
 impl ItemMetrics {
+    #[must_use]
     pub fn new(changed: bool, item_ids: i128, encrypted: i128, markers: i128, local: i128) -> Self {
         Self {
             changed: i128::from(changed),

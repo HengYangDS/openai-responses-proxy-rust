@@ -33,6 +33,7 @@ fn read_http(port: i64) -> Option<Vec<u8>> {
     Some(body)
 }
 
+#[must_use]
 pub fn installed_port(ctx: &InstallationContext) -> i64 {
     generation::selected_context(ctx)
         .ok()
@@ -48,6 +49,7 @@ pub fn installed_port(ctx: &InstallationContext) -> i64 {
 }
 
 /// Read the loopback health projection for this installation, if it answers.
+#[must_use]
 pub fn read_runtime(ctx: &InstallationContext) -> Option<Value> {
     let raw = read_http(installed_port(ctx))?;
     let split = raw

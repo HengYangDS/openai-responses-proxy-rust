@@ -111,6 +111,7 @@ pub fn current_inventory(root: &Path) -> errors::Result<Value> {
     Ok(json!({"$set": names}))
 }
 
+#[must_use]
 pub fn path(root: &Path, relative: &str) -> PathBuf {
     let mut result = root.to_path_buf();
     for part in relative.split('/') {

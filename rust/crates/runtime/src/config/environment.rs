@@ -3,6 +3,7 @@
 use super::name;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EnvironmentValue {
     InstallDir,
     LogDir,
@@ -99,6 +100,7 @@ pub const ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20] = [
     ),
 ];
 
+#[must_use]
 pub fn environment_key(field: &str) -> String {
     let suffix = ENVIRONMENT_KEYS
         .iter()
@@ -108,6 +110,7 @@ pub fn environment_key(field: &str) -> String {
     name(suffix)
 }
 
+#[must_use]
 pub fn runtime_environment() -> Vec<String> {
     ENVIRONMENT_KEYS
         .iter()

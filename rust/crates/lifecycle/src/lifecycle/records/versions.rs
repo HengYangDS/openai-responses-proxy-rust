@@ -59,6 +59,7 @@ pub fn is_version(value: &Value) -> errors::Result<Value> {
     ))
 }
 
+#[must_use]
 pub fn is_version_text(value: &str) -> bool {
     let parts: Vec<&str> = value.split('.').collect();
     if parts.len() != 3 {

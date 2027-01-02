@@ -324,6 +324,7 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     }
 }
 
+#[must_use]
 pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     let as_json = arguments.iter().any(|argument| argument == "--json");
     if arguments

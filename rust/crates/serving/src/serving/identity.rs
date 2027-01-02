@@ -30,6 +30,7 @@ pub struct LoadedPayloadIdentity {
 
 impl LoadedPayloadIdentity {
     /// The payload identity fields reported by the runtime status.
+    #[must_use]
     pub fn identity_fields(&self) -> Map<String, Value> {
         let mut out = Map::new();
         out.insert("release".to_string(), Value::String(self.release.clone()));
@@ -55,6 +56,7 @@ pub struct PayloadSelection {
     pub predecessor: Option<String>,
 }
 
+#[must_use]
 pub fn value_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::Null, Value::Null) => true,
@@ -121,6 +123,7 @@ pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> errors::Res
     Ok(true)
 }
 
+#[must_use]
 pub fn is_payload_generation_name_text(text: &str) -> bool {
     text.len() == 32
         && text
@@ -128,6 +131,7 @@ pub fn is_payload_generation_name_text(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+#[must_use]
 pub fn is_payload_generation_name(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_payload_generation_name_text(text))
 }
@@ -275,6 +279,7 @@ fn runtime_root(executable: &Path) -> errors::Result<PathBuf> {
     Ok(root.to_path_buf())
 }
 
+#[must_use]
 pub fn freeze_loaded_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
     let manifest = read_manifest(&root.join(inventory::MANIFEST_FILENAME)).ok()?;
@@ -309,6 +314,7 @@ fn serving_files(manifest: &Manifest) -> errors::Result<Vec<(String, String)>> {
     Ok(files)
 }
 
+#[must_use]
 pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
     let manifest = read_manifest(&root.join(inventory::MANIFEST_FILENAME)).ok()?;

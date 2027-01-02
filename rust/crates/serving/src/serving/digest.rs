@@ -12,10 +12,12 @@ use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value::{is_json_object, type_name};
 
 pub const SHA256_HEX_LENGTH: usize = 64;
+#[must_use]
 pub fn payload_digest_error(message: &str) -> errors::ProductError {
     errors::labelled(errors::PAYLOAD_DIGEST, message)
 }
 
+#[must_use]
 pub fn is_sha256_text(text: &str) -> bool {
     text.len() == SHA256_HEX_LENGTH
         && text
@@ -23,12 +25,14 @@ pub fn is_sha256_text(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+#[must_use]
 pub fn is_sha256(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_sha256_text(text))
 }
 
 /// A dict crosses as a plain object, except a marker-shaped dict, which the value encoding
 /// wraps under `$object`; unwrap that wrapper so the underlying dict is read back.
+#[must_use]
 pub fn object_view(value: &Value) -> Option<&Map<String, Value>> {
     let Value::Object(map) = value else {
         return None;
@@ -264,6 +268,7 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<Stri
     aggregate_entries(&entries)
 }
 
+#[must_use]
 pub fn os_error_json(
     errno: i32,
     class: errors::ErrorClass,
@@ -292,6 +297,7 @@ fn strerror(errno: i32) -> &'static str {
     }
 }
 
+#[must_use]
 pub fn normalize_path(path: &Path) -> String {
     let text = path.to_string_lossy();
     let absolute = text.starts_with('/');
@@ -312,6 +318,7 @@ pub fn normalize_path(path: &Path) -> String {
     }
 }
 
+#[must_use]
 pub fn io_error_json(error: &std::io::Error, path: &Path) -> errors::ProductError {
     let filename = normalize_path(path);
     let errno = error.raw_os_error().unwrap_or(5);

@@ -54,6 +54,7 @@ fn process_environment() -> HashMap<String, String> {
     std::env::vars().collect()
 }
 
+#[must_use]
 pub fn service_id(install_dir: &str) -> String {
     let installed = encoded::abspath(std::path::Path::new(install_dir))
         .to_string_lossy()
@@ -74,10 +75,12 @@ pub fn service_id(install_dir: &str) -> String {
 }
 
 impl InstallationContext {
+    #[must_use]
     pub fn service_id(&self) -> String {
         service_id(&self.install_dir)
     }
 
+    #[must_use]
     pub fn for_executable(&self, executable: String) -> RuntimeContext {
         RuntimeContext {
             context: self.clone(),
@@ -87,6 +90,7 @@ impl InstallationContext {
 }
 
 impl RuntimeContext {
+    #[must_use]
     pub fn payload_dir(&self) -> String {
         let path = std::path::Path::new(&self.executable);
         path.parent()

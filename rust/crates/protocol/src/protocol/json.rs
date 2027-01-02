@@ -3,6 +3,7 @@
 
 /// A decoded JSON value; strings keep code points so lone surrogates survive.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum JVal {
     Null,
     Bool(bool),
@@ -15,6 +16,7 @@ pub enum JVal {
 
 /// Why a bounded JSON parse failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ParseFailure {
     Invalid,
     ExpansionLimit,
@@ -89,6 +91,7 @@ struct Parser<'a> {
     exceeded: bool,
 }
 
+#[must_use]
 pub fn parse_json(chars: &[char]) -> Option<JVal> {
     parse_source(Source::Chars(chars), None).ok()
 }
@@ -100,6 +103,7 @@ pub fn parse_json_bounded(chars: &[char], max_expanded_bytes: usize) -> Result<J
 }
 
 /// Decode JSON bytes and parse them; UTF-8 is read directly without a character buffer.
+#[must_use]
 pub fn parse_json_bytes(bytes: &[u8]) -> Option<JVal> {
     parse_bytes(bytes, None).ok()
 }
@@ -163,6 +167,7 @@ fn string_payload_bytes(points: &[u32]) -> usize {
 }
 
 /// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree.
+#[must_use]
 pub fn estimated_value_bytes(value: &JVal) -> usize {
     match value {
         JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,

@@ -1,4 +1,5 @@
 /// Decode JSON bytes after detecting UTF-8, UTF-16 or UTF-32 from the BOM or NUL pattern.
+#[must_use]
 pub fn decode_json_bytes(bytes: &[u8]) -> Option<Vec<char>> {
     if bytes.starts_with(&[0, 0, 0xFE, 0xFF]) {
         return utf32(&bytes[4..], true);

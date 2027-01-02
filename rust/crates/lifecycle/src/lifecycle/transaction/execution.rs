@@ -48,18 +48,22 @@ pub struct PayloadTransaction {
 }
 
 impl PayloadTransaction {
+    #[must_use]
     pub fn transaction_id(&self) -> &str {
         &self.transaction_id
     }
 
+    #[must_use]
     pub fn release(&self) -> &str {
         &self.version
     }
 
+    #[must_use]
     pub fn receipt_sha256(&self) -> &str {
         &self.receipt_sha256
     }
 
+    #[must_use]
     pub fn fresh(&self) -> bool {
         self.fresh
     }

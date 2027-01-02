@@ -16,6 +16,7 @@ pub fn instance_name_of(map: &Map<String, Value>) -> Option<String> {
     }
 }
 
+#[must_use]
 pub fn instance_name(value: &Value) -> Option<String> {
     match value {
         Value::Object(map) => instance_name_of(map),
@@ -24,6 +25,7 @@ pub fn instance_name(value: &Value) -> Option<String> {
 }
 
 /// The product type name of an encoded value.
+#[must_use]
 pub fn type_name(value: &Value) -> String {
     match value {
         Value::Null => "null".to_string(),

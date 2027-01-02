@@ -121,6 +121,7 @@ pub fn encode_value(value: &JVal) -> Value {
 }
 
 /// Shortest round-trip digits for a float, with a decimal point or exponent.
+#[must_use]
 pub fn float_repr(f: f64) -> String {
     if f == 0.0 {
         return (if f.is_sign_negative() { "-0.0" } else { "0.0" }).to_string();

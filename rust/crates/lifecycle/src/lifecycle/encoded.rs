@@ -36,6 +36,7 @@ const MARKERS: [&str; 24] = [
 ];
 
 /// The dict a value stands for, or `None` when it is another encoded type.
+#[must_use]
 pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     let Value::Object(map) = value else {
         return None;
@@ -53,6 +54,7 @@ pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     Some(map)
 }
 
+#[must_use]
 pub fn attribute_error(value: &Value, attribute: &str) -> errors::ProductError {
     errors::labelled(
         errors::MISSING_ATTRIBUTE,
@@ -74,6 +76,7 @@ pub fn dict_get_or_null(value: &Value, key: &str) -> errors::Result<Value> {
     Ok(dict_get(value, key)?.unwrap_or(Value::Null))
 }
 
+#[must_use]
 pub fn value_eq(left: &Value, right: &Value) -> bool {
     identity::value_eq(left, right)
 }
@@ -83,6 +86,7 @@ pub fn install_error(message: impl Into<String>) -> errors::ProductError {
     errors::labelled(errors::INSTALL, &message)
 }
 
+#[must_use]
 pub fn fs_path(path: &Path) -> &Path {
     if path.as_os_str().is_empty() {
         Path::new(".")
@@ -92,6 +96,7 @@ pub fn fs_path(path: &Path) -> &Path {
 }
 
 /// Normalize a path string: collapse repeated slashes (keeping a leading `//`) and `.` segments, and drop a trailing slash.
+#[must_use]
 pub fn path_string(path: &Path) -> String {
     let text = path.to_string_lossy();
     if text.is_empty() {
@@ -122,6 +127,7 @@ pub fn path_string(path: &Path) -> String {
 }
 
 /// Make a path absolute and normalize `.` and `..` without resolving symlinks.
+#[must_use]
 pub fn abspath(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     let joined = if text.starts_with('/') {
@@ -150,12 +156,14 @@ pub fn abspath(path: &Path) -> PathBuf {
 }
 
 /// Resolve a path to its absolute canonical target, following symlinks when possible.
+#[must_use]
 pub fn realpath(path: &Path) -> PathBuf {
     let absolute = abspath(path);
     std::fs::canonicalize(&absolute).unwrap_or(absolute)
 }
 
 /// A lowercase 32-hex-digit identifier for a temporary file name.
+#[must_use]
 pub fn uuid_hex32() -> String {
     use std::io::Read;
     let mut bytes = [0u8; 16];
@@ -172,6 +180,7 @@ pub fn uuid_hex32() -> String {
     format!("{:032x}", nanos ^ (pid << 64))
 }
 
+#[must_use]
 pub fn value_text(value: &Value) -> String {
     match value {
         Value::Null => "None".to_string(),
