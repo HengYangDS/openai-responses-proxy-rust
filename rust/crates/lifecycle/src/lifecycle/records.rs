@@ -14,10 +14,14 @@ use super::owned_files;
 mod versions;
 pub use self::versions::{compare_versions, is_version, is_version_text, version_key};
 
+/// The installed release state schema version.
 pub const INSTALLED_RELEASE_STATE_SCHEMA: i64 = 1;
+/// The payload transaction journal schema version.
 pub const TRANSACTION_JOURNAL_SCHEMA: i64 = 7;
+/// Journal states that end a transaction.
 pub const TERMINAL_STATES: [&str; 4] = ["closed", "rolled_back", "finalized", "purged"];
 
+/// The transaction directory path beside the install root.
 #[must_use]
 pub fn transaction_root(ctx: &InstallationContext) -> PathBuf {
     PathBuf::from(encoded::path_string(Path::new(&format!(
@@ -26,11 +30,13 @@ pub fn transaction_root(ctx: &InstallationContext) -> PathBuf {
     ))))
 }
 
+/// The installed release state file path.
 #[must_use]
 pub fn installed_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(inventory::INSTALLED_RELEASE_STATE_FILENAME)
 }
 
+/// The transaction journal file path.
 #[must_use]
 pub fn journal_path(ctx: &InstallationContext) -> PathBuf {
     PathBuf::from(format!(
@@ -68,6 +74,7 @@ fn is_dir(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Read a summary of the current transaction journal, `None` when no transaction exists.
 pub fn status(ctx: &InstallationContext) -> errors::Result<Option<Value>> {
     let root = transaction_root(ctx);
     let journal_path = journal_path(ctx);
@@ -111,6 +118,7 @@ fn journal_invalid() -> errors::ProductError {
     encoded::install_error("payload transaction journal fields are invalid")
 }
 
+/// Read and validate the transaction journal.
 pub fn read_journal(ctx: &InstallationContext) -> errors::Result<Value> {
     let root = transaction_root(ctx);
     if is_symlink(&root) {
@@ -329,25 +337,39 @@ fn removal_files_value(journal: &Value) -> errors::Result<Map<String, Value>> {
     Ok(result)
 }
 
+/// The journal's recorded removal files as a map.
 pub fn removal_files(journal: &Value) -> errors::Result<Value> {
     Ok(Value::Object(removal_files_value(journal)?))
 }
 
+/// Fields written to the transaction journal.
 #[derive(Debug)]
 pub struct JournalWrite {
+    /// The transaction identifier.
     pub transaction_id: String,
+    /// The target release version.
     pub version: String,
+    /// Digest of the release asset receipt.
     pub receipt_sha256: String,
+    /// The transaction state.
     pub state: String,
+    /// Whether this is a fresh install.
     pub fresh: bool,
+    /// The previous active generation, if any.
     pub previous_generation: Option<String>,
+    /// The previous predecessor generation, if any.
     pub previous_predecessor: Option<String>,
+    /// The current transaction phase, if recorded.
     pub phase: Option<String>,
+    /// The failure or rollback reason, if any.
     pub reason: Option<String>,
+    /// The transaction file digest map, if recorded.
     pub files: Option<Map<String, Value>>,
+    /// Digest of the command snapshot, if recorded.
     pub snapshot_sha256: Option<String>,
 }
 
+/// Write the transaction journal from `write`, validating any removal files.
 pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> errors::Result<()> {
     let mut journal = Map::new();
     journal.insert(
@@ -381,11 +403,13 @@ pub fn write_journal(ctx: &InstallationContext, write: JournalWrite) -> errors::
     store_journal(ctx, &Value::Object(journal))
 }
 
+/// Store a journal value as canonical JSON with mode 0600.
 pub fn store_journal(ctx: &InstallationContext, journal: &Value) -> errors::Result<()> {
     let encoded = digest::canonical_json(journal.clone())?;
     owned_files::write_bytes(&journal_path(ctx), &encoded, 0o600, None)
 }
 
+/// Remove dead-process temporaries of the journal file.
 pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> errors::Result<()> {
     let journal = journal_path(ctx);
     let parent = match journal.parent() {
@@ -399,6 +423,7 @@ pub fn remove_stale_journal_temporaries(ctx: &InstallationContext) -> errors::Re
     owned_files::remove_stale_temporaries(&parent, &name)
 }
 
+/// Read the installed release state, `None` when absent.
 pub fn read_installed(ctx: &InstallationContext) -> errors::Result<Option<Value>> {
     let path = installed_path(ctx);
     if !exists_or_symlink(&path) {
@@ -431,6 +456,7 @@ pub fn read_installed(ctx: &InstallationContext) -> errors::Result<Option<Value>
     Ok(Some(state))
 }
 
+/// The release version string from an installed release state.
 pub fn require_version(state: &Value) -> errors::Result<String> {
     let version = encoded::dict_get(state, "version")?.unwrap_or(Value::Null);
     match version {
@@ -441,6 +467,7 @@ pub fn require_version(state: &Value) -> errors::Result<String> {
     }
 }
 
+/// The command path string from an installed release state.
 pub fn require_command(state: &Value) -> errors::Result<String> {
     let command = encoded::dict_get(state, "command")?.unwrap_or(Value::Null);
     match command {

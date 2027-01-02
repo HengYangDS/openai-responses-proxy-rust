@@ -15,6 +15,7 @@ use super::{encoded, system_tools};
 mod archive;
 use self::archive::{parse_archive_name, parse_checksums, parse_tar};
 
+/// The release asset receipt schema version.
 pub const RECEIPT_SCHEMA: i64 = 1;
 const MAX_ASSET_BYTES: u64 = 512 * 1024 * 1024;
 const SIGNATURE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -28,26 +29,43 @@ const MANIFEST_FIELDS: [&str; 7] = [
     "files",
 ];
 
+/// One archived file admitted from a verified release asset.
 #[derive(Clone, Debug)]
 pub struct ArtifactFile {
+    /// Relative path inside the archive.
     pub path: String,
+    /// Archive member permission mode as text (for example `0644`).
     pub mode: String,
+    /// SHA-256 digest of the file bytes.
     pub sha256: String,
+    /// The file bytes.
     pub content: Vec<u8>,
 }
 
+/// A verified release asset ready for installation.
 #[derive(Clone, Debug)]
 pub struct AdmittedArtifact {
+    /// The release version.
     pub version: String,
+    /// The release platform id.
     pub platform: String,
+    /// The archive file name.
     pub archive: String,
+    /// SHA-256 digest of the archive bytes.
     pub archive_sha256: String,
+    /// SHA-256 digest of the checksum manifest.
     pub checksum_manifest_sha256: String,
+    /// SHA-256 digest of the trust anchor.
     pub trust_anchor_sha256: String,
+    /// The serving file paths listed in the manifest.
     pub serving_files: Vec<String>,
+    /// Aggregate digest of the serving payload.
     pub serving_payload_sha256: String,
+    /// The admitted files with their bytes.
     pub files: Vec<ArtifactFile>,
+    /// The release asset receipt value.
     pub receipt: Value,
+    /// SHA-256 digest of the canonical receipt bytes.
     pub receipt_sha256: String,
 }
 

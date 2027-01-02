@@ -445,6 +445,7 @@ pub fn close_finalized(ctx: &InstallationContext, journal: &Value) -> errors::Re
     complete_transaction(ctx, journal, "finalized")
 }
 
+/// Recover an unfinished transaction from its journal, rolling back or finalizing as its state requires.
 pub fn recover(ctx: &InstallationContext) -> errors::Result<Value> {
     let journal = records::read_journal(ctx)?;
     let state = journal_state(&journal)?;

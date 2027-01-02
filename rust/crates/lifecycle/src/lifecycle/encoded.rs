@@ -54,6 +54,7 @@ pub fn dict_view(value: &Value) -> Option<&Map<String, Value>> {
     Some(map)
 }
 
+/// A `MissingAttributeError` naming the value type and attribute.
 #[must_use]
 pub fn attribute_error(value: &Value, attribute: &str) -> errors::ProductError {
     errors::labelled(
@@ -65,6 +66,7 @@ pub fn attribute_error(value: &Value, attribute: &str) -> errors::ProductError {
     )
 }
 
+/// Look up `key` in an encoded dict, or fail when the value is not a dict.
 pub fn dict_get(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     let Some(map) = dict_view(value) else {
         return Err(attribute_error(value, "get"));
@@ -72,20 +74,24 @@ pub fn dict_get(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     Ok(map.get(key).cloned())
 }
 
+/// Look up `key` in an encoded dict, returning null when absent.
 pub fn dict_get_or_null(value: &Value, key: &str) -> errors::Result<Value> {
     Ok(dict_get(value, key)?.unwrap_or(Value::Null))
 }
 
+/// Product value equality.
 #[must_use]
 pub fn value_eq(left: &Value, right: &Value) -> bool {
     identity::value_eq(left, right)
 }
 
+/// An `InstallError` with `message`.
 pub fn install_error(message: impl Into<String>) -> errors::ProductError {
     let message = message.into();
     errors::labelled(errors::INSTALL, &message)
 }
 
+/// Treat an empty path as `.` for filesystem calls.
 #[must_use]
 pub fn fs_path(path: &Path) -> &Path {
     if path.as_os_str().is_empty() {
@@ -180,6 +186,7 @@ pub fn uuid_hex32() -> String {
     format!("{:032x}", nanos ^ (pid << 64))
 }
 
+/// The text form of an encoded value (booleans as `True`/`False`, null as `None`).
 #[must_use]
 pub fn value_text(value: &Value) -> String {
     match value {

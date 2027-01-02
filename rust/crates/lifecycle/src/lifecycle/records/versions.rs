@@ -28,6 +28,7 @@ fn compare_digit_strings(left: &str, right: &str) -> std::cmp::Ordering {
     left.len().cmp(&right.len()).then_with(|| left.cmp(right))
 }
 
+/// Compare two `major.minor.patch` versions, returning -1, 0 or 1; invalid versions are refused.
 pub fn compare_versions(left: &str, right: &str) -> errors::Result<i64> {
     let Some(left_parts) = version_segments(left) else {
         return Err(encoded::install_error(
@@ -53,12 +54,14 @@ pub fn compare_versions(left: &str, right: &str) -> errors::Result<i64> {
     })
 }
 
+/// Whether a JSON value is a version string, as an encoded boolean.
 pub fn is_version(value: &Value) -> errors::Result<Value> {
     Ok(Value::Bool(
         matches!(value, Value::String(text) if is_version_text(text)),
     ))
 }
 
+/// Whether `text` is a `major.minor.patch` version without leading zeros.
 #[must_use]
 pub fn is_version_text(value: &str) -> bool {
     let parts: Vec<&str> = value.split('.').collect();
@@ -83,6 +86,7 @@ fn int_value(text: &str) -> Value {
     json!({"$int": digits})
 }
 
+/// A `$tuple` key of the three numeric version segments for ordering.
 pub fn version_key(value: &str) -> errors::Result<Value> {
     let Some(parts) = version_segments(value) else {
         return Err(encoded::install_error(

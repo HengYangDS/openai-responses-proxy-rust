@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+/// System directories searched for trusted tools.
 pub const TRUSTED_DIRECTORIES: [&str; 5] = [
     "/usr/bin",
     "/bin",
@@ -16,19 +17,25 @@ pub const TRUSTED_DIRECTORIES: [&str; 5] = [
     "/run/current-system/sw/bin",
 ];
 
+/// Output of one bounded tool invocation.
 #[derive(Debug)]
 pub struct ToolOutput {
+    /// Exit code.
     pub code: i32,
+    /// Standard output bytes.
     pub stdout: Vec<u8>,
+    /// Standard error bytes.
     pub stderr: Vec<u8>,
 }
 
 impl ToolOutput {
+    /// Standard output decoded as lossy UTF-8.
     #[must_use]
     pub fn stdout_text(&self) -> String {
         String::from_utf8_lossy(&self.stdout).into_owned()
     }
 
+    /// Standard error decoded as lossy UTF-8.
     #[must_use]
     pub fn stderr_text(&self) -> String {
         String::from_utf8_lossy(&self.stderr).into_owned()

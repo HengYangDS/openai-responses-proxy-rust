@@ -86,6 +86,7 @@ fn remaining_paths(install: &Path) -> errors::Result<Vec<String>> {
     Ok(remaining)
 }
 
+/// Delete the listed owned files under `root`, returning the sorted remaining entries.
 pub fn purge_owned_files(root: &Path, files: &Value) -> errors::Result<Value> {
     let Some(map) = encoded::dict_view(files) else {
         return Err(encoded::attribute_error(files, "items"));

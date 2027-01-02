@@ -12,19 +12,29 @@ use openai_responses_proxy_rust_serving::serving::digest;
 use super::encoded;
 use super::owned_files;
 
+/// The command snapshot file name.
 pub const SNAPSHOT_FILENAME: &str = "command.json";
+/// The command snapshot schema version.
 pub const SNAPSHOT_SCHEMA: i64 = 2;
 
+/// The owned command path state recorded for rollback.
 #[derive(Clone, Debug)]
 pub struct Snapshot {
+    /// `absent` or `owned`.
     pub state: String,
+    /// The command path as recorded.
     pub path: String,
+    /// The installed executable the command links to.
     pub target: String,
+    /// `symlink` when the owned path is a symbolic link.
     pub kind: String,
+    /// The device id of the owned link, or 0 when absent.
     pub device: i64,
+    /// The inode of the owned link, or 0 when absent.
     pub inode: i64,
 }
 
+/// The user command path under `home/.local/bin`.
 #[must_use]
 pub fn path(home: &str) -> PathBuf {
     PathBuf::from(home)
@@ -33,6 +43,7 @@ pub fn path(home: &str) -> PathBuf {
         .join(identity::COMMAND_NAME)
 }
 
+/// The command status (`absent` or `foreign`) without an installed payload.
 pub fn status_without_payload(command_path: &Path) -> errors::Result<Value> {
     let exists = std::fs::symlink_metadata(encoded::fs_path(command_path)).is_ok();
     let mut map = Map::new();
@@ -84,6 +95,7 @@ fn classify(command_path: &Path, target: &Path) -> (String, String) {
     ("foreign".to_string(), String::new())
 }
 
+/// Snapshot the command path towards `target`; refuses a path owned by another owner.
 pub fn snapshot(command_path: &Path, target: &Path) -> errors::Result<Snapshot> {
     let (state, kind) = classify(command_path, target);
     if state == "foreign" {
@@ -115,6 +127,7 @@ pub fn snapshot(command_path: &Path, target: &Path) -> errors::Result<Snapshot> 
     })
 }
 
+/// Canonical JSON bytes of a command snapshot.
 pub fn snapshot_bytes(value: &Snapshot) -> errors::Result<Vec<u8>> {
     digest::canonical_json(json!({
         "schema_version": SNAPSHOT_SCHEMA,
@@ -127,6 +140,7 @@ pub fn snapshot_bytes(value: &Snapshot) -> errors::Result<Vec<u8>> {
     }))
 }
 
+/// Write the command snapshot under `root` with mode 0600.
 pub fn write_snapshot(root: &Path, value: &Snapshot) -> errors::Result<()> {
     owned_files::write_bytes(
         &root.join(SNAPSHOT_FILENAME),
@@ -140,6 +154,7 @@ fn is_int(value: &Value) -> bool {
     matches!(value, Value::Number(number) if !number.is_f64())
 }
 
+/// Read and validate the command snapshot under `root`, optionally checking its digest.
 pub fn read_snapshot(root: &Path, expected_sha256: Option<&str>) -> errors::Result<Snapshot> {
     let value = owned_files::read_canonical_json(
         &root.join(SNAPSHOT_FILENAME),
@@ -253,6 +268,7 @@ fn restore_snapshot(command_path: &Path, target: &Path, previous: &Snapshot) -> 
     result
 }
 
+/// Link the command path to the installed `target`, replacing an owned previous path.
 pub fn project(
     command_path: &Path,
     target: &Path,
@@ -338,6 +354,7 @@ pub fn project(
     Ok(())
 }
 
+/// Check that the command path can be detached from its current owner and return its state.
 pub fn require_detachable(
     command_path: &Path,
     target: &Path,
@@ -350,6 +367,7 @@ pub fn require_detachable(
     Ok(state)
 }
 
+/// Remove the owned command link when present.
 pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> errors::Result<()> {
     if require_detachable(command_path, target, previous)? == "absent" {
         return Ok(());
@@ -358,6 +376,7 @@ pub fn detach(command_path: &Path, target: &Path, previous: &Snapshot) -> errors
         .map_err(|_| encoded::install_error("native command removal failed"))
 }
 
+/// Check that a previous snapshot can be restored over the current command path.
 pub fn require_restorable(
     command_path: &Path,
     target: &Path,
@@ -373,6 +392,7 @@ pub fn require_restorable(
     Ok(())
 }
 
+/// Restore the previous command snapshot when it is owned.
 pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> errors::Result<()> {
     require_restorable(command_path, target, previous)?;
     let previous_path = Path::new(&previous.path);
@@ -393,6 +413,7 @@ pub fn restore(command_path: &Path, target: &Path, previous: &Snapshot) -> error
     Ok(())
 }
 
+/// Remove the owned command link; returns whether a link was removed.
 pub fn remove(command_path: &Path, target: &Path) -> errors::Result<bool> {
     let (state, _kind) = classify(command_path, target);
     if state == "absent" {
@@ -406,6 +427,7 @@ pub fn remove(command_path: &Path, target: &Path) -> errors::Result<bool> {
     Ok(true)
 }
 
+/// The command status object with `state`, `kind` and `path`.
 pub fn status(command_path: &Path, target: &Path) -> errors::Result<Value> {
     let (state, kind) = classify(command_path, target);
     let mut map = Map::new();
@@ -425,6 +447,7 @@ pub fn status(command_path: &Path, target: &Path) -> errors::Result<Value> {
     Ok(Value::Object(map))
 }
 
+/// Refuse when any file exists at the command path.
 pub fn require_absent(command_path: &Path) -> errors::Result<()> {
     if lexists(command_path) {
         return Err(encoded::install_error("command path changed ownership"));

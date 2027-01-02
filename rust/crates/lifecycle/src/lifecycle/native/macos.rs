@@ -11,6 +11,7 @@ use super::{ServiceAdapter, ServiceError, process};
 const SERVICE_ABSENT: i32 = 113;
 const SESSION_TYPES: [&str; 2] = ["Aqua", "Background"];
 
+/// The launchd user-agent supervision adapter.
 #[derive(Debug)]
 pub struct LaunchdAdapter;
 

@@ -12,14 +12,21 @@ use super::encoded;
 use super::owned_files;
 use super::projection;
 
+/// The payload selector file name.
 pub const SELECTOR_FILENAME: &str = identity::PAYLOAD_SELECTOR_FILENAME;
+/// The payload selector schema version.
 pub const SELECTOR_SCHEMA: i64 = identity::PAYLOAD_SELECTOR_SCHEMA;
+/// The directory name holding payload generations.
 pub const GENERATIONS_DIRNAME: &str = identity::PAYLOAD_GENERATIONS_DIRNAME;
+/// The install error message when no payload generation is selected.
 pub const NO_SELECTION: &str = "no payload generation is selected";
 
+/// The selected payload generation pair.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Selection {
+    /// The active generation name.
     pub active: String,
+    /// The previous generation name, if any.
     pub predecessor: Option<String>,
 }
 
@@ -33,21 +40,25 @@ fn require_name(generation: &str) -> errors::Result<()> {
     }
 }
 
+/// The payload generations directory under the install root.
 #[must_use]
 pub fn root(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(GENERATIONS_DIRNAME)
 }
 
+/// The path of one generation, validating its name.
 pub fn path(ctx: &InstallationContext, generation: &str) -> errors::Result<PathBuf> {
     require_name(generation)?;
     Ok(root(ctx).join(generation))
 }
 
+/// The payload selector file path under the install root.
 #[must_use]
 pub fn selector_path(ctx: &InstallationContext) -> PathBuf {
     Path::new(&ctx.install_dir).join(SELECTOR_FILENAME)
 }
 
+/// The runtime context for one generation's installed executable.
 pub fn context(ctx: &InstallationContext, generation: &str) -> errors::Result<RuntimeContext> {
     let executable = inventory::installed_executable(&path(ctx, generation)?.to_string_lossy());
     Ok(ctx.for_executable(executable))
@@ -75,6 +86,7 @@ fn is_file(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Read and validate the payload selector and its selected generation directories.
 pub fn read(ctx: &InstallationContext) -> errors::Result<Option<Selection>> {
     let selector = selector_path(ctx);
     if !exists_or_symlink(&selector) {
@@ -107,6 +119,7 @@ pub fn read(ctx: &InstallationContext) -> errors::Result<Option<Selection>> {
     }))
 }
 
+/// The runtime context of the active generation, or `None` when none is selected.
 pub fn selected_context(ctx: &InstallationContext) -> errors::Result<Option<RuntimeContext>> {
     match read(ctx)? {
         None => Ok(None),
@@ -114,10 +127,12 @@ pub fn selected_context(ctx: &InstallationContext) -> errors::Result<Option<Runt
     }
 }
 
+/// The runtime context of the active generation, or [`NO_SELECTION`] when none is selected.
 pub fn require_selected_context(ctx: &InstallationContext) -> errors::Result<RuntimeContext> {
     selected_context(ctx)?.ok_or_else(|| encoded::install_error(NO_SELECTION))
 }
 
+/// Runtime contexts for every generation directory in the payload store.
 pub fn owned_contexts(ctx: &InstallationContext) -> errors::Result<Vec<RuntimeContext>> {
     let generations = root(ctx);
     if !exists_or_symlink(&generations) {
@@ -169,6 +184,7 @@ fn require_generation(
     Ok(())
 }
 
+/// Write the selector for `active` and an optional distinct `predecessor`.
 pub fn select(
     ctx: &InstallationContext,
     active: &str,
@@ -196,6 +212,7 @@ pub fn select(
     )
 }
 
+/// Remove the payload selector file if present.
 pub fn clear(ctx: &InstallationContext) -> errors::Result<()> {
     let selector = selector_path(ctx);
     if is_symlink(&selector) {
@@ -226,6 +243,7 @@ fn remaining_from_purge(value: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Remove an unselected generation, purging only the files listed in `files`.
 pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> errors::Result<()> {
     let selection = read(ctx)?;
     if let Some(selection) = &selection
@@ -273,6 +291,7 @@ pub fn remove(ctx: &InstallationContext, generation: &str, files: &Value) -> err
     Ok(())
 }
 
+/// Expected digests for files in generations other than active and predecessor, keyed by `generations/<name>/<relative>`.
 pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> errors::Result<Value> {
     let mut keep = vec![selection.active.clone()];
     if let Some(predecessor) = &selection.predecessor {
@@ -297,6 +316,7 @@ pub fn disposal_files(ctx: &InstallationContext, selection: &Selection) -> error
     Ok(Value::Object(result))
 }
 
+/// Remove generations outside active and predecessor, checking each file against `files`.
 pub fn prune(
     ctx: &InstallationContext,
     selection: &Selection,

@@ -16,13 +16,16 @@ use super::owned_files;
 mod purge;
 pub use self::purge::purge_owned_files;
 
+/// The runtime configuration file name.
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
 
+/// The payload manifest path for a runtime context.
 #[must_use]
 pub fn payload_manifest_path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(inventory::MANIFEST_FILENAME)
 }
 
+/// Validate file digests and return the aggregate serving payload digest.
 pub fn manifest_serving_payload_sha256(file_digests: &Value) -> errors::Result<String> {
     match serving_payload_sha256(file_digests) {
         Ok(value) => Ok(value),
@@ -112,6 +115,7 @@ fn dict_copy(value: &Value) -> errors::Result<Map<String, Value>> {
     }
 }
 
+/// Build the payload manifest value for `version`, serving file digests and receipt digest.
 pub fn manifest_for_digests(
     version: &str,
     file_digests: &Value,
@@ -237,6 +241,7 @@ fn dump_value(value: &Value, indent: usize, out: &mut String) {
     }
 }
 
+/// Serialize the manifest as compact JSON with a trailing newline.
 pub fn manifest_bytes(manifest: &Value) -> errors::Result<Vec<u8>> {
     let mut out = String::new();
     dump_value(manifest, 0, &mut out);
@@ -244,6 +249,7 @@ pub fn manifest_bytes(manifest: &Value) -> errors::Result<Vec<u8>> {
     Ok(out.into_bytes())
 }
 
+/// Verify the installed payload manifest and files, returning a `$tuple` of `(ok, detail)`.
 pub fn verify_payload_manifest(ctx: &RuntimeContext) -> errors::Result<Value> {
     let manifest_path = payload_manifest_path(ctx);
     let content = match std::fs::read_to_string(encoded::fs_path(&manifest_path)) {
@@ -401,6 +407,7 @@ pub fn verify_payload_manifest(ctx: &RuntimeContext) -> errors::Result<Value> {
     ]}))
 }
 
+/// The owned payload file digests for the runtime payload directory.
 pub fn owned_payload_files(ctx: &RuntimeContext) -> errors::Result<Value> {
     let payload_dir = ctx.payload_dir();
     let install = Path::new(&payload_dir);

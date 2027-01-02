@@ -16,6 +16,7 @@ use super::native::{ServiceAdapter, process};
 use super::transaction::execution::PayloadTransaction;
 use super::{generation, runtime_spec};
 
+/// Reads the loopback health projection for an installation.
 pub type RuntimeReader = dyn Fn(&InstallationContext) -> Option<Value>;
 
 fn read_http(port: i64) -> Option<Vec<u8>> {
@@ -33,6 +34,7 @@ fn read_http(port: i64) -> Option<Vec<u8>> {
     Some(body)
 }
 
+/// The port from the selected payload's runtime configuration, or the context port when unavailable.
 #[must_use]
 pub fn installed_port(ctx: &InstallationContext) -> i64 {
     generation::selected_context(ctx)

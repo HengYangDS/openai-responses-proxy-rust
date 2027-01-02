@@ -13,7 +13,9 @@ use super::context::{InstallationContext, RuntimeContext};
 use super::encoded;
 use super::owned_files;
 
+/// The runtime configuration file name.
 pub const FILENAME: &str = inventory::RUNTIME_CONFIG_FILENAME;
+/// The runtime configuration schema version.
 pub const SCHEMA_VERSION: i64 = 1;
 
 fn schema_fields() -> Vec<&'static str> {
@@ -32,11 +34,13 @@ fn schema_fields() -> Vec<&'static str> {
         .collect()
 }
 
+/// The runtime configuration path for a runtime context.
 #[must_use]
 pub fn path(ctx: &RuntimeContext) -> PathBuf {
     PathBuf::from(ctx.payload_dir()).join(FILENAME)
 }
 
+/// The canonical runtime configuration bytes for an installation.
 pub fn content(ctx: &InstallationContext) -> errors::Result<Vec<u8>> {
     let mut payload = Map::new();
     payload.insert("schema_version".to_string(), json!(SCHEMA_VERSION));
@@ -100,6 +104,7 @@ pub fn content(ctx: &InstallationContext) -> errors::Result<Vec<u8>> {
     digest::canonical_json(Value::Object(payload))
 }
 
+/// Write the runtime configuration for a runtime context with mode 0600 and return its path.
 pub fn write(ctx: &RuntimeContext) -> errors::Result<PathBuf> {
     let target = path(ctx);
     owned_files::write_bytes(
@@ -214,6 +219,7 @@ fn read(target: &Path) -> errors::Result<Value> {
     Ok(value)
 }
 
+/// The runtime configuration at `target` projected as environment variables.
 pub fn environment(target: &Path) -> errors::Result<Value> {
     let value = read(target)?;
     Ok(Value::Object(project(&value)?))
@@ -265,6 +271,7 @@ fn path_from_value(executable: &Value) -> errors::Result<PathBuf> {
     }
 }
 
+/// Validate an executable path under the installed payload layout and return the resolved path.
 pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     let path = path_from_value(executable)?;
     let resolved = match std::fs::canonicalize(encoded::fs_path(&path)) {
@@ -291,6 +298,7 @@ pub fn from_executable(executable: &Value) -> errors::Result<PathBuf> {
     Ok(root.join(FILENAME))
 }
 
+/// The lexical realpath text of `path`.
 #[must_use]
 pub fn normalized_path(path: &Path) -> String {
     encoded::realpath(path).to_string_lossy().into_owned()

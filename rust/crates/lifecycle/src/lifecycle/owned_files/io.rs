@@ -41,6 +41,7 @@ pub(super) fn relative_to_text(root: &Path, value: &str) -> String {
     encoded::path_string(path)
 }
 
+/// Resolve a canonical relative path to a regular file under a real directory root without symlinked parents.
 pub fn regular_file(root: &Path, relative: &str, label: &str) -> errors::Result<PathBuf> {
     let relative = canonical_relative(&Value::String(relative.to_string()), label)?;
     if is_symlink(root) || !is_dir(root) {
@@ -118,6 +119,7 @@ fn relative_text(target: &Path, root: &Path) -> Option<String> {
     relative_under(target, root).map(|value| encoded::path_string(&value))
 }
 
+/// Read a regular file under `root` and verify its identity did not change.
 pub fn read_bytes(target: &Path, root: &Path, label: &str) -> errors::Result<Vec<u8>> {
     let Some(relative) = relative_text(target, root) else {
         return Err(errors::labelled(
@@ -248,6 +250,7 @@ fn os_detail(error: &std::io::Error) -> String {
     }
 }
 
+/// Write an owned file atomically with `mode` permissions after clearing stale temporaries; `root` bounds the temporary layout.
 pub fn write_bytes(
     target: &Path,
     content: &[u8],
@@ -367,6 +370,7 @@ fn pid_exists(pid: i64) -> bool {
     true
 }
 
+/// The target file name of a temporary file whose owning process no longer exists, if `entry` is one.
 #[must_use]
 pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     let name = entry.file_name()?.to_string_lossy();
@@ -381,6 +385,7 @@ pub fn stale_temporary_target(entry: &Path) -> Option<String> {
     Some(target.to_string())
 }
 
+/// Remove temporary files left for `relative` by dead processes.
 pub fn remove_stale_temporaries(root: &Path, relative: &str) -> errors::Result<()> {
     let relative = canonical_relative(&Value::String(relative.to_string()), "owned file")?;
     let parts: Vec<&str> = relative.split('/').collect();
@@ -415,6 +420,7 @@ pub fn remove_stale_temporaries(root: &Path, relative: &str) -> errors::Result<(
     Ok(())
 }
 
+/// Read a JSON object file or fail with an install error.
 pub fn read_json_object(target: &Path, label: &str) -> errors::Result<Value> {
     let content = match std::fs::read_to_string(encoded::fs_path(target)) {
         Ok(value) => value,
@@ -444,6 +450,7 @@ pub fn read_json_object(target: &Path, label: &str) -> errors::Result<Value> {
     Ok(value)
 }
 
+/// Read canonical JSON under the target parent, optionally checking its digest.
 pub fn read_canonical_json(
     target: &Path,
     label: &str,

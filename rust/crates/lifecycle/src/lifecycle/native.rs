@@ -8,14 +8,18 @@ pub mod linux;
 pub mod macos;
 pub mod process;
 
+/// A native supervision adapter failure.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ServiceError {
+    /// The adapter or a required tool is unavailable.
     Unavailable(String),
+    /// A supervision operation failed.
     Failed(String),
 }
 
 impl ServiceError {
+    /// The failure message text.
     #[must_use]
     pub fn message(&self) -> &str {
         match self {
@@ -26,25 +30,30 @@ impl ServiceError {
 
 /// Native supervision operations required by payload deployment.
 pub trait ServiceAdapter {
+    /// Install and start the user service for the runtime.
     fn install(&self, ctx: &RuntimeContext) -> Result<(), ServiceError>;
 
+    /// Remove the user service and stop the listed executables.
     fn uninstall(
         &self,
         ctx: &InstallationContext,
         executables: &[String],
     ) -> Result<(), ServiceError>;
 
+    /// Stop runtime processes for the generation within `timeout`; returns the number signalled.
     fn terminate_runtime(
         &self,
         ctx: &RuntimeContext,
         timeout: Duration,
     ) -> Result<usize, ServiceError>;
 
+    /// The executable path configured in the installed service, if readable.
     fn configured_executable(
         &self,
         ctx: &InstallationContext,
     ) -> Result<Option<String>, ServiceError>;
 
+    /// The native service status text.
     fn status(&self, ctx: &InstallationContext) -> Result<String, ServiceError>;
 }
 

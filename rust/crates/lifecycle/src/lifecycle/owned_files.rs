@@ -16,12 +16,14 @@ pub use self::io::{
     stale_temporary_target, write_bytes,
 };
 
+/// Installed payload metadata files owned outside the serving file map.
 pub const OWNED_PAYLOAD_METADATA: [&str; 3] = [
     inventory::MANIFEST_FILENAME,
     inventory::RELEASE_RECEIPT_FILENAME,
     inventory::RUNTIME_CONFIG_FILENAME,
 ];
 
+/// Validate a canonical relative path: no absolute prefix, empty, `.` or `..` segments, backslash, NUL or trailing slash.
 pub fn canonical_relative(value: &Value, label: &str) -> errors::Result<String> {
     let Value::String(text) = value else {
         return Err(encoded::install_error(format!(
@@ -62,6 +64,7 @@ fn repr_text(text: &str) -> String {
     }
 }
 
+/// The manifest `files` keys as a sorted `$set` of canonical relative paths.
 pub fn declared_files(manifest: &Value) -> errors::Result<Value> {
     let files = encoded::dict_get(manifest, "files")?.unwrap_or(Value::Null);
     let Some(map) = encoded::dict_view(&files) else {
@@ -85,6 +88,7 @@ pub fn declared_files(manifest: &Value) -> errors::Result<Value> {
     Ok(json!({"$set": paths}))
 }
 
+/// The installed manifest's files plus owned metadata as a sorted `$set`.
 pub fn current_inventory(root: &Path) -> errors::Result<Value> {
     let manifest = read_json_object(
         &root.join(inventory::MANIFEST_FILENAME),
@@ -111,6 +115,7 @@ pub fn current_inventory(root: &Path) -> errors::Result<Value> {
     Ok(json!({"$set": names}))
 }
 
+/// Join `root` with slash-separated `relative`.
 #[must_use]
 pub fn path(root: &Path, relative: &str) -> PathBuf {
     let mut result = root.to_path_buf();
@@ -122,6 +127,7 @@ pub fn path(root: &Path, relative: &str) -> PathBuf {
     result
 }
 
+/// Remove parent directories of `owned` files that are empty, from deepest up.
 pub fn remove_empty_owned_directories(install: &Path, owned: &[String]) -> errors::Result<()> {
     let mut directories: Vec<String> = Vec::new();
     for relative in owned {

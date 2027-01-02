@@ -48,26 +48,31 @@ pub struct PayloadTransaction {
 }
 
 impl PayloadTransaction {
+    /// The transaction identifier.
     #[must_use]
     pub fn transaction_id(&self) -> &str {
         &self.transaction_id
     }
 
+    /// The target release version.
     #[must_use]
     pub fn release(&self) -> &str {
         &self.version
     }
 
+    /// Digest of the release asset receipt.
     #[must_use]
     pub fn receipt_sha256(&self) -> &str {
         &self.receipt_sha256
     }
 
+    /// Whether this is a fresh install.
     #[must_use]
     pub fn fresh(&self) -> bool {
         self.fresh
     }
 
+    /// The runtime context for this transaction's candidate generation.
     pub fn context(&self) -> errors::Result<RuntimeContext> {
         generation::context(&self.ctx, &self.transaction_id)
     }

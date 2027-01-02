@@ -9,36 +9,62 @@ use openai_responses_proxy_rust_runtime::{config, identity};
 
 use super::encoded;
 
+/// The service identifier from the product identity.
 pub const SERVICE_ID: &str = identity::SERVICE_ID;
+/// The default listener port.
 pub const DEFAULT_PORT: i64 = config::DEFAULT_PORT;
 
+/// One installation's paths and validated limits.
 #[derive(Clone, Debug)]
 pub struct InstallationContext {
+    /// The install root directory.
     pub install_dir: String,
+    /// The user command link path.
     pub command: String,
+    /// The log directory.
     pub log_dir: String,
+    /// The user's home directory.
     pub user_home: String,
+    /// The validated listener port.
     pub port: i64,
+    /// Proxy log rotation threshold in bytes.
     pub proxy_log_max_bytes: i64,
+    /// Retained proxy log backup count.
     pub proxy_log_backup_count: i64,
+    /// Watchdog log rotation threshold in bytes.
     pub watchdog_log_max_bytes: i64,
+    /// Retained watchdog log backup count.
     pub watchdog_log_backup_count: i64,
+    /// Upstream request timeout in seconds.
     pub upstream_timeout: f64,
+    /// Upstream read timeout in seconds.
     pub upstream_read_timeout: f64,
+    /// Maximum accepted client request body in bytes.
     pub request_body_max_bytes: i64,
+    /// Request body read timeout in seconds.
     pub request_body_timeout: f64,
+    /// Maximum buffered SSE event data in bytes.
     pub sse_buffer_max_bytes: i64,
+    /// Upstream catalog timeout and error-reply write timeout in seconds.
     pub catalog_timeout: f64,
+    /// Maximum accepted upstream catalog size in bytes.
     pub catalog_max_bytes: i64,
+    /// Watchdog check interval in seconds.
     pub watchdog_interval: f64,
+    /// Maximum watchdog backoff in seconds.
     pub watchdog_max_backoff: f64,
+    /// Byte budget for compacting a failed response.
     pub response_failed_compaction_budget: i64,
+    /// Number of failed-response compaction stages.
     pub response_failed_max_stages: i64,
 }
 
+/// An installation context bound to one executable path.
 #[derive(Clone, Debug)]
 pub struct RuntimeContext {
+    /// The installation context.
     pub context: InstallationContext,
+    /// The executable path within the payload.
     pub executable: String,
 }
 
@@ -54,6 +80,7 @@ fn process_environment() -> HashMap<String, String> {
     std::env::vars().collect()
 }
 
+/// The service id for an install directory; the canonical data dir uses the bare id and other dirs a hashed suffix.
 #[must_use]
 pub fn service_id(install_dir: &str) -> String {
     let installed = encoded::abspath(std::path::Path::new(install_dir))
@@ -75,11 +102,13 @@ pub fn service_id(install_dir: &str) -> String {
 }
 
 impl InstallationContext {
+    /// The service id for this installation's install directory.
     #[must_use]
     pub fn service_id(&self) -> String {
         service_id(&self.install_dir)
     }
 
+    /// Bind this installation context to an executable path.
     #[must_use]
     pub fn for_executable(&self, executable: String) -> RuntimeContext {
         RuntimeContext {
@@ -90,6 +119,7 @@ impl InstallationContext {
 }
 
 impl RuntimeContext {
+    /// The payload directory of the bound executable (two levels above it).
     #[must_use]
     pub fn payload_dir(&self) -> String {
         let path = std::path::Path::new(&self.executable);
@@ -107,6 +137,7 @@ impl RuntimeContext {
     }
 }
 
+/// Validate a port number in `1..=MAX_TCP_PORT`.
 pub fn validate_port(port: i64) -> errors::Result<i64> {
     if !(1..=config::MAX_TCP_PORT).contains(&port) {
         return Err(encoded::install_error(
@@ -116,6 +147,7 @@ pub fn validate_port(port: i64) -> errors::Result<i64> {
     Ok(port)
 }
 
+/// Validate a retention value within `minimum..=maximum`.
 pub fn validate_log_retention(
     value: i64,
     name: &str,
@@ -131,6 +163,7 @@ pub fn validate_log_retention(
 }
 
 impl InstallationContext {
+    /// Build an installation context from the process environment, validating the port and log retention arguments and applying the selected runtime configuration.
     pub fn create(
         port: i64,
         proxy_log_max_bytes: i64,

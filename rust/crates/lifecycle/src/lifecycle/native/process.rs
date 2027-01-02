@@ -6,10 +6,14 @@ use std::time::{Duration, Instant};
 
 use super::super::system_tools;
 
+/// One process row from `ps`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProcessRow {
+    /// Process id.
     pub pid: i64,
+    /// Owner user id text.
     pub uid: String,
+    /// Command text.
     pub command: String,
 }
 
@@ -23,6 +27,7 @@ fn kill_tool() -> errors::Result<std::path::PathBuf> {
         .ok_or_else(|| errors::plain("native process signal tool is unavailable: kill"))
 }
 
+/// The numeric user id of the current process.
 pub fn current_uid() -> errors::Result<String> {
     let id = system_tools::posix_tool("id")
         .ok_or_else(|| errors::plain("native user identity tool is unavailable: id"))?;
@@ -35,6 +40,7 @@ pub fn current_uid() -> errors::Result<String> {
     Ok(text)
 }
 
+/// All processes visible to `ps`, parsed into rows.
 pub fn processes() -> errors::Result<Vec<ProcessRow>> {
     let ps = ps_tool()?;
     let output = system_tools::run_text(
