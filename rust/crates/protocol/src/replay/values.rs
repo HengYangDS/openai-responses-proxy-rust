@@ -42,7 +42,7 @@ fn is_marker(key: &str) -> bool {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum DictRef<'a> {
-    /// A plain JSON object map.
+    /// A plain or `$object`-escaped JSON object map.
     Map(&'a Map<String, Value>),
     /// A `$dict` list of `[key, value]` pairs.
     Pairs(&'a [Value]),

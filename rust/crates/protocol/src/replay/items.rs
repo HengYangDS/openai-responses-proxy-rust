@@ -10,13 +10,13 @@ use super::values::{DictRef, as_dict, is_nonempty_str, str_equals, string_points
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum Strategy {
-    /// Keep a user or assistant message.
+    /// Project a user or assistant message.
     Message,
     /// Project an agent message.
     AgentMessage,
     /// Keep a tool call that may pair with an output.
     Call,
-    /// Keep a tool output that may pair with a call.
+    /// Project a tool output that may pair with a call.
     Output,
     /// Keep a detached delivery item.
     DetachedDelivery,
@@ -347,7 +347,7 @@ pub struct ToolRelationships {
     delivery_ids: HashSet<Vec<u32>>,
     flags: HashSet<&'static str>,
     call_positions: HashMap<Vec<u32>, i64>,
-    /// Call/output position pairs.
+    /// Pairs of `(output position, call position)`.
     pub edges: Vec<(i64, i64)>,
     /// Positions that must be retained for the current turn.
     pub required: HashSet<i64>,

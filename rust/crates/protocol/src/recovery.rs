@@ -47,7 +47,7 @@ pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> bool 
     execution::is_exact_validation_error(status_code, &error_body)
 }
 
-/// Render a bounded, content-free diagnostic of what the replay projection would do with a request.
+/// Report the projection rejection reason and content-free input shape of a request as an encoded diagnostic.
 #[must_use]
 pub fn diagnose(raw: Vec<u8>) -> Value {
     input::diagnose(&raw).to_value()

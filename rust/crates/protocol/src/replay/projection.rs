@@ -31,7 +31,7 @@ pub struct ProjectionMetrics {
     pub omission_markers: i64,
     /// Number of local image items removed.
     pub local_image_items: i64,
-    /// Number of empty tool outputs removed.
+    /// Number of empty tool outputs replaced with an omission marker.
     pub empty_tool_outputs: i64,
     /// Number of input items changed by projection.
     pub changed_items: i64,
@@ -46,7 +46,7 @@ pub struct ProjectionMetrics {
 pub struct ProjectionResult {
     /// The projected request body, when the projection produced one.
     pub body: Option<Vec<u8>>,
-    /// The projection status: `clean`, `projected`, `rejected` or `unsupported`.
+    /// The projection status: `clean`, `projected` or `rejected`.
     pub status: &'static str,
     /// The aggregate projection counters.
     pub metrics: ProjectionMetrics,

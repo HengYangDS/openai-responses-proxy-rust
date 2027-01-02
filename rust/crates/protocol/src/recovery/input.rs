@@ -38,17 +38,17 @@ const DIAGNOSTIC_FLAGS: [&str; 8] = [
 pub struct InputDiagnostic {
     /// Bucket label of the input item count.
     pub input_items_bucket: String,
-    /// Distinct item types with their counts.
+    /// Distinct item types with their size bucket.
     pub item_types: Vec<(String, String)>,
-    /// Distinct content part types with their counts.
+    /// Distinct content part types with their size bucket.
     pub content_types: Vec<(String, String)>,
-    /// Whether every tool call has a matching output.
+    /// Whether at least one tool call has a matching output.
     pub matched_pairs: bool,
     /// Whether any tool call lacks an output.
     pub unmatched_calls: bool,
     /// Whether any tool output lacks a call.
     pub unmatched_outputs: bool,
-    /// Whether any output appears before its call.
+    /// Whether any output appears before its call or names a call that never appears.
     pub outputs_before_calls: bool,
     /// Whether any call id appears more than once.
     pub duplicate_calls: bool,
@@ -101,7 +101,6 @@ impl InputDiagnostic {
         }
     }
 
-    /// The encoded form of the `InputDiagnostic` instance.
     /// Render the diagnostic as an encoded `InputDiagnostic` object.
     #[must_use]
     pub fn to_value(&self) -> Value {

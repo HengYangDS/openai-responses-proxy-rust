@@ -18,7 +18,7 @@ pub fn reject(reason: String) -> errors::Result<Value> {
     content::reject_exported(reason)
 }
 
-/// Whether a content value is a non-empty list of text blocks whose text is all whitespace.
+/// Whether a content value is a non-empty list of text blocks whose text is empty.
 pub fn is_empty_text_content(value: Value) -> errors::Result<bool> {
     Ok(content::is_empty_text_content(&value))
 }
