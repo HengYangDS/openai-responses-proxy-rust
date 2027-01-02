@@ -220,13 +220,40 @@ fn string_payload_bytes(points: &[u32]) -> usize {
     }
 }
 
+/// Wrapper bytes `encode_value` adds for numbers outside the inline form.
+fn number_wrapper_bytes(value: &JVal) -> usize {
+    let text = match value {
+        JVal::Int(token) if token.parse::<i64>().is_err() => {
+            return NODE_BYTES
+                .saturating_add("$int".len())
+                .saturating_add(NODE_BYTES)
+                .saturating_add(token.len());
+        }
+        JVal::Float(x) if x.is_nan() => "NaN",
+        JVal::Float(x) if x.is_infinite() => {
+            if *x > 0.0 {
+                "Infinity"
+            } else {
+                "-Infinity"
+            }
+        }
+        JVal::Float(x) if *x == 0.0 && x.is_sign_negative() => "-0",
+        _ => return 0,
+    };
+    NODE_BYTES
+        .saturating_add("$num".len())
+        .saturating_add(NODE_BYTES)
+        .saturating_add(text.len())
+}
+
 /// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree,
 /// including the encoded surrogate-string wrappers and the capacity slack of the
 /// parse-time vectors.
 #[must_use]
 pub fn estimated_value_bytes(value: &JVal) -> usize {
     match value {
-        JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,
+        JVal::Null | JVal::Bool(_) => NODE_BYTES,
+        JVal::Int(_) | JVal::Float(_) => NODE_BYTES.saturating_add(number_wrapper_bytes(value)),
         JVal::Str(points) => NODE_BYTES.saturating_add(string_payload_bytes(points)),
         JVal::Array(items) => items
             .iter()
@@ -296,7 +323,7 @@ impl Parser<'_> {
         ) {
             self.charge(NODE_BYTES)?;
         }
-        match first {
+        let value = match first {
             '{' => self.object(depth),
             '[' => self.array(depth),
             '"' => {
@@ -317,7 +344,9 @@ impl Parser<'_> {
             }
             '-' | '0'..='9' => self.number(),
             _ => None,
-        }
+        }?;
+        self.charge(number_wrapper_bytes(&value))?;
+        Some(value)
     }
 
     fn number(&mut self) -> Option<JVal> {

@@ -99,6 +99,23 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
         + NODE_BYTES
         + NODE_BYTES * 8;
     assert_eq!(estimated_value_bytes(&units), units_estimate);
+    let big = parse_json(&decode_json_bytes(b"123456789012345678901234567890").unwrap()).unwrap();
+    let big_estimate = NODE_BYTES + NODE_BYTES + "$int".len() + NODE_BYTES + 30;
+    assert_eq!(estimated_value_bytes(&big), big_estimate);
+    let nan = parse_json(&decode_json_bytes(b"NaN").unwrap()).unwrap();
+    let nan_estimate = NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 3;
+    assert_eq!(estimated_value_bytes(&nan), nan_estimate);
+    let infinity = parse_json(&decode_json_bytes(b"-Infinity").unwrap()).unwrap();
+    let infinity_estimate = NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 9;
+    assert_eq!(estimated_value_bytes(&infinity), infinity_estimate);
+    let negative_zero = parse_json(&decode_json_bytes(b"-0.0").unwrap()).unwrap();
+    let negative_zero_estimate = NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 2;
+    assert_eq!(
+        estimated_value_bytes(&negative_zero),
+        negative_zero_estimate
+    );
+    let inline = parse_json(&decode_json_bytes(b"-0").unwrap()).unwrap();
+    assert_eq!(estimated_value_bytes(&inline), NODE_BYTES);
     for (raw, estimate) in [
         (br#""\ud800""#.as_slice(), lone_estimate),
         (b"[1,2,3,4,5]".as_slice(), wide_estimate),
@@ -109,6 +126,10 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
             object_estimate,
         ),
         ("\"\\ud800😀😀\"".as_bytes(), units_estimate),
+        (b"123456789012345678901234567890".as_slice(), big_estimate),
+        (b"NaN".as_slice(), nan_estimate),
+        (b"-Infinity".as_slice(), infinity_estimate),
+        (b"-0.0".as_slice(), negative_zero_estimate),
     ] {
         let chars = decode_json_bytes(raw).unwrap();
         assert!(parse_json_bounded(&chars, estimate).is_ok());
