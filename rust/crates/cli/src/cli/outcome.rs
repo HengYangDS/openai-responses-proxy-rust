@@ -9,24 +9,36 @@ use openai_responses_proxy_rust_runtime::{errors, identity, json_value};
 
 use super::json;
 
+/// The structured result of a successful public command.
 #[derive(Clone, Debug)]
 pub struct Success {
+    /// The command that produced this result.
     pub command: String,
+    /// The machine-readable result state.
     pub state: String,
+    /// The command-specific evidence fields.
     pub evidence: Map<String, Value>,
+    /// The process exit code.
     pub exit_code: i32,
+    /// The next command to run, when the state calls for one.
     pub next_command: Option<String>,
 }
 
+/// The structured result of a failed public command.
 #[derive(Clone, Debug)]
 pub struct Failure {
+    /// The machine-readable failure code.
     pub code: String,
+    /// The human-readable failure message.
     pub problem: String,
+    /// The command the operator should run next.
     pub next_command: String,
+    /// The process exit code.
     pub exit_code: i32,
 }
 
 impl Failure {
+    /// Build a failure result with exit code 2.
     pub fn new(code: &str, problem: impl Into<String>, next_command: impl Into<String>) -> Self {
         Self {
             code: code.to_string(),
@@ -37,6 +49,7 @@ impl Failure {
     }
 }
 
+/// Render a command line from the executable name and arguments.
 #[must_use]
 pub fn command_line(arguments: &[&str]) -> String {
     let mut parts = vec![identity::COMMAND_NAME];
@@ -44,6 +57,7 @@ pub fn command_line(arguments: &[&str]) -> String {
     parts.join(" ")
 }
 
+/// Select the next command for a command name and its evidence object.
 pub fn next_action(command: &str, evidence: &Value) -> errors::Result<Option<String>> {
     let state = encoded::dict_get(evidence, "state")?.unwrap_or(Value::Null);
     let state_text = if json::truthy(&state) {
@@ -397,6 +411,7 @@ fn validate_uninstall(evidence: &Map<String, Value>) -> errors::Result<String> {
     Err("uninstall result is invalid".into())
 }
 
+/// Validate a raw command result into a [`Success`].
 pub fn admit(command: &str, raw: Option<&Value>) -> errors::Result<Success> {
     let Some(raw) = raw else {
         return Err(errors::labelled(

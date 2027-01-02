@@ -91,11 +91,13 @@ fn render(template: &str) -> String {
     template.replace("__COMMAND__", identity::COMMAND_NAME)
 }
 
+/// Render the top-level help page.
 #[must_use]
 pub fn root() -> String {
     render(ROOT)
 }
 
+/// Render the help page for a command name, or `None` when the name is unknown.
 #[must_use]
 pub fn command(name: &str) -> Option<String> {
     let template = match name {

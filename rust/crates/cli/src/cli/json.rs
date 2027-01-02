@@ -4,6 +4,7 @@ use serde_json::{Map, Value};
 
 use openai_responses_proxy_rust_lifecycle::lifecycle::encoded;
 
+/// The product truthiness of an encoded value.
 #[must_use]
 pub fn truthy(value: &Value) -> bool {
     match value {
@@ -19,26 +20,31 @@ pub fn truthy(value: &Value) -> bool {
     }
 }
 
+/// The text form of an encoded value used in command output.
 #[must_use]
 pub fn text(value: &Value) -> String {
     encoded::value_text(value)
 }
 
+/// The dictionary view of an encoded value, if it is one.
 #[must_use]
 pub fn object(value: &Value) -> Option<&Map<String, Value>> {
     encoded::dict_view(value)
 }
 
+/// Look up `key`, returning JSON null when it is absent.
 #[must_use]
 pub fn get(map: &Map<String, Value>, key: &str) -> Value {
     map.get(key).cloned().unwrap_or(Value::Null)
 }
 
+/// Look up `key`, returning `default` when it is absent.
 #[must_use]
 pub fn get_default(map: &Map<String, Value>, key: &str, default: Value) -> Value {
     map.get(key).cloned().unwrap_or(default)
 }
 
+/// Whether a JSON value is an integer number.
 #[must_use]
 pub fn is_int(value: &Value) -> bool {
     matches!(value, Value::Number(number) if !number.is_f64())

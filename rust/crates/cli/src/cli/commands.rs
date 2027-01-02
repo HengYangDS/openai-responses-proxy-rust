@@ -19,10 +19,14 @@ mod install;
 mod lifecycle;
 mod status;
 
+/// A failure reported by a public command dispatch.
 #[derive(Clone, Debug)]
 pub struct CommandError {
+    /// The machine-readable failure code.
     pub code: String,
+    /// The human-readable failure message.
     pub message: String,
+    /// The command the operator should run next.
     pub next_command: String,
 }
 
@@ -174,6 +178,7 @@ fn command_path_for(
     }
 }
 
+/// Run one public command with the parsed options.
 pub fn dispatch(command: &str, options: &Options) -> Result<Value, CommandError> {
     let mut ctx = context_for(options.port)?;
     if command != "install" || !options.port_explicit {

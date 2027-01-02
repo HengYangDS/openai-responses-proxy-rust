@@ -12,6 +12,7 @@ use super::json;
 use super::outcome::{self, Failure, command_line};
 use super::presentation;
 
+/// The public CLI command names in help order.
 pub const PUBLIC_COMMANDS: [&str; 7] = [
     "install",
     "status",
@@ -21,17 +22,27 @@ pub const PUBLIC_COMMANDS: [&str; 7] = [
     "rollback",
     "uninstall",
 ];
+/// The longest accepted wait deadline in seconds.
 pub const MAXIMUM_DEADLINE_SECONDS: f64 = 3600.0;
 
+/// Command-line options shared by every public command.
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// Whether output is emitted as JSON.
     pub json: bool,
+    /// The loopback listener port.
     pub port: i64,
+    /// Whether the port was passed explicitly on the command line.
     pub port_explicit: bool,
+    /// The wait deadline in seconds.
     pub timeout_seconds: f64,
+    /// Whether uninstall also removes owned data.
     pub purge: bool,
+    /// The release asset archive path passed to install.
     pub asset: Option<String>,
+    /// The release signing trust anchor path passed to install.
     pub trust_anchor: Option<String>,
+    /// The target release version passed to rollback.
     pub to_release: Option<String>,
 }
 
@@ -324,6 +335,7 @@ fn run_internal(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     }
 }
 
+/// Run the CLI with arguments and return the exit code, standard output and standard error.
 #[must_use]
 pub fn run(arguments: &[String]) -> (i32, Option<String>, Option<String>) {
     let as_json = arguments.iter().any(|argument| argument == "--json");

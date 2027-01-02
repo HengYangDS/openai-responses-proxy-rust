@@ -76,6 +76,7 @@ fn truthy_or(value: &Value, fallback: &str) -> String {
     }
 }
 
+/// Render a command result for the terminal.
 pub fn render(command: &str, result: Option<&Value>) -> errors::Result<String> {
     let Some(result) = result else {
         return Ok(String::new());
@@ -359,6 +360,7 @@ pub fn render(command: &str, result: Option<&Value>) -> errors::Result<String> {
     Ok(String::new())
 }
 
+/// Render an action-required failure page.
 #[must_use]
 pub fn error(message: &str, next_command: &str) -> String {
     page(
