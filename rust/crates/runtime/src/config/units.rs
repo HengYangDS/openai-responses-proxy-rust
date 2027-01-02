@@ -10,6 +10,7 @@ use crate::errors;
 pub struct Port(i64);
 
 impl Port {
+    /// Validate a port number in `1..=MAX_TCP_PORT`.
     pub fn new(value: i64) -> errors::Result<Self> {
         if (1..=MAX_TCP_PORT).contains(&value) {
             Ok(Self(value))
@@ -20,6 +21,7 @@ impl Port {
         }
     }
 
+    /// The numeric port.
     #[must_use]
     pub fn get(self) -> i64 {
         self.0
@@ -37,6 +39,7 @@ impl fmt::Display for Port {
 pub struct Seconds(f64);
 
 impl Seconds {
+    /// Validate a finite non-negative number of seconds.
     pub fn new(value: f64) -> errors::Result<Self> {
         if value.is_finite() && value >= 0.0 {
             Ok(Self(value))
@@ -47,6 +50,7 @@ impl Seconds {
         }
     }
 
+    /// The numeric seconds.
     #[must_use]
     pub fn get(self) -> f64 {
         self.0

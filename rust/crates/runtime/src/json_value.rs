@@ -16,6 +16,7 @@ pub fn instance_name_of(map: &Map<String, Value>) -> Option<String> {
     }
 }
 
+/// The `$object` instance name of an encoded object, if it has one.
 #[must_use]
 pub fn instance_name(value: &Value) -> Option<String> {
     match value {
@@ -118,6 +119,7 @@ fn is_tagged_dict(value: &Value) -> bool {
     }
 }
 
+/// Whether a value is an encoded JSON object: a tagged dict whose values are finite JSON values.
 pub fn is_json_object(value: Value) -> errors::Result<Value> {
     Ok(Value::Bool(is_tagged_dict(&value) && is_json_value(&value)))
 }
@@ -219,6 +221,7 @@ fn frozen_repr(value: &Value) -> String {
     }
 }
 
+/// Freeze a finite tagged JSON object into its `mappingproxy` `$repr` form.
 pub fn freeze_object(value: Value) -> errors::Result<Value> {
     if !(is_tagged_dict(&value) && is_json_value(&value)) {
         return Err(errors::labelled(
@@ -252,6 +255,7 @@ fn thaw(value: &Value) -> Value {
     }
 }
 
+/// Convert `$tuple` markers and `$object` wrappers in an encoded value back to plain values.
 pub fn thaw_value(value: Value) -> errors::Result<Value> {
     Ok(thaw(&value))
 }

@@ -227,6 +227,7 @@ fn replace_google_pattern(chars: &[char]) -> String {
     out
 }
 
+/// Rotate `path` when adding `incoming_bytes` would exceed `max_bytes`, keeping up to `backup_count` numbered backups; returns the bytes discarded.
 pub fn rotate(
     path: &Path,
     incoming_bytes: i64,

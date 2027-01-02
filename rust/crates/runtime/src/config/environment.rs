@@ -2,17 +2,25 @@
 
 use super::name;
 
+/// Where one configuration field takes its value from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EnvironmentValue {
+    /// Derived from the install directory.
     InstallDir,
+    /// Derived from the log directory.
     LogDir,
+    /// Read from the port setting.
     Port,
+    /// Derived as the proxy log file under the log directory.
     ProxyLog,
+    /// Derived as the watchdog log file under the log directory.
     WatchdogLog,
+    /// Read from the field's own environment variable.
     Setting,
 }
 
+/// Every configuration field as `(field name, environment suffix, value source)`.
 pub const ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20] = [
     ("install_dir", "HOME", EnvironmentValue::InstallDir),
     ("log_dir", "STATE_HOME", EnvironmentValue::LogDir),
@@ -100,6 +108,9 @@ pub const ENVIRONMENT_KEYS: [(&str, &str, EnvironmentValue); 20] = [
     ),
 ];
 
+/// The full environment variable name for a configuration field.
+///
+/// Panics when `field` is not in `ENVIRONMENT_KEYS`.
 #[must_use]
 pub fn environment_key(field: &str) -> String {
     let suffix = ENVIRONMENT_KEYS
@@ -110,6 +121,7 @@ pub fn environment_key(field: &str) -> String {
     name(suffix)
 }
 
+/// The environment variable names for every configuration field.
 #[must_use]
 pub fn runtime_environment() -> Vec<String> {
     ENVIRONMENT_KEYS

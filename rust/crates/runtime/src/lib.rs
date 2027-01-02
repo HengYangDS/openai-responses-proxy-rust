@@ -1,5 +1,7 @@
 //! Shared runtime primitives and product identity.
 
+#![deny(missing_docs)]
+
 pub mod bounded_log;
 pub mod config;
 pub mod errors;

@@ -3,10 +3,12 @@
 use super::errors;
 use super::identity::{ENVIRONMENT_PREFIX, RELEASE_PLATFORMS};
 
+/// The full environment variable name for a suffix.
 pub fn environment_name(suffix: String) -> errors::Result<String> {
     Ok(format!("{ENVIRONMENT_PREFIX}_{suffix}"))
 }
 
+/// The release platform id for a `uname` system and machine pair.
 pub fn native_release_platform(system: String, machine: String) -> errors::Result<String> {
     let platform_id = match (system.as_str(), machine.as_str()) {
         ("Darwin", "arm64") => "macos-arm64",

@@ -103,31 +103,57 @@ impl fmt::Display for ErrorClass {
     }
 }
 
+/// A value failed validation.
 pub const INVALID_VALUE: ErrorClass = ErrorClass::InvalidValue;
+/// A value has an unsupported type.
 pub const INVALID_TYPE: ErrorClass = ErrorClass::InvalidType;
+/// An encoded object lacks a required attribute.
 pub const MISSING_ATTRIBUTE: ErrorClass = ErrorClass::MissingAttribute;
+/// An index is outside the available range.
 pub const INDEX_OUT_OF_RANGE: ErrorClass = ErrorClass::IndexOutOfRange;
+/// A dictionary lookup lacks the key.
 pub const MISSING_KEY: ErrorClass = ErrorClass::MissingKey;
+/// A number is outside its accepted range.
 pub const OUT_OF_RANGE: ErrorClass = ErrorClass::OutOfRange;
+/// A filesystem or stream operation failed.
 pub const IO: ErrorClass = ErrorClass::Io;
+/// The downstream client closed the connection.
 pub const CLIENT_CLOSED: ErrorClass = ErrorClass::ClientClosed;
+/// The process is in an unexpected runtime state.
 pub const RUNTIME_STATE: ErrorClass = ErrorClass::RuntimeState;
+/// An operation exceeded its deadline.
 pub const TIMED_OUT: ErrorClass = ErrorClass::TimedOut;
+/// A value could not be encoded.
 pub const ENCODING: ErrorClass = ErrorClass::Encoding;
+/// A JSON document could not be parsed.
 pub const INVALID_JSON: ErrorClass = ErrorClass::InvalidJson;
+/// An upstream transport operation failed.
 pub const UPSTREAM_TRANSPORT: ErrorClass = ErrorClass::UpstreamTransport;
+/// The upstream returned an HTTP error.
 pub const UPSTREAM_HTTP: ErrorClass = ErrorClass::UpstreamHttp;
+/// An upstream response ended before its declared length.
 pub const INCOMPLETE_RESPONSE: ErrorClass = ErrorClass::IncompleteResponse;
+/// Pending stream data exceeded its byte budget.
 pub const STREAM_BUFFER_LIMIT: ErrorClass = ErrorClass::StreamBufferLimit;
+/// Installation or upgrade failed.
 pub const INSTALL: ErrorClass = ErrorClass::Install;
+/// An installed payload digest did not match.
 pub const PAYLOAD_DIGEST: ErrorClass = ErrorClass::PayloadDigest;
+/// A response body failed validation.
 pub const RESPONSE_VALIDATION: ErrorClass = ErrorClass::ResponseValidation;
+/// A request could not be projected safely.
 pub const PROJECTION_REJECTED: ErrorClass = ErrorClass::ProjectionRejected;
+/// An upstream exchange exceeded its deadline.
 pub const EXCHANGE_DEADLINE: ErrorClass = ErrorClass::ExchangeDeadline;
+/// A downstream write exceeded its deadline.
 pub const DOWNSTREAM_DEADLINE: ErrorClass = ErrorClass::DownstreamDeadline;
+/// An upstream attempt may have been applied.
 pub const UPSTREAM_OUTCOME_UNKNOWN: ErrorClass = ErrorClass::UpstreamOutcomeUnknown;
+/// A response exceeded its byte limit.
 pub const RESPONSE_SIZE: ErrorClass = ErrorClass::ResponseSize;
+/// A read timeout could not be configured.
 pub const READ_TIMEOUT_UNAVAILABLE: ErrorClass = ErrorClass::ReadTimeoutUnavailable;
+/// Runtime configuration is invalid.
 pub const CONFIGURATION: ErrorClass = ErrorClass::Configuration;
 
 /// A product result carrying a [`ProductError`].
