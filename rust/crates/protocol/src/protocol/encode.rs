@@ -43,7 +43,7 @@ fn marker_shaped(o: &Map<String, Value>) -> bool {
     marker_shaped_names(&names)
 }
 
-/// True when object keys read like a marker (`$name`) or the `$object`/`$repr` pair.
+/// True when object keys read like a marker (`$name`), `$object` with `attrs`, or `$repr` with `text`.
 pub(crate) fn marker_shaped_names(names: &[&str]) -> bool {
     match names {
         [name] => MARKERS.contains(name),

@@ -234,6 +234,9 @@ fn object_wrapper_bytes(entries: &[(Vec<u32>, JVal)]) -> usize {
             .saturating_add(count.saturating_mul(NODE_BYTES))
             .saturating_add(count.saturating_mul(NODE_BYTES.saturating_mul(3)));
     }
+    if entries.len() > 2 {
+        return 0;
+    }
     let names: Vec<String> = entries
         .iter()
         .map(|(k, _)| k.iter().filter_map(|&p| char::from_u32(p)).collect())

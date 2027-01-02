@@ -22,4 +22,4 @@
 
 ## Risks / Trade-offs
 
-- Conservative upper bound: pair slots and key text are charged as fixed nodes; valid requests under the budget keep their previous acceptance.
+- Conservative upper bound: pair slots and key text are charged as fixed nodes. Objects with surrogate or marker-shaped keys gain the wrapper bytes, so requests sitting within those bytes of the budget are now rejected with `request_expansion_limit`; all other valid requests keep their previous acceptance.
