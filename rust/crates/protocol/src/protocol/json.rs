@@ -163,34 +163,80 @@ const NODE_BYTES: usize = size_of::<serde_json::Value>();
 /// Largest estimated `Value` size a parsed request may expand to before rejection.
 pub const MAX_EXPANDED_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 
-fn string_payload_bytes(points: &[u32]) -> usize {
-    let surrogate = points.iter().any(|&p| (0xD800..=0xDFFF).contains(&p));
-    if surrogate {
-        // Lone or paired surrogates encode into an array of numeric `Value`s.
-        points.len().saturating_mul(size_of::<serde_json::Value>())
+const MIN_VEC_SLOTS: usize = 4;
+
+/// Bytes held by a `std::vec::Vec` after pushing `len` slots of `slot` bytes.
+fn vector_bytes(len: usize, slot: usize) -> usize {
+    if len == 0 {
+        0
     } else {
-        points
-            .iter()
-            .map(|&p| char::from_u32(p).map_or(1, char::len_utf8))
-            .fold(0usize, usize::saturating_add)
+        len.max(MIN_VEC_SLOTS)
+            .next_power_of_two()
+            .saturating_mul(slot)
     }
 }
 
-/// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree.
+fn is_surrogate(point: u32) -> bool {
+    (0xD800..=0xDFFF).contains(&point)
+}
+
+fn string_payload_bytes(points: &[u32]) -> usize {
+    let parsed = vector_bytes(points.len(), size_of::<u32>());
+    if points.iter().any(|&p| is_surrogate(p)) {
+        let paired = points
+            .windows(2)
+            .any(|w| (0xD800..0xDC00).contains(&w[0]) && (0xDC00..=0xDFFF).contains(&w[1]));
+        if paired {
+            // `{"$codepoints": [u32..]}`: object node, key bytes, array node and number slots.
+            parsed
+                .saturating_add(NODE_BYTES)
+                .saturating_add("$codepoints".len())
+                .saturating_add(NODE_BYTES)
+                .saturating_add(vector_bytes(points.len(), NODE_BYTES))
+        } else {
+            // `{"$utf16": [u16..]}`: object node, key bytes, array node and unit slots.
+            let units: usize = points
+                .iter()
+                .map(|&p| char::from_u32(p).map_or(1, char::len_utf16))
+                .fold(0usize, usize::saturating_add);
+            parsed
+                .saturating_add(NODE_BYTES)
+                .saturating_add("$utf16".len())
+                .saturating_add(NODE_BYTES)
+                .saturating_add(vector_bytes(units, NODE_BYTES))
+        }
+    } else {
+        let text = points
+            .iter()
+            .map(|&p| char::from_u32(p).map_or(1, char::len_utf8))
+            .fold(0usize, usize::saturating_add);
+        parsed.saturating_add(text)
+    }
+}
+
+/// Estimate the memory held by the encoded `serde_json::Value` for a parsed tree,
+/// including the encoded surrogate-string wrappers and the capacity slack of the
+/// parse-time vectors.
 #[must_use]
 pub fn estimated_value_bytes(value: &JVal) -> usize {
     match value {
         JVal::Null | JVal::Bool(_) | JVal::Int(_) | JVal::Float(_) => NODE_BYTES,
         JVal::Str(points) => NODE_BYTES.saturating_add(string_payload_bytes(points)),
-        JVal::Array(items) => items.iter().fold(NODE_BYTES, |total, item| {
-            total.saturating_add(estimated_value_bytes(item))
-        }),
-        JVal::Object(entries) => entries.iter().fold(NODE_BYTES, |total, (key, item)| {
-            total
-                .saturating_add(NODE_BYTES)
-                .saturating_add(string_payload_bytes(key))
-                .saturating_add(estimated_value_bytes(item))
-        }),
+        JVal::Array(items) => items
+            .iter()
+            .fold(NODE_BYTES, |total, item| {
+                total.saturating_add(estimated_value_bytes(item))
+            })
+            .saturating_add(vector_bytes(items.len(), size_of::<JVal>())),
+        JVal::Object(entries) => entries
+            .iter()
+            .fold(NODE_BYTES, |total, (key, item)| {
+                total
+                    .saturating_add(NODE_BYTES)
+                    .saturating_add(string_payload_bytes(key))
+                    .saturating_add(estimated_value_bytes(item))
+            })
+            .saturating_add(vector_bytes(entries.len(), size_of::<(Vec<u32>, JVal)>())),
     }
 }
 
@@ -382,6 +428,7 @@ impl Parser<'_> {
     fn object(&mut self, depth: usize) -> Option<JVal> {
         self.bump();
         let mut entries: Vec<(Vec<u32>, JVal)> = Vec::new();
+        let mut charged = 0usize;
         self.skip_ws();
         if self.peek() == Some('}') {
             self.i += 1;
@@ -401,7 +448,12 @@ impl Parser<'_> {
             let value = self.value(depth + 1)?;
             match entries.iter_mut().find(|(k, _)| *k == key) {
                 Some(slot) => slot.1 = value,
-                None => entries.push((key, value)),
+                None => {
+                    let next = vector_bytes(entries.len() + 1, size_of::<(Vec<u32>, JVal)>());
+                    self.charge(next.saturating_sub(charged))?;
+                    charged = next;
+                    entries.push((key, value));
+                }
             }
             self.skip_ws();
             match self.bump() {
@@ -415,13 +467,18 @@ impl Parser<'_> {
     fn array(&mut self, depth: usize) -> Option<JVal> {
         self.bump();
         let mut items = Vec::new();
+        let mut charged = 0usize;
         self.skip_ws();
         if self.peek() == Some(']') {
             self.i += 1;
             return Some(JVal::Array(items));
         }
         loop {
-            items.push(self.value(depth + 1)?);
+            let value = self.value(depth + 1)?;
+            let next = vector_bytes(items.len() + 1, size_of::<JVal>());
+            self.charge(next.saturating_sub(charged))?;
+            charged = next;
+            items.push(value);
             self.skip_ws();
             match self.bump() {
                 Some(',') => continue,

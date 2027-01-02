@@ -382,7 +382,12 @@ mod tests {
     #[test]
     fn expanded_request_size_limit_rejects_wide_arrays() {
         let wide = br#"{"input":[1,2,3,4,5,6,7,8]}"#;
-        let estimate = size_of::<Value>() * 11 + 5;
+        let estimate = crate::protocol::json::estimated_value_bytes(
+            &crate::protocol::json::parse_json(
+                &crate::protocol::json::decode_json_bytes(wide).unwrap(),
+            )
+            .unwrap(),
+        );
         assert_eq!(
             finite_loads(wide, estimate - 1).unwrap_err(),
             "request_expansion_limit"
@@ -399,13 +404,24 @@ mod tests {
             Some("request_expansion_limit")
         );
         let node = size_of::<Value>();
+        let jval = size_of::<crate::protocol::json::JVal>();
+        let entry = size_of::<(Vec<u32>, crate::protocol::json::JVal)>();
         let nested = crate::protocol::json::parse_json(
             &crate::protocol::json::decode_json_bytes(br#"{"a":["bb",true]}"#).unwrap(),
         )
         .unwrap();
         assert_eq!(
             crate::protocol::json::estimated_value_bytes(&nested),
-            node + node + 1 + node + node + 2 + node
+            node + entry * 4
+                + node
+                + size_of::<u32>() * 4
+                + 1
+                + node
+                + node
+                + size_of::<u32>() * 4
+                + 2
+                + node
+                + jval * 4
         );
         let surrogate = crate::protocol::json::parse_json(
             &crate::protocol::json::decode_json_bytes(br#""\ud800\ud800""#).unwrap(),
@@ -413,7 +429,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             crate::protocol::json::estimated_value_bytes(&surrogate),
-            node * 3
+            node * 7 + size_of::<u32>() * 4 + 6
         );
     }
 }

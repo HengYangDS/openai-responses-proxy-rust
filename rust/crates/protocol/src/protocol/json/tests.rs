@@ -26,13 +26,70 @@ fn bounded_parser_stops_over_budget_arrays_during_parsing() {
 #[test]
 fn bounded_parser_charges_replaced_duplicate_keys() {
     let chars = decode_json_bytes(br#"{"a":0,"a":1}"#).unwrap();
-    let final_estimate = NODE_BYTES * 3 + 1;
-    let spent = NODE_BYTES * 5 + 2;
+    let final_estimate = estimated_value_bytes(&parse_json(&chars).unwrap());
+    let duplicate_charge = NODE_BYTES + size_of::<u32>() * 4 + 1 + NODE_BYTES;
     assert_eq!(
         parse_json_bounded(&chars, final_estimate).unwrap_err(),
         ParseFailure::ExpansionLimit
     );
-    assert!(parse_json_bounded(&chars, spent).is_ok());
+    assert!(parse_json_bounded(&chars, final_estimate + duplicate_charge).is_ok());
+}
+
+#[test]
+fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
+    let slot = size_of::<JVal>();
+    let entry = size_of::<(Vec<u32>, JVal)>();
+    let paired = JVal::Str(vec![0xD800, 0xDC00]);
+    let paired_estimate = NODE_BYTES
+        + size_of::<u32>() * 4
+        + NODE_BYTES
+        + "$codepoints".len()
+        + NODE_BYTES
+        + NODE_BYTES * 4;
+    assert_eq!(estimated_value_bytes(&paired), paired_estimate);
+    let lone = parse_json(&decode_json_bytes(br#""\ud800""#).unwrap()).unwrap();
+    let lone_estimate = NODE_BYTES
+        + size_of::<u32>() * 4
+        + NODE_BYTES
+        + "$utf16".len()
+        + NODE_BYTES
+        + NODE_BYTES * 4;
+    assert_eq!(estimated_value_bytes(&lone), lone_estimate);
+    assert!(lone_estimate > NODE_BYTES * 2);
+    let wide = parse_json(&decode_json_bytes(b"[1,2,3,4,5]").unwrap()).unwrap();
+    let wide_estimate = estimated_value_bytes(&wide);
+    assert_eq!(wide_estimate, NODE_BYTES * 6 + slot * 8);
+    assert!(wide_estimate > NODE_BYTES * 6);
+    let nested = parse_json(&decode_json_bytes(br#"{"a":{"b":[1,2]}}"#).unwrap()).unwrap();
+    let nested_estimate = estimated_value_bytes(&nested);
+    assert_eq!(
+        nested_estimate,
+        NODE_BYTES
+            + entry * 4
+            + NODE_BYTES
+            + size_of::<u32>() * 4
+            + 1
+            + NODE_BYTES
+            + entry * 4
+            + NODE_BYTES
+            + size_of::<u32>() * 4
+            + 1
+            + NODE_BYTES
+            + NODE_BYTES * 2
+            + slot * 4
+    );
+    for (raw, estimate) in [
+        (br#""\ud800""#.as_slice(), lone_estimate),
+        (b"[1,2,3,4,5]".as_slice(), wide_estimate),
+        (br#"{"a":{"b":[1,2]}}"#.as_slice(), nested_estimate),
+    ] {
+        let chars = decode_json_bytes(raw).unwrap();
+        assert!(parse_json_bounded(&chars, estimate).is_ok());
+        assert_eq!(
+            parse_json_bounded(&chars, estimate - 1).unwrap_err(),
+            ParseFailure::ExpansionLimit
+        );
+    }
 }
 
 #[test]
