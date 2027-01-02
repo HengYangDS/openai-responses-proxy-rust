@@ -3,7 +3,7 @@
 use openai_responses_proxy_rust_runtime::errors;
 use std::path::Path;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use openai_responses_proxy_rust_serving::serving::digest;
 
@@ -182,5 +182,9 @@ pub fn purge_owned_files(root: &Path, files: &Value) -> errors::Result<Value> {
         )));
     }
     let remaining = remaining_paths(root)?;
-    Ok(json!({"$tuple": remaining}))
+    Ok(
+        openai_responses_proxy_rust_runtime::json_value::tuple_value(
+            remaining.into_iter().map(Value::String).collect(),
+        ),
+    )
 }

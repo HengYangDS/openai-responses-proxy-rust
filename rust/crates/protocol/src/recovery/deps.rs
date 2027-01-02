@@ -34,7 +34,12 @@ impl Deps {
         let edges: Vec<Value> = d
             .edges
             .iter()
-            .map(|(dependent, call)| serde_json::json!({"$tuple": [dependent, call]}))
+            .map(|(dependent, call)| {
+                openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+                    serde_json::json!(dependent),
+                    serde_json::json!(call),
+                ])
+            })
             .collect();
         let required: Vec<i64> = d.required.iter().copied().collect();
         serde_json::json!({
@@ -130,11 +135,13 @@ fn parse_fields(attrs: &Value) -> Option<InputDependencies> {
         let items = as_list(edges)?;
         for item in items {
             let pair = match item {
-                Value::Object(o) if o.len() == 1 => o.get("$tuple")?.as_array()?,
+                Value::Object(_) => {
+                    openai_responses_proxy_rust_runtime::json_value::tuple_items(item)?
+                }
                 Value::Array(items) => items,
                 _ => return None,
             };
-            let [dependent, call] = pair.as_slice() else {
+            let [dependent, call] = pair else {
                 return None;
             };
             deps.edges.push((int_value(dependent)?, int_value(call)?));

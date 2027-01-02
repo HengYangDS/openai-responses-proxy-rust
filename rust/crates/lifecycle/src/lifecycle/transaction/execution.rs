@@ -162,7 +162,7 @@ impl PayloadTransaction {
 
     fn require_committed_payload_integrity(&self) -> errors::Result<()> {
         let verified = projection::verify_payload_manifest(&self.context()?)?;
-        let parts = verified.get("$tuple").and_then(Value::as_array);
+        let parts = openai_responses_proxy_rust_runtime::json_value::tuple_items(&verified);
         let ok = parts
             .and_then(|items| items.first())
             .and_then(Value::as_bool)

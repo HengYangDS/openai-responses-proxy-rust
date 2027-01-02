@@ -93,9 +93,11 @@ pub fn version_key(value: &str) -> errors::Result<Value> {
             "installed release state version is invalid",
         ));
     };
-    Ok(json!({"$tuple": [
-        int_value(&parts[0]),
-        int_value(&parts[1]),
-        int_value(&parts[2])
-    ]}))
+    Ok(
+        openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+            int_value(&parts[0]),
+            int_value(&parts[1]),
+            int_value(&parts[2]),
+        ]),
+    )
 }

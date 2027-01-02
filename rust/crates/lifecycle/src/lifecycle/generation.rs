@@ -230,9 +230,7 @@ pub fn clear(ctx: &InstallationContext) -> errors::Result<()> {
 }
 
 fn remaining_from_purge(value: &Value) -> Vec<String> {
-    value
-        .get("$tuple")
-        .and_then(Value::as_array)
+    openai_responses_proxy_rust_runtime::json_value::tuple_items(value)
         .map(|items| {
             items
                 .iter()

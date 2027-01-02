@@ -69,7 +69,7 @@ fn is_dir(path: &Path) -> bool {
 }
 
 fn remaining_after_purge(value: &Value) -> errors::Result<Vec<String>> {
-    let items = match value.get("$tuple").and_then(Value::as_array) {
+    let items = match openai_responses_proxy_rust_runtime::json_value::tuple_items(value) {
         Some(items) => items,
         None => return Err(encoded::install_error("payload disposal result is invalid")),
     };

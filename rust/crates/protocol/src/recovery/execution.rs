@@ -105,7 +105,7 @@ pub(crate) fn sanitize(raw: &[u8]) -> Sanitized {
             };
             match project_input(items.to_vec(), false) {
                 Ok(out) => {
-                    let parts = out.get("$tuple").and_then(|v| v.as_array());
+                    let parts = openai_responses_proxy_rust_runtime::json_value::tuple_items(&out);
                     let projected = parts
                         .and_then(|p| p.first())
                         .cloned()
@@ -172,7 +172,7 @@ fn request(raw: &[u8], minimum_items: usize) -> Option<Request> {
 }
 
 fn none_tuple() -> Value {
-    json!({"$tuple": [Value::Null, Value::Null]})
+    openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![Value::Null, Value::Null])
 }
 
 fn none() -> errors::Result<Value> {
@@ -180,7 +180,11 @@ fn none() -> errors::Result<Value> {
 }
 
 fn recovery_tuple(body: &[u8], metrics: Map<String, Value>, dependencies: &Value) -> Value {
-    json!({"$tuple": [json::bytes_value(body), Value::Object(metrics), dependencies]})
+    openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+        json::bytes_value(body),
+        Value::Object(metrics),
+        dependencies.clone(),
+    ])
 }
 
 /// `retry_disposition`: classify an upstream failure for bounded request-local recovery.

@@ -506,11 +506,11 @@ pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> error
     if projected.is_empty() && item_count > 0 {
         return reject("empty_portable_input");
     }
-    Ok(json!({
-        "$tuple": [
-            projected,
+    Ok(
+        openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+            Value::Array(projected),
             metrics.to_value(),
             relationships.input_dependencies(),
-        ]
-    }))
+        ]),
+    )
 }

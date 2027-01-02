@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 
 use openai_responses_proxy_rust_protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::errors;
+use openai_responses_proxy_rust_runtime::json_value::tuple_items;
 use openai_responses_proxy_rust_serving::serving::digest;
 use openai_responses_proxy_rust_serving::serving::inventory;
 
@@ -249,163 +250,7 @@ pub fn manifest_bytes(manifest: &Value) -> errors::Result<Vec<u8>> {
     Ok(out.into_bytes())
 }
 
-/// Verify the installed payload manifest and files, returning a `$tuple` of `(ok, detail)`.
-pub fn verify_payload_manifest(ctx: &RuntimeContext) -> errors::Result<Value> {
-    let manifest_path = payload_manifest_path(ctx);
-    let content = match std::fs::read_to_string(encoded::fs_path(&manifest_path)) {
-        Ok(value) => value,
-        Err(_) => {
-            return Ok(json!({"$tuple": [false, "installed payload manifest is unavailable"]}));
-        }
-    };
-    let manifest: Value = match serde_json::from_str(&content) {
-        Ok(value) => value,
-        Err(_) => {
-            return Ok(json!({"$tuple": [false, "installed payload manifest is unavailable"]}));
-        }
-    };
-    let Some(map) = encoded::dict_view(&manifest) else {
-        return Ok(json!({"$tuple": [false, "manifest schema is unsupported"]}));
-    };
-    let schema = map.get("schema_version").cloned().unwrap_or(Value::Null);
-    if !encoded::value_eq(&schema, &json!(inventory::MANIFEST_SCHEMA_VERSION)) {
-        return Ok(json!({"$tuple": [false, "manifest schema is unsupported"]}));
-    }
-    let release = map.get("release").cloned().unwrap_or(Value::Null);
-    let files = map.get("files").cloned().unwrap_or(Value::Null);
-    let serving_files = map.get("serving_files").cloned().unwrap_or(Value::Null);
-    let aggregate = map
-        .get("serving_payload_sha256")
-        .cloned()
-        .unwrap_or(Value::Null);
-    let receipt_digest = map
-        .get("release_receipt_sha256")
-        .cloned()
-        .unwrap_or(Value::Null);
-    let files_map = encoded::dict_view(&files);
-    let serving_map = encoded::dict_view(&serving_files);
-    if !matches!(release, Value::String(ref text) if !text.is_empty())
-        || files_map.is_none_or(Map::is_empty)
-        || serving_map.is_none_or(Map::is_empty)
-        || !matches!(aggregate, Value::String(_))
-        || !matches!(receipt_digest, Value::String(_))
-    {
-        return Ok(json!({"$tuple": [false, "manifest is incomplete"]}));
-    }
-    let Some(files_map) = files_map else {
-        return Ok(json!({"$tuple": [false, "manifest is incomplete"]}));
-    };
-    let Some(serving_map) = serving_map else {
-        return Ok(json!({"$tuple": [false, "manifest is incomplete"]}));
-    };
-    let declared = match owned_files::declared_files(&manifest) {
-        Ok(value) => value,
-        Err(error) => {
-            let message = error
-                .message_of(errors::INSTALL)
-                .map(str::to_string)
-                .unwrap_or_else(|| error.to_string());
-            return Ok(json!({"$tuple": [false, message]}));
-        }
-    };
-    let mut expected_files: Vec<String> = declared
-        .get("$set")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
-    expected_files.sort();
-    let required = inventory::executable();
-    if !expected_files.iter().any(|name| name == &required)
-        || expected_files
-            .iter()
-            .any(|name| !inventory::is_runtime_file(name))
-    {
-        return Ok(json!({"$tuple": [false, "manifest file set mismatch"]}));
-    }
-    let mut serving_names: Vec<String> = serving_map.keys().cloned().collect();
-    serving_names.sort();
-    if serving_names != expected_files {
-        return Ok(json!({"$tuple": [false, "manifest serving file set mismatch"]}));
-    }
-    for (relative, expected) in files_map {
-        let digest_text = match expected {
-            Value::String(text) if text.len() == digest::SHA256_HEX_LENGTH => text,
-            _ => {
-                return Ok(json!({"$tuple": [false, format!("invalid digest: {relative}")]}));
-            }
-        };
-        let path = owned_files::path(Path::new(&ctx.payload_dir()), relative);
-        let actual = match digest::sha256_file(&path) {
-            Ok(value) => value,
-            Err(_) => {
-                return Ok(json!({"$tuple": [
-                    false,
-                    format!("installed payload file is unavailable: {relative}")
-                ]}));
-            }
-        };
-        if &actual != digest_text {
-            return Ok(json!({"$tuple": [false, format!("hash mismatch: {relative}")]}));
-        }
-    }
-    for (relative, expected) in serving_map {
-        let actual = files_map.get(relative).cloned().unwrap_or(Value::Null);
-        if !encoded::value_eq(&actual, expected) {
-            return Ok(json!({"$tuple": [
-                false,
-                format!("serving digest mismatch: {relative}")
-            ]}));
-        }
-    }
-    let actual_aggregate = match serving_payload_sha256(&serving_files) {
-        Ok(value) => value,
-        Err(ProjectionError::Install(message)) => {
-            return Ok(json!({"$tuple": [false, message]}));
-        }
-        Err(ProjectionError::Other(message)) => {
-            return Ok(json!({"$tuple": [false, message.to_string()]}));
-        }
-    };
-    if !encoded::value_eq(&aggregate, &Value::String(actual_aggregate)) {
-        return Ok(json!({"$tuple": [
-            false,
-            "serving payload aggregate mismatch"
-        ]}));
-    }
-    let receipt_text = match &receipt_digest {
-        Value::String(text) if text.len() == digest::SHA256_HEX_LENGTH => text.clone(),
-        _ => {
-            return Ok(json!({"$tuple": [false, "release receipt digest is invalid"]}));
-        }
-    };
-    let receipt_path = Path::new(&ctx.payload_dir()).join(inventory::RELEASE_RECEIPT_FILENAME);
-    let actual_receipt = match digest::sha256_file(&receipt_path) {
-        Ok(value) => value,
-        Err(_) => {
-            return Ok(json!({"$tuple": [
-                false,
-                "installed release receipt is unavailable"
-            ]}));
-        }
-    };
-    if actual_receipt != receipt_text {
-        return Ok(json!({"$tuple": [
-            false,
-            "release receipt digest mismatch"
-        ]}));
-    }
-    let release_text = release.as_str().unwrap_or("");
-    Ok(json!({"$tuple": [
-        true,
-        format!("release {release_text}; {} files verified", files_map.len())
-    ]}))
-}
+pub use manifest::verify_payload_manifest;
 
 /// The owned payload file digests for the runtime payload directory.
 pub fn owned_payload_files(ctx: &RuntimeContext) -> errors::Result<Value> {
@@ -426,7 +271,7 @@ pub fn owned_payload_files(ctx: &RuntimeContext) -> errors::Result<Value> {
         ));
     }
     let verified = verify_payload_manifest(ctx)?;
-    let parts = verified.get("$tuple").and_then(Value::as_array);
+    let parts = tuple_items(&verified);
     let ok = parts
         .and_then(|items| items.first())
         .and_then(Value::as_bool)
@@ -462,26 +307,7 @@ pub fn owned_payload_files(ctx: &RuntimeContext) -> errors::Result<Value> {
     Ok(Value::Object(result))
 }
 
+mod manifest;
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn manifest_bytes_matches_pretty_json() {
-        let value = json!({"unicode": "é", "nested": {"z": 1, "a": 2}});
-        let bytes = manifest_bytes(&value).unwrap();
-        assert_eq!(
-            String::from_utf8(bytes).unwrap(),
-            "{\n  \"nested\": {\n    \"a\": 2,\n    \"z\": 1\n  },\n  \"unicode\": \"\\u00e9\"\n}\n"
-        );
-    }
-
-    #[test]
-    fn serving_payload_sha_converts_digest_errors() {
-        let error = manifest_serving_payload_sha256(&json!({})).unwrap_err();
-        assert_eq!(
-            error,
-            "InstallError: serving payload files do not match the declared inventory"
-        );
-    }
-}
+mod tests;
