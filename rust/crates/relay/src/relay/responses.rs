@@ -147,8 +147,8 @@ fn request_headers(handler: &Value) -> errors::Result<Value> {
     let fields = downstream::end_to_end_fields(&headers)?;
     let mut map = Map::new();
     for field in fields {
-        let pair = field.get("$tuple").and_then(Value::as_array);
-        if let Some([name, value]) = pair.map(Vec::as_slice)
+        if let Some([name, value]) =
+            openai_responses_proxy_rust_runtime::json_value::tuple_items(&field)
             && let Some(key) = encoded::str_text(name)
         {
             map.insert(key, value.clone());
@@ -213,14 +213,14 @@ pub(crate) fn relay(
             .first()
             .cloned()
             .ok_or_else(|| errors::labelled(errors::INDEX_OUT_OF_RANGE, "index out of range"))?,
-        Value::Object(map) if map.len() == 1 && map.contains_key("$tuple") => map
-            .get("$tuple")
-            .and_then(Value::as_array)
-            .and_then(|items| items.first())
-            .cloned()
-            .ok_or_else(|| {
-                errors::labelled(errors::INDEX_OUT_OF_RANGE, "tuple index out of range")
-            })?,
+        Value::Object(map) if map.len() == 1 && map.contains_key("$tuple") => {
+            openai_responses_proxy_rust_runtime::json_value::tuple_items(&client_address)
+                .and_then(|items| items.first())
+                .cloned()
+                .ok_or_else(|| {
+                    errors::labelled(errors::INDEX_OUT_OF_RANGE, "tuple index out of range")
+                })?
+        }
         other => {
             return Err(errors::labelled(
                 errors::INVALID_TYPE,

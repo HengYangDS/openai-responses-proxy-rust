@@ -160,7 +160,12 @@ fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
 /// Extract the failure code and request id from an upstream error object as a `$tuple`.
 pub fn failure_diagnostic(error: &Value) -> errors::Result<Value> {
     let Some(dict) = as_dict(error) else {
-        return Ok(json!({"$tuple": ["unknown", "none"]}));
+        return Ok(
+            openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+                json!("unknown"),
+                json!("none"),
+            ]),
+        );
     };
     let code = match dict.get("code") {
         Some(Value::String(s))
@@ -181,7 +186,12 @@ pub fn failure_diagnostic(error: &Value) -> errors::Result<Value> {
             find_request_id(&points)
         })
         .unwrap_or_else(|| "none".to_string());
-    Ok(json!({"$tuple": [code, request_id]}))
+    Ok(
+        openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+            json!(code),
+            json!(request_id),
+        ]),
+    )
 }
 
 fn token_matches(points: &[u32], extra: u32) -> bool {
@@ -249,7 +259,7 @@ pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
         _ => return Err(invalid_body()),
     };
     let bytes = openai_responses_proxy_rust_runtime::json_value::bytes_value(&raw_response);
-    Ok(json!({"$tuple": [bytes, status]}))
+    Ok(openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![bytes, json!(status)]))
 }
 
 #[cfg(test)]

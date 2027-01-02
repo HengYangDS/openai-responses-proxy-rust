@@ -213,7 +213,7 @@ impl StreamState {
             .unwrap_or(&Value::Null);
         if event_type == "response.failed" {
             let diagnostic = protocol::failure_diagnostic(error)?;
-            let parts = diagnostic.get("$tuple").and_then(Value::as_array);
+            let parts = openai_responses_proxy_rust_runtime::json_value::tuple_items(&diagnostic);
             if let Some(parts) = parts {
                 self.failure_code = parts
                     .first()

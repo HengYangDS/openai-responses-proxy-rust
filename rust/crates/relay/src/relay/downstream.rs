@@ -1,6 +1,6 @@
 //! Downstream HTTP framing helpers.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::exchange;
 use super::exchange_state::Exchange;
@@ -56,7 +56,7 @@ pub(crate) fn end_to_end_fields(headers: &Value) -> errors::Result<Vec<Value>> {
         if HOP_BY_HOP.contains(&lower.as_str()) || named.contains(&lower) {
             continue;
         }
-        out.push(json!({"$tuple": [name, value]}));
+        out.push(openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![name, value]));
     }
     Ok(out)
 }
@@ -114,8 +114,9 @@ fn send_relayed_fields(
     transport.send_response(status, true)?;
     let mut dated = false;
     for field in end_to_end_fields(headers)? {
-        let pair = field.get("$tuple").and_then(Value::as_array);
-        let Some([name, value]) = pair.map(Vec::as_slice) else {
+        let Some([name, value]) =
+            openai_responses_proxy_rust_runtime::json_value::tuple_items(&field)
+        else {
             continue;
         };
         let name_text = encoded::str_text(name).unwrap_or_default();
@@ -277,11 +278,8 @@ pub(crate) fn relay_responses_json(
     upstream::close_quietly(response);
     let (payload, status) = match validated {
         Ok(value) => {
-            let parts = value
-                .get("$tuple")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
+            let parts =
+                openai_responses_proxy_rust_runtime::json_value::tuple_items(&value).unwrap_or(&[]);
             let payload = parts.first().and_then(decode_bytes).unwrap_or_default();
             let status = parts
                 .get(1)

@@ -533,7 +533,12 @@ impl ToolRelationships {
         let edges: Vec<Value> = self
             .edges
             .iter()
-            .map(|(dependent, call)| json!({"$tuple": [dependent, call]}))
+            .map(|(dependent, call)| {
+                openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![
+                    json!(dependent),
+                    json!(call),
+                ])
+            })
             .collect();
         json!({
             "$object": "InputDependencies",

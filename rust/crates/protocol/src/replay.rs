@@ -7,10 +7,10 @@ pub mod items;
 pub mod projection;
 pub mod values;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 fn tuple(values: Vec<Value>) -> Value {
-    json!({"$tuple": values})
+    openai_responses_proxy_rust_runtime::json_value::tuple_value(values)
 }
 
 /// An error rejecting a request with the given reason.
@@ -92,6 +92,7 @@ pub fn call_argument_fields() -> errors::Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn reject_uses_the_projection_error_class() {

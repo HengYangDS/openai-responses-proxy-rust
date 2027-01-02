@@ -286,6 +286,28 @@ pub fn bytes_from_value(value: &Value) -> Option<Vec<u8>> {
         .collect()
 }
 
+/// Encode a tuple as the `$tuple` marker value (`{"$tuple": [item, ...]}`).
+pub fn tuple_value(items: Vec<Value>) -> Value {
+    Value::Object(Map::from_iter([(
+        "$tuple".to_string(),
+        Value::Array(items),
+    )]))
+}
+
+/// Read the items of a `$tuple` marker value.
+///
+/// Returns `None` unless the value is an object with exactly one key `$tuple`
+/// whose value is an array.
+pub fn tuple_items(value: &Value) -> Option<&[Value]> {
+    let Value::Object(map) = value else {
+        return None;
+    };
+    if map.len() != 1 {
+        return None;
+    }
+    map.get("$tuple")?.as_array().map(Vec::as_slice)
+}
+
 /// Convert `$tuple` markers and `$object` wrappers in an encoded value back to plain values.
 pub fn thaw_value(value: Value) -> errors::Result<Value> {
     Ok(thaw(&value))
@@ -407,6 +429,24 @@ mod tests {
             json!({"$bytes": [null]}),
         ] {
             assert_eq!(bytes_from_value(&bad), None, "accepted {bad}");
+        }
+    }
+
+    #[test]
+    fn tuple_marker_builds_and_reads_only_the_single_key_shape() {
+        let value = tuple_value(vec![json!(1), json!("a")]);
+        assert_eq!(value, json!({"$tuple": [1, "a"]}));
+        assert_eq!(tuple_items(&value), Some([json!(1), json!("a")].as_slice()));
+        assert_eq!(tuple_items(&tuple_value(vec![])), Some([].as_slice()));
+        for bad in [
+            json!(null),
+            json!([1, 2]),
+            json!({}),
+            json!({"$tuple": "x"}),
+            json!({"$tuple": {}}),
+            json!({"$tuple": [1], "extra": true}),
+        ] {
+            assert_eq!(tuple_items(&bad), None, "accepted {bad}");
         }
     }
 }

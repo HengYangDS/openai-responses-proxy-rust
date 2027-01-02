@@ -71,7 +71,7 @@ pub fn build_recovery(
         Some(metrics) => metrics.to_value(),
         None => Value::Null,
     };
-    Ok(serde_json::json!({"$tuple": [recovery, metrics]}))
+    Ok(openai_responses_proxy_rust_runtime::json_value::tuple_value(vec![recovery, metrics]))
 }
 
 #[cfg(test)]

@@ -15,9 +15,7 @@ const RESPONSE_FAILED_DIALOGUE_RECOVERY_ACCEPTED: &str =
     "response_failed_dialogue_recovery_accepted";
 
 fn tuple_dependencies(value: &Value) -> Option<Value> {
-    value
-        .get("$tuple")
-        .and_then(Value::as_array)
+    openai_responses_proxy_rust_runtime::json_value::tuple_items(value)
         .and_then(|parts| parts.get(2))
         .cloned()
 }

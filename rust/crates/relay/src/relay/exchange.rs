@@ -33,8 +33,7 @@ fn decode_bytes(value: &Value) -> errors::Result<Vec<u8>> {
 }
 
 pub(super) fn tuple_pair(value: &Value) -> (Option<Vec<u8>>, Option<Value>) {
-    let parts = value.get("$tuple").and_then(Value::as_array);
-    let Some(parts) = parts else {
+    let Some(parts) = openai_responses_proxy_rust_runtime::json_value::tuple_items(value) else {
         return (None, None);
     };
     let body = parts

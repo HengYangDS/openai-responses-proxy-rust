@@ -154,7 +154,7 @@ pub(super) fn status_evidence(
         None => (false, generation::NO_SELECTION.to_string()),
         Some(runtime) => match projection::verify_payload_manifest(runtime) {
             Ok(value) => {
-                let parts = value.get("$tuple").and_then(Value::as_array);
+                let parts = openai_responses_proxy_rust_runtime::json_value::tuple_items(&value);
                 let ok = parts
                     .and_then(|items| items.first())
                     .and_then(Value::as_bool)

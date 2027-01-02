@@ -228,7 +228,7 @@ fn sanitize_responses_body_with_limit(
             };
             match project_input(items.to_vec(), degrade_encrypted_agents) {
                 Ok(out) => {
-                    let parts = out.get("$tuple").and_then(Value::as_array);
+                    let parts = openai_responses_proxy_rust_runtime::json_value::tuple_items(&out);
                     let projected = parts
                         .and_then(|p| p.first())
                         .cloned()
