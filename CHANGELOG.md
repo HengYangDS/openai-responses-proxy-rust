@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 
 ## [Unreleased]
 
+### Changed
+
+- ETHOS moves to 0.3.0-beta.4 (`rebind-ethos-0-3-0-beta-4`); the runtime rebinds to 0.3.0-beta.4.
+
 ## [0.3.6] - 2026-12-31
 
 ### Changed

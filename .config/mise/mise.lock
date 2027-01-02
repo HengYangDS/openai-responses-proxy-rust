@@ -37,20 +37,20 @@ url = "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.3/carg
 url_api = "https://api.github.com/repos/EmbarkStudios/cargo-about/releases/assets/677829608"
 
 [[tools."github:HengYangDS/ethos"]]
-version = "0.3.0-beta.3"
+version = "0.3.0-beta.4"
 backend = "github:HengYangDS/ethos"
-specifiers = ["0.3.0-beta.3"]
+specifiers = ["0.3.0-beta.4"]
 
 [tools."github:HengYangDS/ethos"."platforms.linux-x64"]
-checksum = "sha256:32c34f01729139f766d3027c8d987f62bf487e71a4c0b3e5aa235c50889a0d58"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.3/ethos-0.3.0-beta.3-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/956150137"
+checksum = "sha256:aae07fb98782220aa2da465ecfa39be08b7ea9fcee5c2d188c75c79589f58750"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.4/ethos-0.3.0-beta.4-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/989203344"
 provenance = "github-attestations"
 
 [tools."github:HengYangDS/ethos"."platforms.macos-arm64"]
-checksum = "sha256:1f5bf194a150e62ec1ba06221ecc0f1043a98e15424b47e6308b206d4a3a0f20"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.3/ethos-0.3.0-beta.3-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/956150221"
+checksum = "sha256:47e36fd61a8a824e372125a2a752bb69bf75808bf6a03c2d06adc8a17e77f0b7"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.3.0-beta.4/ethos-0.3.0-beta.4-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/989203425"
 provenance = "github-attestations"
 
 [[tools.rust]]
