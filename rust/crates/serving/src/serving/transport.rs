@@ -9,13 +9,19 @@ use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 use openai_responses_proxy_rust_runtime::errors;
 
 /// Outcome of reading one line under a byte limit.
+/// Outcome of reading one line under a byte limit.
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LineRead {
+    /// A complete line was read.
     Line,
+    /// The reader ended before any byte of the line.
     Eof,
+    /// The line exceeded the byte limit.
     TooLong,
+    /// The deadline passed before a line completed.
     Timeout,
+    /// The connection failed or was closed.
     Closed,
 }
 
@@ -49,21 +55,32 @@ pub fn read_line_bounded<R: BufRead>(
     }
 }
 
+/// Per-connection socket state and response buffering.
 #[derive(Debug)]
 pub struct ConnectionIo {
+    /// The write half of the client socket.
     pub stream: TcpStream,
+    /// The buffered read half of the client socket.
     pub reader: BufReader<TcpStream>,
+    /// The recorded response status code.
     pub response_status: Option<i64>,
+    /// Response headers recorded for the current response.
     pub response_headers: Vec<(String, String)>,
+    /// Whether the response head has been written.
     pub response_started: bool,
+    /// Whether the connection closes after the response.
     pub close_connection: bool,
+    /// The response HTTP version string.
     pub http_version: String,
+    /// The write timeout in seconds, if one is set.
     pub timeout: Option<f64>,
+    /// Parsed request header name-value entries.
     pub header_entries: Vec<(String, String)>,
     server_version: String,
 }
 
 impl ConnectionIo {
+    /// Wrap a client stream and reader with the server version banner.
     #[must_use]
     pub fn new(stream: TcpStream, reader: BufReader<TcpStream>, server_version: String) -> Self {
         Self {
@@ -80,12 +97,14 @@ impl ConnectionIo {
         }
     }
 
+    /// Clear the recorded response status and headers.
     pub fn reset_response(&mut self) {
         self.response_status = None;
         self.response_headers.clear();
         self.response_started = false;
     }
 
+    /// Set the socket read timeout, or clear it with `None`.
     pub fn set_read_timeout(&mut self, timeout: Option<Duration>) -> errors::Result<()> {
         self.reader
             .get_ref()
@@ -93,6 +112,7 @@ impl ConnectionIo {
             .map_err(|error| errors::plain(error.to_string()))
     }
 
+    /// Read one line within `limit` bytes before `deadline`.
     pub fn read_line(&mut self, line: &mut Vec<u8>, limit: usize, deadline: Instant) -> LineRead {
         let remaining = deadline
             .checked_duration_since(Instant::now())
@@ -122,6 +142,7 @@ impl ConnectionIo {
         }
     }
 
+    /// Record the status; `response_only` suppresses the automatic Server and Date headers.
     pub fn send_response(&mut self, status: i64, response_only: bool) {
         self.response_status = Some(status);
         if !response_only {
@@ -132,11 +153,13 @@ impl ConnectionIo {
         }
     }
 
+    /// Queue one response header.
     pub fn send_header(&mut self, name: &str, value: &str) {
         self.response_headers
             .push((name.to_string(), value.to_string()));
     }
 
+    /// Write the response head once, using the queued headers.
     pub fn end_headers(&mut self) -> errors::Result<()> {
         if self.response_started {
             return Ok(());
@@ -155,6 +178,7 @@ impl ConnectionIo {
         self.write(head.as_bytes())
     }
 
+    /// Write body bytes under the configured write timeout, mapping timeouts and client closes to error classes.
     pub fn write(&mut self, data: &[u8]) -> errors::Result<()> {
         let timeout = self.timeout.map(Duration::from_secs_f64);
         let _ = self.stream.set_write_timeout(timeout);
@@ -185,12 +209,14 @@ impl ConnectionIo {
         }
     }
 
+    /// Flush the socket buffer.
     pub fn flush(&mut self) -> errors::Result<()> {
         self.stream
             .flush()
             .map_err(|error| errors::labelled(errors::IO, &error.to_string()))
     }
 
+    /// Write a plain-text error response with `Connection: close` and mark the connection to close.
     pub fn send_error(&mut self, status: i64, message: &str) {
         let body = format!("{status} {message}\n");
         self.reset_response();
@@ -204,6 +230,7 @@ impl ConnectionIo {
         self.close_connection = true;
     }
 
+    /// Read exactly `length` request body bytes; `timeout` bounds each read call in seconds.
     pub fn read_request_body(&mut self, length: usize, timeout: f64) -> errors::Result<Vec<u8>> {
         let _ = self
             .reader
@@ -233,6 +260,7 @@ impl ConnectionIo {
         result
     }
 
+    /// All request header values stored under `name`, matched case-insensitively.
     #[must_use]
     pub fn header_values(&self, name: &str) -> Vec<String> {
         self.header_entries
@@ -243,12 +271,15 @@ impl ConnectionIo {
     }
 }
 
+/// The relay downstream transport backed by a shared connection.
 #[derive(Debug)]
 pub struct HandlerTransport {
+    /// The shared connection state.
     pub io: Arc<Mutex<ConnectionIo>>,
 }
 
 impl HandlerTransport {
+    /// Wrap a shared connection as the relay downstream transport.
     pub fn new(io: Arc<Mutex<ConnectionIo>>) -> Self {
         Self { io }
     }

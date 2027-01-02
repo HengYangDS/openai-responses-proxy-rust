@@ -8,8 +8,11 @@ use serde_json::{Map, Value};
 
 use super::{digest, inventory};
 
+/// The payload generation selector file name.
 pub const PAYLOAD_SELECTOR_FILENAME: &str = "payload-selection.json";
+/// The schema version of the payload generation selector.
 pub const PAYLOAD_SELECTOR_SCHEMA: i64 = 1;
+/// The directory under the install root holding payload generations.
 pub const PAYLOAD_GENERATIONS_DIRNAME: &str = "generations";
 const PAYLOAD_SELECTOR_FIELDS: [&str; 3] = ["schema_version", "active", "predecessor"];
 const RUNTIME_PAYLOAD_FIELDS: [(&str, &str); 4] = [
@@ -19,12 +22,18 @@ const RUNTIME_PAYLOAD_FIELDS: [(&str, &str); 4] = [
     ("payload_manifest_sha256", "manifest_sha256"),
 ];
 
+/// The frozen identity of the serving payload loaded at startup.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadedPayloadIdentity {
+    /// The release version.
     pub release: String,
+    /// Aggregate digest of the serving payload files.
     pub serving_payload_sha256: String,
+    /// Digest of the release receipt.
     pub release_receipt_sha256: String,
+    /// Digest of the payload manifest.
     pub manifest_sha256: String,
+    /// The payload generation root directory.
     pub root: PathBuf,
 }
 
@@ -50,12 +59,16 @@ impl LoadedPayloadIdentity {
     }
 }
 
+/// The active payload generation and its predecessor from the selector.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PayloadSelection {
+    /// The active generation name.
     pub active: String,
+    /// The previous generation name, if any.
     pub predecessor: Option<String>,
 }
 
+/// Product value equality: booleans compare as 1 and 0 with numbers, numbers by value, and arrays and objects by entry.
 #[must_use]
 pub fn value_eq(left: &Value, right: &Value) -> bool {
     match (left, right) {
@@ -112,6 +125,7 @@ fn dict_get(value: &Value, key: &str) -> errors::Result<Option<Value>> {
     Ok(map.get(key).cloned())
 }
 
+/// Whether the runtime status identity fields match the expected payload identity.
 pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> errors::Result<bool> {
     for (runtime_field, expected_field) in RUNTIME_PAYLOAD_FIELDS {
         let actual = dict_get(runtime, runtime_field)?.unwrap_or(Value::Null);
@@ -123,6 +137,7 @@ pub fn runtime_payload_matches(runtime: &Value, expected: &Value) -> errors::Res
     Ok(true)
 }
 
+/// Whether `text` is a 32-character lowercase hex generation name.
 #[must_use]
 pub fn is_payload_generation_name_text(text: &str) -> bool {
     text.len() == 32
@@ -131,11 +146,13 @@ pub fn is_payload_generation_name_text(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Whether a JSON string is a valid payload generation name.
 #[must_use]
 pub fn is_payload_generation_name(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_payload_generation_name_text(text))
 }
 
+/// Return the generation name text or refuse with a validation error.
 pub fn require_payload_generation_name(value: &Value) -> errors::Result<String> {
     if is_payload_generation_name(value)
         && let Value::String(text) = value
@@ -279,6 +296,7 @@ fn runtime_root(executable: &Path) -> errors::Result<PathBuf> {
     Ok(root.to_path_buf())
 }
 
+/// Freeze the identity of the payload installed at the executable generation root; `None` when invalid.
 #[must_use]
 pub fn freeze_loaded_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
@@ -314,6 +332,7 @@ fn serving_files(manifest: &Manifest) -> errors::Result<Vec<(String, String)>> {
     Ok(files)
 }
 
+/// Freeze the identity of the committed payload at the executable generation root; `None` when invalid.
 #[must_use]
 pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
@@ -323,6 +342,7 @@ pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     identity(&root, &manifest, &aggregate, true).ok()
 }
 
+/// Read and validate the payload generation selector at `selector`.
 pub fn read_payload_selection(selector: &Path) -> errors::Result<PayloadSelection> {
     let invalid = || {
         errors::labelled(

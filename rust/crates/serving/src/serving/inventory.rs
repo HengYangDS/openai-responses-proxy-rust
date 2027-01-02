@@ -8,10 +8,15 @@ use openai_responses_proxy_rust_runtime::json_value::type_name;
 
 use super::digest;
 
+/// The payload manifest file name.
 pub const MANIFEST_FILENAME: &str = "payload-manifest.json"; // protocol filename owned by serving inventory, imported by lifecycle
+/// The supported payload manifest schema version.
 pub const MANIFEST_SCHEMA_VERSION: i64 = 3;
+/// The release asset receipt file name.
 pub const RELEASE_RECEIPT_FILENAME: &str = "release-asset-receipt.json";
+/// The installed release state file name.
 pub const INSTALLED_RELEASE_STATE_FILENAME: &str = "release-install-state.json";
+/// The installed runtime configuration file name.
 pub const RUNTIME_CONFIG_FILENAME: &str = "runtime-config.json"; // protocol filename owned by serving inventory, imported by lifecycle
 /// The executable member below the native bundle prefix.
 #[must_use]
@@ -19,6 +24,7 @@ pub fn executable() -> String {
     format!("bin/{}", product_identity::COMMAND_NAME)
 }
 
+/// Whether a relative path is a runtime file under `bin/` without empty, `.` or `..` segments.
 #[must_use]
 pub fn is_runtime_file(relative: &str) -> bool {
     let Some((prefix, member)) = relative.split_once('/') else {
@@ -31,6 +37,7 @@ pub fn is_runtime_file(relative: &str) -> bool {
             .all(|part| !matches!(part, "" | "." | "..") && !part.contains('\\'))
 }
 
+/// The installed executable path under `root`.
 #[must_use]
 pub fn installed_executable(root: &str) -> String {
     let executable = executable();
@@ -88,6 +95,7 @@ fn runtime_paths(value: &Value) -> errors::Result<Vec<String>> {
     }
 }
 
+/// Validate that the digest map covers only runtime files and includes the executable, then return the aggregate digest.
 pub fn validated_serving_payload_sha256(file_digests: Value) -> errors::Result<String> {
     let paths = runtime_paths(&file_digests)?;
     let executable = executable();

@@ -7,8 +7,10 @@ use serde_json::{Map, Value};
 
 use super::server::Handler;
 
+/// Route bindings for the lifecycle HTTP projections.
 #[derive(Clone)]
 pub struct Bindings {
+    /// Builds the runtime status payload returned by the status route.
     pub runtime_status: Arc<dyn Fn() -> Map<String, Value> + Send + Sync>,
 }
 
@@ -36,6 +38,7 @@ fn write_json(
     handler.write_body(raw.as_bytes())
 }
 
+/// Send the runtime status as JSON with status 200 while accepting and 503 otherwise.
 pub fn send_status(handler: &mut Handler, bindings: &Bindings) -> errors::Result<()> {
     let payload = (bindings.runtime_status)();
     let accepting = payload.get("accepting") == Some(&Value::Bool(true));

@@ -16,9 +16,12 @@ use super::identity::{self, LoadedPayloadIdentity};
 use super::roles;
 use super::server::{self, ResilientProxyServer};
 
+/// The validated process bootstrap: executable path and loaded payload identity.
 #[derive(Clone, Debug)]
 pub struct Bootstrap {
+    /// The running executable path.
     pub executable: PathBuf,
+    /// The frozen serving payload identity.
     pub payload: LoadedPayloadIdentity,
 }
 
@@ -48,21 +51,25 @@ fn payload() -> Option<LoadedPayloadIdentity> {
     PROCESS.get().map(|bootstrap| bootstrap.payload.clone())
 }
 
+/// The loaded serving payload digest, when the process has bootstrapped.
 #[must_use]
 pub fn loaded_serving_payload_sha256() -> Option<String> {
     payload().map(|payload| payload.serving_payload_sha256)
 }
 
+/// The loaded release receipt digest, when the process has bootstrapped.
 #[must_use]
 pub fn release_receipt_sha256() -> Option<String> {
     payload().map(|payload| payload.release_receipt_sha256)
 }
 
+/// The loaded payload manifest digest, when the process has bootstrapped.
 #[must_use]
 pub fn payload_manifest_sha256() -> Option<String> {
     payload().map(|payload| payload.manifest_sha256)
 }
 
+/// The loaded release version, or `0+unknown` before bootstrap.
 #[must_use]
 pub fn release_version() -> String {
     payload().map_or_else(|| "0+unknown".to_string(), |payload| payload.release)
@@ -97,6 +104,7 @@ fn runtime_identity() -> Map<String, Value> {
     out
 }
 
+/// The runtime status map for the status route, empty when status rendering fails.
 pub fn runtime_status(context: &Arc<relay_api::RelayContext>) -> Map<String, Value> {
     let admission = context.snapshot();
     let runtime_identity = Value::Object(runtime_identity());
@@ -114,6 +122,7 @@ pub fn runtime_status(context: &Arc<relay_api::RelayContext>) -> Map<String, Val
     }
 }
 
+/// Freeze the loaded payload identity for the running executable.
 pub fn bootstrap(executable: Option<PathBuf>) -> errors::Result<Bootstrap> {
     let selected = match executable {
         Some(executable) => executable,
@@ -137,6 +146,7 @@ pub fn bootstrap(executable: Option<PathBuf>) -> errors::Result<Bootstrap> {
     })
 }
 
+/// Create the loopback server bound to `address`, or the configured listener address.
 pub fn create_server(
     address: Option<(String, i64)>,
     configured: &Configured,
@@ -152,6 +162,7 @@ pub fn create_server(
     ResilientProxyServer::new(address, server_bindings(&configured.context), true)
 }
 
+/// Run the listener process: bootstrap, bind, install signal shutdown and serve until closed; returns the process exit code.
 pub fn run(configured: Configured) -> i32 {
     match bootstrap(None) {
         Ok(bootstrap) => {

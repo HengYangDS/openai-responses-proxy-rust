@@ -11,12 +11,15 @@ use openai_responses_proxy_rust_protocol::protocol::encode::float_repr;
 use openai_responses_proxy_rust_runtime::errors;
 use openai_responses_proxy_rust_runtime::json_value::{is_json_object, type_name};
 
+/// Length of a lowercase SHA-256 hex digest.
 pub const SHA256_HEX_LENGTH: usize = 64;
+/// A `PayloadDigestError` carrying `message`.
 #[must_use]
 pub fn payload_digest_error(message: &str) -> errors::ProductError {
     errors::labelled(errors::PAYLOAD_DIGEST, message)
 }
 
+/// Whether `text` is exactly 64 lowercase hex digits.
 #[must_use]
 pub fn is_sha256_text(text: &str) -> bool {
     text.len() == SHA256_HEX_LENGTH
@@ -25,6 +28,7 @@ pub fn is_sha256_text(text: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
+/// Whether a JSON string is a lowercase SHA-256 hex digest.
 #[must_use]
 pub fn is_sha256(value: &Value) -> bool {
     matches!(value, Value::String(text) if is_sha256_text(text))
@@ -186,6 +190,7 @@ fn encode_canonical(value: &Value, out: &mut String) -> Option<()> {
     Some(())
 }
 
+/// Encode a finite JSON object as canonical JSON with a trailing newline.
 pub fn canonical_json(value: Value) -> errors::Result<Vec<u8>> {
     if !is_json_object_value(&value) {
         return Err(payload_digest_error(
@@ -219,6 +224,7 @@ fn decode_hex(text: &str) -> Vec<u8> {
     out
 }
 
+/// Aggregate relative-path and digest entries into one SHA-256 digest over sorted paths.
 pub fn aggregate_entries(entries: &[(String, String)]) -> errors::Result<String> {
     let mut sorted: Vec<&(String, String)> = entries.iter().collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
@@ -239,6 +245,7 @@ pub fn aggregate_entries(entries: &[(String, String)]) -> errors::Result<String>
     Ok(hex_lower(&aggregate.finalize()))
 }
 
+/// Aggregate a JSON map of relative paths to digests into one SHA-256 digest.
 pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<String> {
     let Some(map) = object_view(&file_digests) else {
         return Err(errors::labelled(
@@ -268,6 +275,7 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<Stri
     aggregate_entries(&entries)
 }
 
+/// Build an encoded OS error from an errno, class, message text and filename.
 #[must_use]
 pub fn os_error_json(
     errno: i32,
@@ -297,6 +305,7 @@ fn strerror(errno: i32) -> &'static str {
     }
 }
 
+/// Normalize a path lexically by collapsing empty and `.` segments.
 #[must_use]
 pub fn normalize_path(path: &Path) -> String {
     let text = path.to_string_lossy();
@@ -318,6 +327,7 @@ pub fn normalize_path(path: &Path) -> String {
     }
 }
 
+/// Build an encoded OS error from a `std::io::Error` and its path.
 #[must_use]
 pub fn io_error_json(error: &std::io::Error, path: &Path) -> errors::ProductError {
     let filename = normalize_path(path);
@@ -325,6 +335,7 @@ pub fn io_error_json(error: &std::io::Error, path: &Path) -> errors::ProductErro
     os_error_json(errno, errors::IO, strerror(errno), &filename)
 }
 
+/// The lowercase SHA-256 digest of a file contents.
 pub fn sha256_file(path: &Path) -> errors::Result<String> {
     let opened = if path.as_os_str().is_empty() {
         Path::new(".")

@@ -12,22 +12,34 @@ use serde_json::{Map, Value, json};
 use super::control;
 use super::transport::{ConnectionIo, HandlerTransport, LineRead};
 
+/// Idle keep-alive timeout in seconds.
 pub const IDLE_KEEPALIVE_TIMEOUT_SECONDS: f64 = 5.0;
+/// Maximum HTTP request line length in bytes.
 pub const MAX_REQUEST_LINE_BYTES: usize = 8192;
+/// Maximum HTTP header line length in bytes.
 pub const MAX_HEADER_LINE_BYTES: usize = 8192;
+/// Maximum number of HTTP headers per request.
 pub const MAX_HEADER_COUNT: usize = 100;
+/// Maximum concurrent client connections.
 pub const MAX_CONNECTIONS: usize = 128;
+/// Maximum seconds the close path waits for active connections to drain.
 pub const DRAIN_TIMEOUT_SECONDS: f64 = 10.0;
 
+/// Server bindings: lifecycle projections, version banner and relay context.
 #[derive(Clone, Debug)]
 pub struct Bindings {
+    /// Lifecycle route bindings.
     pub control: control::Bindings,
+    /// The `Server` header value.
     pub server_version: String,
+    /// The relay context shared by request handlers.
     pub context: Arc<openai_responses_proxy_rust_relay::relay::RelayContext>,
 }
 
+/// The loopback HTTP server with bounded connections and graceful close.
 #[derive(Debug)]
 pub struct ResilientProxyServer {
+    /// The server bindings shared with handlers.
     pub bindings: Bindings,
     listener: TcpListener,
     stop: AtomicBool,
@@ -55,6 +67,7 @@ impl Drop for ConnectionSlot {
 }
 
 impl ResilientProxyServer {
+    /// Bind the listener at `address`; `bind_and_activate` is accepted for compatibility and ignored.
     pub fn new(
         address: (String, i64),
         bindings: Bindings,
@@ -79,8 +92,10 @@ impl ResilientProxyServer {
         })
     }
 
+    /// Placeholder service-action hook; currently a no-op.
     pub fn service_actions(&self) {}
 
+    /// The bound local socket address.
     pub fn local_addr(&self) -> errors::Result<SocketAddr> {
         self.listener
             .local_addr()
@@ -109,6 +124,7 @@ impl ResilientProxyServer {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// Signal the accept loop to stop and wake it with a loopback connection.
     pub fn server_close(&self) {
         self.stop.store(true, Ordering::SeqCst);
         // The wake-up connect assumes a loopback or unspecified bind address.
@@ -126,6 +142,7 @@ impl ResilientProxyServer {
         }
     }
 
+    /// Accept connections until the server is closed, serving each through a handler thread.
     pub fn serve_forever(self: &Arc<Self>) {
         while !self.stop.load(Ordering::SeqCst) {
             match self.listener.accept() {
@@ -208,19 +225,25 @@ fn reject_connection(mut stream: TcpStream) {
     }
 }
 
+/// One HTTP request handler bound to the server and a connection.
 #[derive(Debug)]
 pub struct Handler {
+    /// The owning server.
     pub server: Arc<ResilientProxyServer>,
     io: Arc<Mutex<ConnectionIo>>,
     client_host: String,
     client_port: u16,
+    /// Parsed request headers by name.
     pub headers: Map<String, Value>,
+    /// The request path.
     pub path: String,
+    /// The request method (for example `GET` or `POST`).
     pub command: String,
     raw_requestline: Vec<u8>,
 }
 
 impl Handler {
+    /// Build a handler for an accepted connection.
     pub fn new(
         server: Arc<ResilientProxyServer>,
         stream: TcpStream,
@@ -415,22 +438,27 @@ impl Handler {
         }
     }
 
+    /// Record the response status and default headers.
     pub fn send_response(&mut self, status: i64) {
         self.lock_io().send_response(status, false);
     }
 
+    /// Append one response header.
     pub fn send_header(&mut self, name: &str, value: &str) {
         self.lock_io().send_header(name, value);
     }
 
+    /// Write the response head with the recorded status and headers.
     pub fn end_headers(&mut self) {
         let _ = self.lock_io().end_headers();
     }
 
+    /// Write response body bytes.
     pub fn write_body(&mut self, data: &[u8]) -> errors::Result<()> {
         self.lock_io().write(data)
     }
 
+    /// Send a plain-text error response and mark the connection to close.
     pub fn send_error(&mut self, status: i64, message: &str) {
         self.lock_io().send_error(status, message);
     }
