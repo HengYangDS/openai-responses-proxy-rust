@@ -19,7 +19,7 @@ use super::server::{self, ResilientProxyServer};
 /// The validated process bootstrap: executable path and loaded payload identity.
 #[derive(Clone, Debug)]
 pub struct Bootstrap {
-    /// The running executable path.
+    /// The executable path used for the payload identity.
     pub executable: PathBuf,
     /// The frozen serving payload identity.
     pub payload: LoadedPayloadIdentity,
@@ -51,25 +51,25 @@ fn payload() -> Option<LoadedPayloadIdentity> {
     PROCESS.get().map(|bootstrap| bootstrap.payload.clone())
 }
 
-/// The loaded serving payload digest, when the process has bootstrapped.
+/// The loaded serving payload digest, once `run` has bootstrapped the process.
 #[must_use]
 pub fn loaded_serving_payload_sha256() -> Option<String> {
     payload().map(|payload| payload.serving_payload_sha256)
 }
 
-/// The loaded release receipt digest, when the process has bootstrapped.
+/// The loaded release receipt digest, once `run` has bootstrapped the process.
 #[must_use]
 pub fn release_receipt_sha256() -> Option<String> {
     payload().map(|payload| payload.release_receipt_sha256)
 }
 
-/// The loaded payload manifest digest, when the process has bootstrapped.
+/// The loaded payload manifest digest, once `run` has bootstrapped the process.
 #[must_use]
 pub fn payload_manifest_sha256() -> Option<String> {
     payload().map(|payload| payload.manifest_sha256)
 }
 
-/// The loaded release version, or `0+unknown` before bootstrap.
+/// The loaded release version, or `0+unknown` until `run` bootstraps the process.
 #[must_use]
 pub fn release_version() -> String {
     payload().map_or_else(|| "0+unknown".to_string(), |payload| payload.release)

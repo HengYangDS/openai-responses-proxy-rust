@@ -24,7 +24,7 @@ pub fn executable() -> String {
     format!("bin/{}", product_identity::COMMAND_NAME)
 }
 
-/// Whether a relative path is a runtime file under `bin/` without empty, `.` or `..` segments.
+/// Whether a relative path is a runtime file under `bin/` without empty, `.` or `..` segments or backslashes.
 #[must_use]
 pub fn is_runtime_file(relative: &str) -> bool {
     let Some((prefix, member)) = relative.split_once('/') else {

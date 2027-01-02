@@ -29,7 +29,7 @@ pub struct LoadedPayloadIdentity {
     pub release: String,
     /// Aggregate digest of the serving payload files.
     pub serving_payload_sha256: String,
-    /// Digest of the release receipt.
+    /// The release receipt digest declared in the manifest; `committed_payload` compares it with the on-disk receipt, `freeze_loaded_payload` does not.
     pub release_receipt_sha256: String,
     /// Digest of the payload manifest.
     pub manifest_sha256: String,
@@ -296,7 +296,7 @@ fn runtime_root(executable: &Path) -> errors::Result<PathBuf> {
     Ok(root.to_path_buf())
 }
 
-/// Freeze the identity of the payload installed at the executable generation root; `None` when invalid.
+/// Freeze the loaded payload identity from the manifest `serving_files` digests; `None` when invalid. It does not check the manifest schema, `files == serving_files` or the on-disk release receipt (see `committed_payload`).
 #[must_use]
 pub fn freeze_loaded_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;
@@ -332,7 +332,7 @@ fn serving_files(manifest: &Manifest) -> errors::Result<Vec<(String, String)>> {
     Ok(files)
 }
 
-/// Freeze the identity of the committed payload at the executable generation root; `None` when invalid.
+/// Freeze the identity of a committed payload: requires manifest schema version 3, matching `files` and `serving_files` digests, and an on-disk release receipt hashing to `release_receipt_sha256`; `None` when invalid.
 #[must_use]
 pub fn committed_payload(executable: &Path) -> Option<LoadedPayloadIdentity> {
     let root = runtime_root(executable).ok()?;

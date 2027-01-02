@@ -275,7 +275,7 @@ pub fn aggregate_file_digests_sha256(file_digests: Value) -> errors::Result<Stri
     aggregate_entries(&entries)
 }
 
-/// Build an encoded OS error from an errno, class, message text and filename.
+/// Build an encoded OS error from an errno, class, strerror text and filename.
 #[must_use]
 pub fn os_error_json(
     errno: i32,

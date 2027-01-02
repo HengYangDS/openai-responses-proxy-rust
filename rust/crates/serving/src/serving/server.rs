@@ -124,7 +124,7 @@ impl ResilientProxyServer {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Signal the accept loop to stop and wake it with a loopback connection.
+    /// Signal the accept loop to stop and wake it with a connection to the bound address (loopback for unspecified binds).
     pub fn server_close(&self) {
         self.stop.store(true, Ordering::SeqCst);
         // The wake-up connect assumes a loopback or unspecified bind address.

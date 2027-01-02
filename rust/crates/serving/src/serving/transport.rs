@@ -9,11 +9,10 @@ use openai_responses_proxy_rust_relay::relay::transport::DownstreamTransport;
 use openai_responses_proxy_rust_runtime::errors;
 
 /// Outcome of reading one line under a byte limit.
-/// Outcome of reading one line under a byte limit.
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LineRead {
-    /// A complete line was read.
+    /// A line was read, either `\n`-terminated or as an unterminated final line at EOF.
     Line,
     /// The reader ended before any byte of the line.
     Eof,
