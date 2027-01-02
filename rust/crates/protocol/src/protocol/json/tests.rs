@@ -157,6 +157,34 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
         encode_value(&big),
         json!({"$int": "123456789012345678901234567890"})
     );
+    let marker = parse_json(&decode_json_bytes(br#"{"$tuple":[1]}"#).unwrap()).unwrap();
+    let marker_estimate = NODE_BYTES
+        + NODE_BYTES
+        + point_slot * 8
+        + 6
+        + NODE_BYTES
+        + NODE_BYTES
+        + slot * 4
+        + entry * 4
+        + NODE_BYTES
+        + "$object".len();
+    assert_eq!(estimated_value_bytes(&marker), marker_estimate);
+    let encoded_marker = encode_value(&marker);
+    assert!(encoded_marker.get("$object").is_some());
+    let dict = parse_json(&decode_json_bytes(br#"{"\ud800":0}"#).unwrap()).unwrap();
+    let dict_key = size_of::<u32>() * 4 + NODE_BYTES + "$utf16".len() + NODE_BYTES + NODE_BYTES * 4;
+    let dict_estimate = NODE_BYTES
+        + NODE_BYTES
+        + dict_key
+        + NODE_BYTES
+        + entry * 4
+        + NODE_BYTES
+        + "$dict".len()
+        + NODE_BYTES
+        + NODE_BYTES
+        + NODE_BYTES * 3;
+    assert_eq!(estimated_value_bytes(&dict), dict_estimate);
+    assert!(encode_value(&dict).get("$dict").is_some());
     for (raw, estimate) in [
         (br#""\ud800""#.as_slice(), lone_estimate),
         (b"[1,2,3,4,5]".as_slice(), wide_estimate),

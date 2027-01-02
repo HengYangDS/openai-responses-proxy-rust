@@ -39,11 +39,19 @@ fn marked(key: &str, inner: Value) -> Value {
 }
 
 fn marker_shaped(o: &Map<String, Value>) -> bool {
-    match o.len() {
-        1 => o.keys().all(|k| MARKERS.contains(&k.as_str())),
-        2 => {
-            (o.contains_key("$object") && o.contains_key("attrs"))
-                || (o.contains_key("$repr") && o.contains_key("text"))
+    let names: Vec<&str> = o.keys().map(String::as_str).collect();
+    marker_shaped_names(&names)
+}
+
+/// True when object keys read like a marker (`$name`) or the `$object`/`$repr` pair.
+pub(crate) fn marker_shaped_names(names: &[&str]) -> bool {
+    match names {
+        [name] => MARKERS.contains(name),
+        [first, second] => {
+            (*first == "$object" && *second == "attrs")
+                || (*first == "$repr" && *second == "text")
+                || (*second == "$object" && *first == "attrs")
+                || (*second == "$repr" && *first == "text")
         }
         _ => false,
     }

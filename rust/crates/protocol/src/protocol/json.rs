@@ -220,6 +220,32 @@ fn string_payload_bytes(points: &[u32]) -> usize {
     }
 }
 
+/// Wrapper bytes `encode_value` adds for objects with surrogate keys (`$dict`) or
+/// marker-shaped keys (`$object`).
+fn object_wrapper_bytes(entries: &[(Vec<u32>, JVal)]) -> usize {
+    if entries
+        .iter()
+        .any(|(k, _)| k.iter().any(|&p| is_surrogate(p)))
+    {
+        let count = entries.len();
+        return NODE_BYTES
+            .saturating_add("$dict".len())
+            .saturating_add(NODE_BYTES)
+            .saturating_add(count.saturating_mul(NODE_BYTES))
+            .saturating_add(count.saturating_mul(NODE_BYTES.saturating_mul(3)));
+    }
+    let names: Vec<String> = entries
+        .iter()
+        .map(|(k, _)| k.iter().filter_map(|&p| char::from_u32(p)).collect())
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    if super::encode::marker_shaped_names(&names) {
+        NODE_BYTES.saturating_add("$object".len())
+    } else {
+        0
+    }
+}
+
 /// Wrapper bytes `encode_value` adds for numbers outside the inline form.
 fn number_wrapper_bytes(value: &JVal) -> usize {
     let text = match value {
@@ -269,7 +295,8 @@ pub fn estimated_value_bytes(value: &JVal) -> usize {
                     .saturating_add(string_payload_bytes(key))
                     .saturating_add(estimated_value_bytes(item))
             })
-            .saturating_add(vector_bytes(entries.len(), size_of::<(Vec<u32>, JVal)>())),
+            .saturating_add(vector_bytes(entries.len(), size_of::<(Vec<u32>, JVal)>()))
+            .saturating_add(object_wrapper_bytes(entries)),
     }
 }
 
@@ -493,7 +520,10 @@ impl Parser<'_> {
             self.skip_ws();
             match self.bump() {
                 Some(',') => continue,
-                Some('}') => return Some(JVal::Object(entries)),
+                Some('}') => {
+                    self.charge(object_wrapper_bytes(&entries))?;
+                    return Some(JVal::Object(entries));
+                }
                 _ => return None,
             }
         }
