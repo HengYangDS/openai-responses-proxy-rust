@@ -319,6 +319,26 @@ fn bounded_parser_matches_the_estimate_for_every_shape() {
 }
 
 #[test]
+fn string_capacity_matches_the_estimate_growth() {
+    for raw in [
+        "\"\"",
+        "\"a\"",
+        "\"abcdefgh\"",
+        "\"abcdefghi\"",
+        "\"abcdefghijklmnop\"",
+        "\"abcdefghijklmnopq\"",
+        "\"café\"",
+    ] {
+        let parsed = parse_json(&decode_json_bytes(raw.as_bytes()).unwrap()).unwrap();
+        let serde_json::Value::String(text) = encode_value(&parsed) else {
+            panic!("expected a plain string for {raw}");
+        };
+        let len = raw.len() - 2;
+        assert_eq!(text.capacity(), text_bytes(len), "{raw}");
+    }
+}
+
+#[test]
 fn bounded_parser_reports_invalid_syntax() {
     let chars = decode_json_bytes(br#"{"a":}"#).unwrap();
     assert_eq!(
