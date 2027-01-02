@@ -42,11 +42,14 @@ fn is_marker(key: &str) -> bool {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum DictRef<'a> {
+    /// A plain JSON object map.
     Map(&'a Map<String, Value>),
+    /// A `$dict` list of `[key, value]` pairs.
     Pairs(&'a [Value]),
 }
 
 impl<'a> DictRef<'a> {
+    /// The value stored for `key`, or `None`.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<&'a Value> {
         match self {
@@ -60,11 +63,13 @@ impl<'a> DictRef<'a> {
         }
     }
 
+    /// Whether the dict contains `key`.
     #[must_use]
     pub fn contains(&self, key: &str) -> bool {
         self.get(key).is_some()
     }
 
+    /// Number of entries; pair form counts duplicate keys.
     #[must_use]
     pub fn len(&self) -> usize {
         match self {
@@ -73,6 +78,7 @@ impl<'a> DictRef<'a> {
         }
     }
 
+    /// Whether the dict has no entries.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         match self {
@@ -100,6 +106,7 @@ impl<'a> DictRef<'a> {
         self.len() == keys.len() && keys.iter().all(|k| self.contains(k))
     }
 
+    /// The entries as `(key, value)` pairs in stored order.
     #[must_use]
     pub fn entries(&self) -> Vec<(Value, &'a Value)> {
         match self {
@@ -244,16 +251,19 @@ pub fn string_points(value: &Value) -> Option<Vec<u32>> {
     }
 }
 
+/// Whether a value is a string or a string marker.
 #[must_use]
 pub fn is_str_value(value: &Value) -> bool {
     string_points(value).is_some()
 }
 
+/// Whether a value is a non-empty string or string marker.
 #[must_use]
 pub fn is_nonempty_str(value: &Value) -> bool {
     string_points(value).is_some_and(|p| !p.is_empty())
 }
 
+/// Whether a value is a string equal to `text`.
 #[must_use]
 pub fn str_equals(value: &Value, text: &str) -> bool {
     string_points(value).is_some_and(|p| p == text.chars().map(u32::from).collect::<Vec<_>>())
@@ -288,6 +298,7 @@ pub fn str_to_value(points: &[u32]) -> Value {
     Value::String(text)
 }
 
+/// Whether a code point counts as whitespace, including the 0x1c..=0x1f separators.
 pub fn isspace_point(c: u32) -> bool {
     if (0x1c..=0x1f).contains(&c) {
         return true;
@@ -295,6 +306,7 @@ pub fn isspace_point(c: u32) -> bool {
     char::from_u32(c).is_some_and(char::is_whitespace)
 }
 
+/// Lowercase a list of code points.
 pub fn lower_points(points: &[u32]) -> Vec<u32> {
     let mut out = Vec::with_capacity(points.len());
     for &c in points {
@@ -306,10 +318,12 @@ pub fn lower_points(points: &[u32]) -> Vec<u32> {
     out
 }
 
+/// Whether the lowercased code points equal `target`.
 pub fn lower_equals(points: &[u32], target: &str) -> bool {
     lower_points(points) == target.chars().map(u32::from).collect::<Vec<_>>()
 }
 
+/// The product truthiness of an encoded value.
 #[must_use]
 pub fn truthy(value: &Value) -> bool {
     match value {

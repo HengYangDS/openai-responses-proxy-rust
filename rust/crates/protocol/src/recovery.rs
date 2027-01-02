@@ -13,6 +13,7 @@ mod json;
 
 use serde_json::Value;
 
+/// The retry disposition for an upstream status and error body.
 #[must_use]
 pub fn retry_disposition(code: i64, err_body: Vec<u8>) -> String {
     execution::retry_disposition(code, &err_body)
@@ -40,11 +41,13 @@ pub fn recover_dialogue(
     execution::recover_dialogue(&raw, budget, input_dependencies, prompt_cache_key_removed)
 }
 
+/// Whether a 400 response is the exact validation error that the recovery policy admits.
 #[must_use]
 pub fn is_exact_validation_error(status_code: i64, error_body: Vec<u8>) -> bool {
     execution::is_exact_validation_error(status_code, &error_body)
 }
 
+/// Render a bounded, content-free diagnostic of what the replay projection would do with a request.
 #[must_use]
 pub fn diagnose(raw: Vec<u8>) -> Value {
     input::diagnose(&raw).to_value()

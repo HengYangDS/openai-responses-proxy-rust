@@ -24,6 +24,7 @@ fn invalid_body() -> errors::ProductError {
     errors::labelled(errors::INVALID_VALUE, "invalid_responses_success_body")
 }
 
+/// The validation reason carried by a `ResponseValidationError`, or `"unknown"` for any other error.
 pub fn validation_reason(error: Value) -> errors::Result<String> {
     if let Value::Object(map) = &error
         && map.len() == 2
@@ -107,6 +108,7 @@ fn push_json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
+/// Decode the data fields of one SSE event into an encoded value; empty or `[DONE]` data yields null.
 pub fn sse_event_data(raw_event: &[u8]) -> errors::Result<Value> {
     let mut fields: Vec<&[u8]> = Vec::new();
     for line in splitlines(raw_event) {
@@ -155,6 +157,7 @@ fn splitlines(bytes: &[u8]) -> Vec<&[u8]> {
     lines
 }
 
+/// Extract the failure code and request id from an upstream error object as a `$tuple`.
 pub fn failure_diagnostic(error: &Value) -> errors::Result<Value> {
     let Some(dict) = as_dict(error) else {
         return Ok(json!({"$tuple": ["unknown", "none"]}));
@@ -188,6 +191,7 @@ fn token_matches(points: &[u32], extra: u32) -> bool {
             .all(|&c| matches!(c, 0x61..=0x7a | 0x30..=0x39 | 0x5f) || c == extra)
 }
 
+/// The token-shaped error code of a stream error event, or `"unknown"`.
 pub fn stream_error_code(event: &Value) -> errors::Result<String> {
     let Some(dict) = as_dict(event) else {
         return Ok("unknown".to_string());
@@ -207,6 +211,7 @@ pub fn stream_error_code(event: &Value) -> errors::Result<String> {
     Ok(points.iter().filter_map(|&c| char::from_u32(c)).collect())
 }
 
+/// The event type label for diagnostics, or `"untyped"` when absent and `"other"` when not token-shaped.
 pub fn event_type_label(event_type: &Value) -> errors::Result<String> {
     let Some(points) = string_points(event_type) else {
         return Ok("untyped".to_string());
@@ -221,6 +226,7 @@ pub fn event_type_label(event_type: &Value) -> errors::Result<String> {
     }
 }
 
+/// Validate a successful non-streaming response body and encode its payload.
 pub fn validate_json_response(raw_response: Vec<u8>) -> errors::Result<Value> {
     let payload = parse_json_bytes(&raw_response).ok_or_else(invalid_body)?;
     let JVal::Object(entries) = &payload else {

@@ -140,6 +140,7 @@ fn instance(value: &Value) -> Option<(&str, &Value)> {
     Some((name.as_str(), o.get("attrs")?))
 }
 
+/// Whether two dict views have the same number of entries and equal values for every key.
 #[must_use]
 pub fn dict_eq(a: &DictRef<'_>, b: &DictRef<'_>) -> bool {
     if a.len() != b.len() {

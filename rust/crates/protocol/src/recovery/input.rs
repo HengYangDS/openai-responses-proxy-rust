@@ -36,18 +36,31 @@ const DIAGNOSTIC_FLAGS: [&str; 8] = [
 /// Content-free structural facts about one rejected Responses input.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputDiagnostic {
+    /// Bucket label of the input item count.
     pub input_items_bucket: String,
+    /// Distinct item types with their counts.
     pub item_types: Vec<(String, String)>,
+    /// Distinct content part types with their counts.
     pub content_types: Vec<(String, String)>,
+    /// Whether every tool call has a matching output.
     pub matched_pairs: bool,
+    /// Whether any tool call lacks an output.
     pub unmatched_calls: bool,
+    /// Whether any tool output lacks a call.
     pub unmatched_outputs: bool,
+    /// Whether any output appears before its call.
     pub outputs_before_calls: bool,
+    /// Whether any call id appears more than once.
     pub duplicate_calls: bool,
+    /// Whether any output id appears more than once.
     pub duplicate_outputs: bool,
+    /// Whether any tool item lacks a call id.
     pub missing_call_ids: bool,
+    /// Whether an output type does not match its call.
     pub mismatched_output_types: bool,
+    /// The first incompatibility the projection reports, when any.
     pub first_incompatible_reason: String,
+    /// Digest of the content-free input shape.
     pub shape_sha256: String,
 }
 
@@ -89,6 +102,7 @@ impl InputDiagnostic {
     }
 
     /// The encoded form of the `InputDiagnostic` instance.
+    /// Render the diagnostic as an encoded `InputDiagnostic` object.
     #[must_use]
     pub fn to_value(&self) -> Value {
         let mut item_types = Map::new();
@@ -130,14 +144,20 @@ impl InputDiagnostic {
 /// Non-content facts proving that a recovery request is materially smaller.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputRecoveryMetrics {
+    /// Byte length of the rejected request body.
     pub original_bytes: i64,
+    /// Byte length of the recovery candidate body.
     pub recovery_bytes: i64,
+    /// Number of messages the recovery retains.
     pub retained_messages: i64,
+    /// Number of input items the recovery drops.
     pub dropped_input_items: i64,
+    /// Whether the recovery removed `prompt_cache_key`.
     pub prompt_cache_key_removed: bool,
 }
 
 impl InputRecoveryMetrics {
+    /// Render the metrics as an encoded `RecoveryMetrics` object.
     #[must_use]
     pub fn to_value(&self) -> Value {
         let mut attrs = Map::new();
@@ -162,8 +182,11 @@ impl InputRecoveryMetrics {
 /// The result of one input-dialogue recovery attempt.
 #[derive(Debug)]
 pub struct InputRecovery {
+    /// The recovery request body, when recovery produced one.
     pub recovery: Option<Vec<u8>>,
+    /// The recovery metrics, when recovery produced a candidate.
     pub metrics: Option<InputRecoveryMetrics>,
+    /// The projected input dependencies for the request.
     pub dependencies: Value,
 }
 

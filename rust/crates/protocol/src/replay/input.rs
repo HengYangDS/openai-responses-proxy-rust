@@ -96,6 +96,7 @@ const LOCAL_TOOL_FIELDS: &[&str] = &[
     "internal_chat_message_metadata_passthrough",
 ];
 
+/// Refuse an item containing keys outside `allowed`, reporting `reason`.
 pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> errors::Result<()> {
     if item.keys_within(allowed) {
         Ok(())
@@ -104,6 +105,7 @@ pub fn unknown_fields(item: &DictRef<'_>, allowed: &[&str], reason: &str) -> err
     }
 }
 
+/// Whether `value` is a string equal to one of `choices`.
 #[must_use]
 pub fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
     choices
@@ -111,6 +113,7 @@ pub fn in_list(value: Option<&Value>, choices: &[&str]) -> bool {
         .any(|c| value.is_some_and(|v| str_equals(v, c)))
 }
 
+/// Whether a `caller` field is absent or a well-formed direct or program caller.
 pub fn valid_caller(value: Option<&Value>) -> bool {
     let Some(value) = value.filter(|v| !v.is_null()) else {
         return true;
@@ -127,16 +130,19 @@ pub fn valid_caller(value: Option<&Value>) -> bool {
         && caller.get("caller_id").is_some_and(is_nonempty_str)
 }
 
+/// Whether a projected value is a dict equal to the original.
 #[must_use]
 pub fn same_dict(original: &DictRef<'_>, projected: &Value) -> bool {
     as_dict(projected).is_some_and(|p| dict_eq(original, &p))
 }
 
+/// One when the item carries an `id`, zero otherwise.
 #[must_use]
 pub fn count_id(item: &DictRef<'_>) -> i128 {
     i128::from(item.contains("id"))
 }
 
+/// Projection counters for one item content projection.
 #[derive(Debug)]
 pub struct ItemMetrics {
     changed: i128,
@@ -148,6 +154,7 @@ pub struct ItemMetrics {
 }
 
 impl ItemMetrics {
+    /// Start item metrics for a projection with the given counters.
     #[must_use]
     pub fn new(changed: bool, item_ids: i128, encrypted: i128, markers: i128, local: i128) -> Self {
         Self {
@@ -422,6 +429,7 @@ fn project_call(
     ))
 }
 
+/// Project input items, degrading encrypted agent messages when `degrade_encrypted_agents` is true.
 pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> errors::Result<Value> {
     let mut relationships = ToolRelationships::new();
     let mut projected: Vec<Value> = Vec::new();

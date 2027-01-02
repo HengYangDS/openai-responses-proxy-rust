@@ -72,6 +72,7 @@ fn encode_string(points: Vec<u32>) -> Value {
     json!({"$utf16": units})
 }
 
+/// Encode a parsed JSON value with the product markers (`$int`, `$num`, `$utf16`, `$codepoints`, `$dict`, `$object`).
 pub fn encode_value(value: &JVal) -> Value {
     match value {
         JVal::Null => Value::Null,

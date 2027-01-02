@@ -6,28 +6,46 @@ use serde_json::{Map, Value, json};
 
 use super::values::{DictRef, as_dict, is_nonempty_str, str_equals, string_points};
 
+/// How the projection treats one input item.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum Strategy {
+    /// Keep a user or assistant message.
     Message,
+    /// Project an agent message.
     AgentMessage,
+    /// Keep a tool call that may pair with an output.
     Call,
+    /// Keep a tool output that may pair with a call.
     Output,
+    /// Keep a detached delivery item.
     DetachedDelivery,
+    /// Keep the tool catalog item.
     ToolCatalog,
+    /// Keep the compaction trigger item.
     CompactionTrigger,
+    /// Drop reasoning items.
     DropReasoning,
+    /// Drop reference items.
     DropReference,
+    /// Drop search result items.
     DropSearch,
+    /// Drop auxiliary items.
     DropAuxiliary,
+    /// Drop local tool items.
     DropLocalTool,
+    /// Reject an item whose schema drifted from the accepted shape.
     SchemaDrift,
 }
 
+/// The projection decision for one input item.
 #[derive(Clone, Copy, Debug)]
 pub struct ItemPolicy {
+    /// The projection strategy.
     pub projection: Strategy,
+    /// The call or output type this item pairs with, if any.
     pub paired_output: Option<&'static str>,
+    /// The call argument field name, if any.
     pub argument_field: Option<&'static str>,
 }
 
@@ -215,7 +233,9 @@ pub fn is_current_turn_control(value: &Value) -> bool {
 /// `CurrentTurn`.
 #[derive(Debug)]
 pub struct CurrentTurn {
+    /// Position of the latest user message.
     pub latest_user: i64,
+    /// Positions of items retained for the current turn.
     pub retained: std::collections::BTreeSet<i64>,
 }
 
@@ -317,6 +337,7 @@ fn nonempty_points(value: Option<&Value>) -> Option<Vec<u32>> {
     value.and_then(string_points).filter(|p| !p.is_empty())
 }
 
+/// Ordered tool call and output relationships for one input list.
 #[derive(Default, Debug)]
 pub struct ToolRelationships {
     calls: HashMap<Vec<u32>, &'static str>,
@@ -326,11 +347,14 @@ pub struct ToolRelationships {
     delivery_ids: HashSet<Vec<u32>>,
     flags: HashSet<&'static str>,
     call_positions: HashMap<Vec<u32>, i64>,
+    /// Call/output position pairs.
     pub edges: Vec<(i64, i64)>,
+    /// Positions that must be retained for the current turn.
     pub required: HashSet<i64>,
 }
 
 impl ToolRelationships {
+    /// An empty relationship set.
     #[must_use]
     pub fn new() -> Self {
         Self::default()

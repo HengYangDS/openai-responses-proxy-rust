@@ -13,10 +13,12 @@ fn tuple(values: Vec<Value>) -> Value {
     json!({"$tuple": values})
 }
 
+/// An error rejecting a request with the given reason.
 pub fn reject(reason: String) -> errors::Result<Value> {
     content::reject_exported(reason)
 }
 
+/// Whether a content value is a non-empty list of text blocks whose text is all whitespace.
 pub fn is_empty_text_content(value: Value) -> errors::Result<bool> {
     Ok(content::is_empty_text_content(&value))
 }
@@ -56,6 +58,7 @@ pub fn project_assistant_text(
     ]))
 }
 
+/// Whether an assistant item is an empty-text placeholder.
 pub fn empty_assistant_placeholder(value: Value) -> errors::Result<bool> {
     Ok(content::empty_assistant_placeholder(&value))
 }
@@ -66,18 +69,22 @@ pub fn project_input(items: Vec<Value>, degrade_encrypted_agents: bool) -> error
     input::project_input(items, degrade_encrypted_agents)
 }
 
+/// Whether an item is a current-turn control item (tool catalog or compaction trigger).
 pub fn is_current_turn_control(item: Value) -> errors::Result<bool> {
     Ok(items::is_current_turn_control(&item))
 }
 
+/// Whether an item must be retained for the current turn.
 pub fn is_required_current_turn_item(item: Value) -> errors::Result<bool> {
     Ok(items::is_required_current_turn_item(&item))
 }
 
+/// The recognized item type names as an encoded `$set`.
 pub fn item_types() -> errors::Result<Value> {
     Ok(items::item_types())
 }
 
+/// The call argument field name for each item type that has one.
 pub fn call_argument_fields() -> errors::Result<Value> {
     Ok(items::call_argument_fields())
 }

@@ -5,12 +5,19 @@
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum JVal {
+    /// JSON null.
     Null,
+    /// A boolean.
     Bool(bool),
+    /// An integer token kept as text so large values survive.
     Int(String),
+    /// A floating-point number, including non-finite values.
     Float(f64),
+    /// A string kept as code points so lone surrogates survive.
     Str(Vec<u32>),
+    /// An array of values.
     Array(Vec<JVal>),
+    /// An object as key-value entries in first-seen key order.
     Object(Vec<(Vec<u32>, JVal)>),
 }
 
@@ -18,7 +25,9 @@ pub enum JVal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ParseFailure {
+    /// The input is not valid JSON within the parser limits.
     Invalid,
+    /// The estimated encoded value exceeds the expansion budget.
     ExpansionLimit,
 }
 
@@ -91,6 +100,7 @@ struct Parser<'a> {
     exceeded: bool,
 }
 
+/// Parse decoded JSON code points.
 #[must_use]
 pub fn parse_json(chars: &[char]) -> Option<JVal> {
     parse_source(Source::Chars(chars), None).ok()

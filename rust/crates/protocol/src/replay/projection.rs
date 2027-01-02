@@ -15,28 +15,46 @@ const ENCRYPTED_INCLUDE: &str = "reasoning.encrypted_content";
 /// Secret-free aggregate changes made by one replay projection.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectionMetrics {
+    /// Number of provider binding fields removed.
     pub provider_bindings: i64,
+    /// Number of reasoning items removed.
     pub reasoning_items: i64,
+    /// Number of reference items removed.
     pub reference_items: i64,
+    /// Number of search items removed.
     pub search_items: i64,
+    /// Number of item ids removed.
     pub item_ids: i64,
+    /// Number of encrypted blocks removed or degraded.
     pub encrypted_blocks: i64,
+    /// Number of omission markers inserted.
     pub omission_markers: i64,
+    /// Number of local image items removed.
     pub local_image_items: i64,
+    /// Number of empty tool outputs removed.
     pub empty_tool_outputs: i64,
+    /// Number of input items changed by projection.
     pub changed_items: i64,
+    /// Whether `store` was normalized.
     pub store_normalized: bool,
+    /// Whether `include` was trimmed.
     pub include_trimmed: bool,
 }
 
 /// Replay outcome with wire data, request provenance and diagnostics separate.
 #[derive(Clone, Debug)]
 pub struct ProjectionResult {
+    /// The projected request body, when the projection produced one.
     pub body: Option<Vec<u8>>,
+    /// The projection status: `clean`, `projected`, `rejected` or `unsupported`.
     pub status: &'static str,
+    /// The aggregate projection counters.
     pub metrics: ProjectionMetrics,
+    /// The rejection or unsupported reason, when the request was not projected.
     pub reason: Option<String>,
+    /// Whether `prompt_cache_key` was removed.
     pub prompt_cache_key_removed: bool,
+    /// The projected input dependencies.
     pub input_dependencies: Value,
 }
 
