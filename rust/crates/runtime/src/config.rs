@@ -212,7 +212,7 @@ pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     posix_join(&base, PRODUCT_SLUG)
 }
 
-/// The install directory override when `install_dir` is set (`~/` expands with `source` `HOME`; relative values resolve against the current directory), else the platform data directory.
+/// The install directory override when `install_dir` is set (`~/` expands with `source` `HOME`, or the process `HOME` when it is empty; relative values resolve against the current directory), else the platform data directory.
 #[must_use]
 pub fn data_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("install_dir")) {
@@ -221,7 +221,7 @@ pub fn data_dir(source: &HashMap<String, String>) -> String {
     default_data_dir(Some(source))
 }
 
-/// The log directory override when `log_dir` is set (`~/` expands with `source` `HOME`; relative values resolve against the current directory), else the platform state directory (`Library/Logs` on macOS; on other targets an absolute `XDG_STATE_HOME` or `~/.local/state`).
+/// The log directory override when `log_dir` is set (`~/` expands with `source` `HOME`, or the process `HOME` when it is empty; relative values resolve against the current directory), else the platform state directory (`Library/Logs` on macOS; on other targets an absolute `XDG_STATE_HOME` or `~/.local/state`).
 #[must_use]
 pub fn state_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("log_dir")) {

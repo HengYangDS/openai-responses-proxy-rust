@@ -227,7 +227,7 @@ fn replace_google_pattern(chars: &[char]) -> String {
     out
 }
 
-/// Rotate `path` when adding `incoming_bytes` would exceed `max_bytes`, keeping up to `backup_count` numbered backups; returns the bytes of rotated backups removed for exceeding `max_bytes` (a current file deleted for `backup_count <= 0` is not counted).
+/// Rotate `path` when adding `incoming_bytes` would exceed `max_bytes`, keeping up to `backup_count` numbered backups; returns the bytes removed for exceeding `max_bytes`, counting an oversized current file and oversized backups, but not a current file deleted for `backup_count <= 0`.
 pub fn rotate(
     path: &Path,
     incoming_bytes: i64,
