@@ -28,7 +28,7 @@ pub enum ErrorClass {
     RuntimeState,
     /// An operation exceeded its deadline.
     TimedOut,
-    /// A value could not be encoded.
+    /// A value could not be encoded or decoded.
     Encoding,
     /// A JSON document could not be parsed.
     InvalidJson,
@@ -123,7 +123,7 @@ pub const CLIENT_CLOSED: ErrorClass = ErrorClass::ClientClosed;
 pub const RUNTIME_STATE: ErrorClass = ErrorClass::RuntimeState;
 /// An operation exceeded its deadline.
 pub const TIMED_OUT: ErrorClass = ErrorClass::TimedOut;
-/// A value could not be encoded.
+/// A value could not be encoded or decoded.
 pub const ENCODING: ErrorClass = ErrorClass::Encoding;
 /// A JSON document could not be parsed.
 pub const INVALID_JSON: ErrorClass = ErrorClass::InvalidJson;

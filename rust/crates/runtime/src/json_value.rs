@@ -119,7 +119,7 @@ fn is_tagged_dict(value: &Value) -> bool {
     }
 }
 
-/// Whether a value is an encoded JSON object: a tagged dict whose values are finite JSON values.
+/// Whether a value is an object whose entries are finite JSON values; a `$object`-wrapped object also qualifies.
 pub fn is_json_object(value: Value) -> errors::Result<Value> {
     Ok(Value::Bool(is_tagged_dict(&value) && is_json_value(&value)))
 }
@@ -221,7 +221,7 @@ fn frozen_repr(value: &Value) -> String {
     }
 }
 
-/// Freeze a finite tagged JSON object into its `mappingproxy` `$repr` form.
+/// Freeze an object whose entries are finite JSON values into its `mappingproxy` `$repr` form.
 pub fn freeze_object(value: Value) -> errors::Result<Value> {
     if !(is_tagged_dict(&value) && is_json_value(&value)) {
         return Err(errors::labelled(

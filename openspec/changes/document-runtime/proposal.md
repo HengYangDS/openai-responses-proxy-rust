@@ -21,5 +21,5 @@ None.
 
 ## Impact
 
-- `rust/crates/runtime/src/lib.rs` and the `bounded_log`, `config`, `errors`, `json_value`, `product_identity` source files.
+- `rust/crates/runtime/src/lib.rs`, the `bounded_log`, `config`, `errors`, `json_value`, `product_identity` source files, and `config/environment.rs` and `config/units.rs`.
 - Documentation and lint configuration only; no behavior or interface changes.

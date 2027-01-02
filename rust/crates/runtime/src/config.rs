@@ -27,7 +27,7 @@ pub const DEFAULT_REQUEST_BODY_MAX_BYTES: i64 = 16 * 1024 * 1024;
 pub const DEFAULT_REQUEST_BODY_TIMEOUT: f64 = 30.0;
 /// Default maximum buffered SSE event data in bytes.
 pub const DEFAULT_SSE_BUFFER_MAX_BYTES: i64 = 64 * 1024 * 1024;
-/// Default upstream catalog timeout in seconds.
+/// Default upstream catalog timeout and downstream error-reply write timeout in seconds.
 pub const DEFAULT_CATALOG_TIMEOUT: f64 = 30.0;
 /// Default maximum accepted upstream catalog size in bytes.
 pub const DEFAULT_CATALOG_MAX_BYTES: i64 = 8 * 1024 * 1024;
@@ -83,7 +83,7 @@ pub struct Settings {
     pub request_body_timeout: Seconds,
     /// Maximum buffered SSE event data in bytes.
     pub sse_buffer_max_bytes: i64,
-    /// Upstream catalog timeout.
+    /// Upstream catalog timeout and downstream error-reply write timeout.
     pub catalog_timeout: Seconds,
     /// Maximum accepted upstream catalog size in bytes.
     pub catalog_max_bytes: i64,
@@ -196,7 +196,7 @@ fn absolute_path(source: &HashMap<String, String>, key: &str) -> Option<String> 
     }
 }
 
-/// The platform data directory for the product: Application Support on macOS, `XDG_DATA_HOME` or `~/.local/share` on Linux.
+/// The platform data directory for the product: `~/Library/Application Support` on macOS; on other targets an absolute `XDG_DATA_HOME` or `~/.local/share`, plus the product slug. The home comes from the process `HOME`.
 #[must_use]
 pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     let home = home_dir();
@@ -212,7 +212,7 @@ pub fn default_data_dir(source: Option<&HashMap<String, String>>) -> String {
     posix_join(&base, PRODUCT_SLUG)
 }
 
-/// The install directory override when it is absolute, else the platform data directory.
+/// The install directory override when `install_dir` is set (`~/` expands with `source` `HOME`; relative values resolve against the current directory), else the platform data directory.
 #[must_use]
 pub fn data_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("install_dir")) {
@@ -221,7 +221,7 @@ pub fn data_dir(source: &HashMap<String, String>) -> String {
     default_data_dir(Some(source))
 }
 
-/// The log directory override when it is absolute, else the platform state directory (`Library/Logs` on macOS, `XDG_STATE_HOME` or `~/.local/state` on Linux).
+/// The log directory override when `log_dir` is set (`~/` expands with `source` `HOME`; relative values resolve against the current directory), else the platform state directory (`Library/Logs` on macOS; on other targets an absolute `XDG_STATE_HOME` or `~/.local/state`).
 #[must_use]
 pub fn state_dir(source: &HashMap<String, String>) -> String {
     if let Some(override_path) = absolute_override(source, &environment_key("log_dir")) {

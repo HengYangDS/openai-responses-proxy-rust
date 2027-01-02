@@ -2,7 +2,7 @@
 
 ## Context
 
-`cargo check` with `RUSTFLAGS="-W missing_docs"` reported 578 undocumented public items across six crates. `relay`, `cli` and `protocol` are documented and gated; the `runtime` crate remains, with 97 items: default configuration constants and getters, environment key tables, typed unit accessors, error class aliases, JSON value helpers and product identity helpers.
+Before any crate enabled the lint, `cargo check` with `RUSTFLAGS="-W missing_docs"` reported 578 undocumented public items across six crates. `relay`, `cli` and `protocol` are documented and gated; the `runtime` crate remains, with 97 items: default configuration constants and getters, environment key tables, typed unit accessors, error class aliases, JSON value helpers and product identity helpers.
 
 ## Goals / Non-Goals
 
