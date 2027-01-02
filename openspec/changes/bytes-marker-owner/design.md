@@ -14,15 +14,15 @@ Encoded values represent a byte string as the marker object `{"$bytes": [b0, b1,
 **Non-Goals:**
 
 - Replacing `serde_json::Value` with a full domain `Value` enum or `$tuple` type (later change; the extension point is this module).
-- Changing `$bytes` truthiness, iteration or equality in `relay::encoded`, `relay::telemetry` and `protocol::replay::values`.
+- Changing `$bytes` truthiness, iteration or equality in `relay::encoded`, `relay::telemetry` and `protocol::replay::values`, or the `recovery::diagnostic` repr renderer.
 
 ## Survey
 
-`rg '$bytes'` over `rust/crates` finds constructors in `protocol` (2) and decoders in `relay` (2) and `lifecycle` (1), plus marker tables and comparisons that treat `$bytes` as an array of numbers; those tables are untouched.
+`rg '$bytes'` over `rust/crates` finds constructors in `protocol` (2) and decoders in `relay` (2) and `lifecycle` (1), plus marker tables, comparisons that treat `$bytes` as an array of numbers, and the `recovery::diagnostic` repr renderer, which formats elements with `\x{b:02x}` rather than decoding bytes; those are untouched.
 
 ## Decisions
 
-`bytes_value(data: &[u8]) -> Value` builds the marker with the byte values as JSON numbers. `bytes_from_value(value: &Value) -> Option<Vec<u8>>` returns `Some` only when the value is an object with exactly one key `$bytes` whose value is an array of integers in 0..=255; non-arrays, extra keys, non-integers and out-of-range numbers return `None`. The relay `downstream` decoder keeps its `unwrap_or_default` fallback for a missing tuple body; `exchange` keeps its error class and message. `runtime_spec::path_from_value` refuses a malformed byte path as before with its existing install error.
+`bytes_value(data: &[u8]) -> Value` builds the marker with the byte values as JSON numbers. `bytes_from_value(value: &Value) -> Option<Vec<u8>>` returns `Some` only when the value is an object with exactly one key `$bytes` whose value is an array of integers in 0..=255; non-arrays, extra keys, non-integers and out-of-range numbers return `None`. The relay `downstream` decoder keeps its `unwrap_or_default` fallback for a missing tuple body; `exchange` keeps its error class and message. `runtime_spec::path_from_value` refuses a malformed byte path with its existing install error.
 
 ## Risks / Trade-offs
 

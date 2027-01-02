@@ -315,6 +315,35 @@ mod tests {
     }
 
     #[test]
+    fn path_from_value_decodes_byte_paths_and_refuses_malformed_markers() {
+        let encoded = json!({"$path": {"$bytes": [47, 98, 105, 110, 47, 114, 117, 110]}});
+        assert_eq!(
+            path_from_value(&encoded).unwrap(),
+            PathBuf::from("/bin/run")
+        );
+        assert_eq!(
+            path_from_value(&json!({"$path": "/bin/run"})).unwrap(),
+            PathBuf::from("/bin/run")
+        );
+        for bad in [
+            json!({"$path": {"$bytes": [256]}}),
+            json!({"$path": {"$bytes": [-1]}}),
+            json!({"$path": {"$bytes": [1.5]}}),
+            json!({"$path": {"$bytes": ["47"]}}),
+            json!({"$path": {"$bytes": [47], "extra": true}}),
+            json!({"$path": {"$bytes": "abc"}}),
+            json!({"$path": {"other": [47]}}),
+        ] {
+            let error = path_from_value(&bad).unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("native executable is outside the installed payload layout"),
+                "accepted {bad}: {error}"
+            );
+        }
+    }
+    #[test]
     fn project_builds_the_documented_environment_names() {
         let value = json!({
             "schema_version": 1,
