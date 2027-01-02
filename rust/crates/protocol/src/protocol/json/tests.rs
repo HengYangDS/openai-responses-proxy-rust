@@ -1,6 +1,7 @@
 use crate::protocol::encode::encode_value;
 
 use super::*;
+use serde_json::json;
 
 #[test]
 fn bounded_parser_accepts_exactly_the_limit() {
@@ -116,6 +117,46 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
     );
     let inline = parse_json(&decode_json_bytes(b"-0").unwrap()).unwrap();
     assert_eq!(estimated_value_bytes(&inline), NODE_BYTES);
+    let i64_max = parse_json(&decode_json_bytes(b"9223372036854775807").unwrap()).unwrap();
+    assert_eq!(estimated_value_bytes(&i64_max), NODE_BYTES);
+    let i64_min = parse_json(&decode_json_bytes(b"-9223372036854775808").unwrap()).unwrap();
+    assert_eq!(estimated_value_bytes(&i64_min), NODE_BYTES);
+    let above_max = parse_json(&decode_json_bytes(b"9223372036854775808").unwrap()).unwrap();
+    let above_max_estimate = NODE_BYTES + NODE_BYTES + "$int".len() + NODE_BYTES + 19;
+    assert_eq!(estimated_value_bytes(&above_max), above_max_estimate);
+    let below_min = parse_json(&decode_json_bytes(b"-9223372036854775809").unwrap()).unwrap();
+    let below_min_estimate = NODE_BYTES + NODE_BYTES + "$int".len() + NODE_BYTES + 20;
+    assert_eq!(estimated_value_bytes(&below_min), below_min_estimate);
+    let u64_range = parse_json(&decode_json_bytes(b"18446744073709551615").unwrap()).unwrap();
+    let u64_range_estimate = NODE_BYTES + NODE_BYTES + "$int".len() + NODE_BYTES + 20;
+    assert_eq!(estimated_value_bytes(&u64_range), u64_range_estimate);
+    let positive_infinity = parse_json(&decode_json_bytes(b"Infinity").unwrap()).unwrap();
+    assert_eq!(
+        estimated_value_bytes(&positive_infinity),
+        NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 8
+    );
+    let overflow = parse_json(&decode_json_bytes(b"1e400").unwrap()).unwrap();
+    assert_eq!(
+        estimated_value_bytes(&overflow),
+        NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 8
+    );
+    let underflow = parse_json(&decode_json_bytes(b"-1e-400").unwrap()).unwrap();
+    assert_eq!(
+        estimated_value_bytes(&underflow),
+        NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 2
+    );
+    let negative_zero_exp = parse_json(&decode_json_bytes(b"-0e0").unwrap()).unwrap();
+    assert_eq!(
+        estimated_value_bytes(&negative_zero_exp),
+        NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 2
+    );
+    assert_eq!(encode_value(&inline), json!(0));
+    assert_eq!(encode_value(&i64_max), json!(9223372036854775807i64));
+    assert_eq!(encode_value(&i64_min), json!(-9223372036854775808i64));
+    assert_eq!(
+        encode_value(&big),
+        json!({"$int": "123456789012345678901234567890"})
+    );
     for (raw, estimate) in [
         (br#""\ud800""#.as_slice(), lone_estimate),
         (b"[1,2,3,4,5]".as_slice(), wide_estimate),
@@ -130,6 +171,27 @@ fn bounded_parser_charges_surrogate_wrappers_and_vector_growth() {
         (b"NaN".as_slice(), nan_estimate),
         (b"-Infinity".as_slice(), infinity_estimate),
         (b"-0.0".as_slice(), negative_zero_estimate),
+        (b"9223372036854775807".as_slice(), NODE_BYTES),
+        (b"-9223372036854775808".as_slice(), NODE_BYTES),
+        (b"9223372036854775808".as_slice(), above_max_estimate),
+        (b"-9223372036854775809".as_slice(), below_min_estimate),
+        (b"18446744073709551615".as_slice(), u64_range_estimate),
+        (
+            b"Infinity".as_slice(),
+            NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 8,
+        ),
+        (
+            b"1e400".as_slice(),
+            NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 8,
+        ),
+        (
+            b"-1e-400".as_slice(),
+            NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 2,
+        ),
+        (
+            b"-0e0".as_slice(),
+            NODE_BYTES + NODE_BYTES + "$num".len() + NODE_BYTES + 2,
+        ),
     ] {
         let chars = decode_json_bytes(raw).unwrap();
         assert!(parse_json_bounded(&chars, estimate).is_ok());
